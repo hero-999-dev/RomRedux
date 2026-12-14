@@ -158,6 +158,7 @@ public sealed class MainForm : Form
         {
             Text = L.T("Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir."),
             AutoSize = true,
+            MaximumSize = new Size(520, 0),   // long languages wrap here, so the button keeps its place
             Margin = new Padding(0, 8, 10, 0),
             ForeColor = Color.FromArgb(0x8A, 0x5A, 0x00),
         });
@@ -339,6 +340,8 @@ public sealed class MainForm : Form
         bar.Controls.Add(Btn(L.T("Ölç"), () => Start("measure")));
         bar.Controls.Add(new Label { Text = L.T("Yöntem:"), AutoSize = true, Margin = new Padding(12, 8, 4, 0) });
         foreach (var (_, label) in Algorithms) algorithm.Items.Add(label);
+        // As wide as the longest method in this language, so the chosen one is never cut.
+        algorithm.Width = Math.Max(250, Algorithms.Max(a => TextRenderer.MeasureText(a.Label, Font).Width) + SystemInformation.VerticalScrollBarWidth + 12);
         int saved = Array.FindIndex(Algorithms, a => a.Value.ToString() == memory.Algorithm);
         algorithm.SelectedIndex = Math.Max(0, saved);
         algorithm.SelectedIndexChanged += (_, _) =>
