@@ -80,12 +80,12 @@ public sealed class DiskPanel : Control
                 using (GraphicsPath front = Rounded(usedRect, bar.Height / 2))
                 using (var frontBrush = new SolidBrush(fill))
                     g.FillPath(frontBrush, front);
-                TextRenderer.DrawText(g, "%" + (used * 100).ToString("N0", Fmt.Tr) + " dolu", Font, bar,
+                TextRenderer.DrawText(g, L.F("{0} dolu", Fmt.Pct(used * 100)), Font, bar,
                     used > 0.55 ? Color.White : Color.FromArgb(0x30, 0x36, 0x3D),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
-            TextRenderer.DrawText(g, $"{Fmt.Bytes(free)} boş · {Fmt.Bytes(total)}", Font,
+            TextRenderer.DrawText(g, L.F("{0} boş · {1}", Fmt.Bytes(free), Fmt.Bytes(total)), Font,
                 new Rectangle(Width - infoWidth, y, infoWidth, rowHeight), ForeColor,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }

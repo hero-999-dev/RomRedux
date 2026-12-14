@@ -33,6 +33,9 @@ public sealed class TargetResult
     public int Files, Changed, Skipped, Failed;
     /// <summary>Files that were compressed already when the run looked at them.</summary>
     public int AlreadyCompressed;
+    /// <summary>Plain files a compression would take, and their size: on a target compressed before, what has loosened.</summary>
+    public int LooseFiles;
+    public long Loose;
     /// <summary>Every file counted in <see cref="Failed"/>, in no particular order.</summary>
     public readonly ConcurrentQueue<Failure> Failures = new();
     internal long Delta, ChangedBytes;
@@ -48,7 +51,7 @@ public sealed class Engine
     readonly record struct Item(string Path, long Length, long OnDisk, int Target, bool Compressed, bool Blocked);
 
     /// <summary>The reason given for a file the system would not let this user change.</summary>
-    public const string DeniedReason = "erişim reddedildi";
+    public static readonly string DeniedReason = L.N("erişim reddedildi");
 
     const int ClusterSize = Native.ClusterSize;
     const long DecompressReserve = 512L << 20;
@@ -161,7 +164,7 @@ public sealed class Engine
         {
             if (!i.Blocked && Worth(i.Path, i.Length, i.Compressed)) work.Add(i); else results[i.Target].Skipped++;
         }
-        Run("Sıkıştırılıyor", work, results, ct, i => Native.CompressFile(i.Path, algorithm));
+        Run(L.N("Sıkıştırılıyor"), work, results, ct, i => Native.CompressFile(i.Path, algorithm));
         return results;
     }
 
@@ -180,9 +183,9 @@ public sealed class Engine
             long free = new DriveInfo(drive.Key).AvailableFreeSpace;
             if (need + DecompressReserve > free)
                 throw new InvalidOperationException(
-                    $"Geri açmak için {drive.Key.TrimEnd('\\')} sürücüsünde yer yok: {Fmt.Bytes(need)} gerekiyor, {Fmt.Bytes(free)} boş.");
+                    L.F("Geri açmak için {0} sürücüsünde yer yok: {1} gerekiyor, {2} boş.", drive.Key.TrimEnd('\\'), Fmt.Bytes(need), Fmt.Bytes(free)));
         }
-        Run("Geri açılıyor", work, results, ct, i => Native.DecompressFile(i.Path));
+        Run(L.N("Geri açılıyor"), work, results, ct, i => Native.DecompressFile(i.Path));
         return results;
     }
 
@@ -193,7 +196,7 @@ public sealed class Engine
     /// </summary>
     public List<Suggestion> Suggest(CancellationToken ct, IReadOnlyList<string>? startFolders = null)
     {
-        Phase = "Klasörler bulunuyor";
+        Phase = L.N("Klasörler bulunuyor");
         var open = new Stack<string>();
         if (startFolders != null)
         {
@@ -220,7 +223,7 @@ public sealed class Engine
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
         }
 
-        Phase = "Taranıyor";
+        Phase = L.N("Taranıyor");
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = ct };
         var scanned = new ConcurrentBag<(Suggestion Folder, List<(string Path, long Length)> Samples)>();
         Parallel.ForEach(roots, options, root =>
@@ -268,7 +271,7 @@ public sealed class Engine
             if (folder.Compressible >= MinGain) scanned.Add((folder, samples.UnorderedItems.Select(s => s.Element).ToList()));
         });
 
-        Phase = "Kazanç tahmin ediliyor";
+        Phase = L.N("Kazanç tahmin ediliyor");
         var worthIt = new ConcurrentBag<Suggestion>();
         Parallel.ForEach(scanned, options, pair =>
         {
@@ -329,7 +332,7 @@ public sealed class Engine
 
     (List<TargetResult> Results, List<Item> Items) Scan(IReadOnlyList<string> targets, CancellationToken ct)
     {
-        Phase = "Taranıyor";
+        Phase = L.N("Taranıyor");
         var results = new List<TargetResult>();
         var items = new List<Item>();
         for (int t = 0; t < targets.Count; t++)
@@ -377,6 +380,11 @@ public sealed class Engine
         r.Logical += length;
         r.DiskBefore += onDisk;
         if (compressed) r.AlreadyCompressed++;
+        else if (!blocked && Worth(file.FullName, length, compressed))
+        {
+            r.LooseFiles++;
+            r.Loose += length;
+        }
         items.Add(new Item(file.FullName, length, onDisk, target, compressed, blocked));
         ScannedFiles++;
     }
@@ -409,8 +417,8 @@ public sealed class Engine
                 string? reason;
                 try { (outcome, reason) = op(item); }
                 catch (UnauthorizedAccessException) { (outcome, reason) = (Outcome.Denied, DeniedReason); }
-                catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { (outcome, reason) = (Outcome.Failed, "artık yok"); }
-                catch (IOException) { (outcome, reason) = (Outcome.Failed, "kullanımda"); }
+                catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { (outcome, reason) = (Outcome.Failed, L.N("artık yok")); }
+                catch (IOException) { (outcome, reason) = (Outcome.Failed, L.N("kullanımda")); }
 
                 switch (outcome)
                 {
@@ -425,7 +433,7 @@ public sealed class Engine
                 if (reason != null)
                 {
                     r.Failures.Enqueue(new Failure(item.Path, reason));
-                    if (Errors.Count < MaxErrors) Errors.Enqueue($"{item.Path}: {reason}");
+                    if (Errors.Count < MaxErrors) Errors.Enqueue($"{item.Path}: {L.Reason(reason)}");
                 }
                 if (outcome == Outcome.Changed)
                 {

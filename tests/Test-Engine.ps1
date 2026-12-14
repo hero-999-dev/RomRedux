@@ -24,7 +24,8 @@ function Mb($bytes) { [math]::Round($bytes / 1MB, 1) }
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Path "$t\bin\RomRedux.dll"
-[Globalization.CultureInfo]::CurrentCulture = [RomRedux.Fmt]::Tr
+$env:ROMREDUX_LANG = 'tr'   # the checks below read the Turkish window
+[RomRedux.L]::Use('tr')
 $none = [Threading.CancellationToken]::None
 $data = [string[]]@("$t\data")
 $keep = [string[]]@("$t\data\keep")
@@ -60,6 +61,21 @@ $m = [RomRedux.Engine]::new($null).Measure($data, $none)
 Check 'a fresh measure agrees with the run' ($m[0].DiskBefore -eq $r[0].DiskAfter + $k[0].Logical)
 $again = [RomRedux.Engine]::new($keep).Compress($data, [RomRedux.Algorithm]::Lzx, $none)
 Check 'second run finds nothing to do' ($again[0].Changed -eq 0 -and $again[0].Failed -eq 0 -and $again[0].Skipped -eq 42)
+
+'--- a target that loosened'
+$plain = (Get-ChildItem "$t\data\*.dll")[0].FullName
+$when = (Get-Item $plain).LastWriteTime; $bytes = [IO.File]::ReadAllBytes($plain); Remove-Item $plain; [IO.File]::WriteAllBytes($plain, $bytes); (Get-Item $plain).LastWriteTime = $when   # what an update does: the file is written anew, plain
+$lm = [RomRedux.Engine]::new($keep).Measure($data, $none)
+Check "the measure counts the plain file as loose ($($lm[0].LooseFiles))" ($lm[0].LooseFiles -eq 1 -and $lm[0].Loose -gt 0)
+$mem = [RomRedux.Memory]::new(); $mem.Targets.Add("$t\data"); $mem.Targets.Add("$t\gone")
+$mem.History.Add([RomRedux.HistoryEntry]@{ Action = 'compress'; Path = "$t\data"; When = [DateTime]::Now })
+$mem.History.Add([RomRedux.HistoryEntry]@{ Action = 'compress'; Path = "$t\gone"; When = [DateTime]::Now })
+$cand = [RomRedux.Recompress]::Candidates($mem)
+Check 'only the compressed target that is still there is a candidate' ($cand.Count -eq 1 -and $cand[0] -eq "$t\data")
+Check 'the loose list holds it' ([RomRedux.Recompress]::Loose($lm).Count -eq 1)
+$fix = [RomRedux.Engine]::new($keep).Compress($data, [RomRedux.Algorithm]::Lzx, $none)
+$lm = [RomRedux.Engine]::new($keep).Measure($data, $none)
+Check 'compressing again touches only the loose file' ($fix[0].Changed -eq 1 -and $lm[0].LooseFiles -eq 0)
 
 '--- a file held open by another program'
 $held = [IO.File]::Open("$t\data\keep\$((Get-ChildItem "$t\data\keep")[0].Name)", 'Open', 'ReadWrite', 'None')
@@ -160,7 +176,7 @@ Call 'SortSuggestions' 1
 Check 'a click on Boyut puts the largest folder first' ((Paths) -eq "$env:ProgramFiles | $env:PUBLIC" -and $list.Columns[4].Text -eq 'Öneri')
 Call 'SortSuggestions' 0
 $byName = [string[]]@($env:ProgramFiles, $env:PUBLIC)
-[Array]::Sort($byName, [StringComparer]::Create([RomRedux.Fmt]::Tr, $true))
+[Array]::Sort($byName, [StringComparer]::Create([RomRedux.Fmt]::Culture, $true))
 Check 'a click on Klasör sorts by name' ((Paths) -eq ($byName -join ' | ') -and $list.Columns[0].Text -eq 'Klasör ▲')
 Call 'CheckAdvised' @()
 Check 'select all ticks only the suitable folder' (($list.CheckedItems | ForEach-Object { $_.Text }) -join '|' -eq $env:PUBLIC)

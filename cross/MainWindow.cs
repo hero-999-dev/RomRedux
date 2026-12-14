@@ -24,7 +24,7 @@ sealed class MainWindow : Window
     readonly DiskPanel disks = new() { Margin = new Thickness(3, 0, 3, 6) };
     readonly TabControl tabs = new();
     readonly Table targets = new(
-        ["Klasör / dosya", "Boyut", "Diskte", "Kazanç", "Durum", "Son sıkıştırma"],
+        [L.T("Klasör / dosya"), L.T("Boyut"), L.T("Diskte"), L.T("Kazanç"), L.T("Durum"), L.T("Son sıkıştırma")],
         [340, 90, 90, 140, 190, 140], [false, true, true, true, false, false], checks: true, sortable: false);
     readonly TreeView history = new() { SelectionMode = SelectionMode.Single };
     readonly Table suggestions = new(
@@ -48,7 +48,7 @@ sealed class MainWindow : Window
     bool busy, scanning, closeWhenDone, asking;
 
     // The suggestions' columns; a click on a head sorts by it, largest estimated gain first until then.
-    static readonly string[] SuggestTitles = ["Klasör", "Boyut", "Sıkışabilir", "Tahmini kazanç", "Öneri"];
+    static string[] SuggestTitles => [L.T("Klasör"), L.T("Boyut"), L.T("Sıkışabilir"), L.T("Tahmini kazanç"), L.T("Öneri")];
     int suggestSort = 3;
     bool suggestDescending = true;
     int ticks;
@@ -58,7 +58,8 @@ sealed class MainWindow : Window
     public MainWindow(string? memoryFile)
     {
         memory = Memory.Load(memoryFile);
-        Title = elevated ? AppTitle + " (yönetici)" : AppTitle;
+        L.Use(memory.Language);
+        Title = elevated ? AppTitle + L.T(" (yönetici)") : AppTitle;
         Width = 1040;
         Height = 700;
         MinWidth = 860;
@@ -66,16 +67,16 @@ sealed class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = LoadIcon();
 
-        stop = Btn("Durdur", StopRun, idleOnly: false);
-        stopScan = Btn("Durdur", StopRun, idleOnly: false);
+        stop = Btn(L.T("Durdur"), StopRun, idleOnly: false);
+        stopScan = Btn(L.T("Durdur"), StopRun, idleOnly: false);
         stop.IsEnabled = stopScan.IsEnabled = false;
         scanStatus.Foreground = Gray;
         currentFile.Foreground = Gray;
 
-        tabs.Items.Add(Page("Sıkıştır", BuildCompressPage()));
-        tabs.Items.Add(Page("Öneriler", BuildSuggestPage()));
-        tabs.Items.Add(Page("Hafıza", BuildHistoryPage()));
-        tabs.Items.Add(Page("Korunanlar", BuildProtectedPage()));
+        tabs.Items.Add(Page(L.T("Sıkıştır"), BuildCompressPage()));
+        tabs.Items.Add(Page(L.T("Öneriler"), BuildSuggestPage()));
+        tabs.Items.Add(Page(L.T("Hafıza"), BuildHistoryPage()));
+        tabs.Items.Add(Page(L.T("Korunanlar"), BuildProtectedPage()));
         var root = Grid("Auto,Auto,Auto,*,Auto", disks, BuildAdminStrip(), BuildUpdateStrip(), tabs, BuildVersionBar());
         root.Margin = new Thickness(10);
         Content = root;
@@ -84,13 +85,13 @@ sealed class MainWindow : Window
         FillSuggestions();
         FillHistory();
         FillProtected();
-        progressText.Text = "Hazır";
+        progressText.Text = L.T("Hazır");
         result.Text = Updater.JustUpdated
-            ? $"RomRedux {Updater.CurrentText} sürümüne güncellendi. Liste, hafıza ve Korunanlar olduğu gibi duruyor."
-            : "Klasör ekle ile başla ya da klasörleri listeye sürükle. İşaretli olanlar ölçülür ve sıkıştırılır.";
+            ? L.F("RomRedux {0} sürümüne güncellendi. Liste, hafıza ve Korunanlar olduğu gibi duruyor.", Updater.CurrentText)
+            : L.T("Klasör ekle ile başla ya da klasörleri listeye sürükle. İşaretli olanlar ölçülür ve sıkıştırılır.");
         List<string> recovered = Platform.Recover();
         if (recovered.Count > 0)
-            result.Text = "Önceki bir işlem yarıda kalmış; arkasında kalanlar toparlandı:\n" + string.Join("\n", recovered.Take(12));
+            result.Text = L.T("Önceki bir işlem yarıda kalmış; arkasında kalanlar toparlandı:\n") + string.Join("\n", recovered.Take(12));
         tick.Tick += OnTick;
         Opened += (_, _) =>
         {
@@ -158,7 +159,7 @@ sealed class MainWindow : Window
             Margin = new Thickness(0, 0, 10, 6),
             Foreground = Amber,
         });
-        if (Platform.CanRestartAsAdmin) strip.Children.Add(Btn("Yönetici olarak yeniden başlat", RestartAsAdmin));
+        if (Platform.CanRestartAsAdmin) strip.Children.Add(Btn(L.T("Yönetici olarak yeniden başlat"), RestartAsAdmin));
         return strip;
     }
 
@@ -175,9 +176,9 @@ sealed class MainWindow : Window
         updateStrip.Margin = new Thickness(3, 0, 3, 4);
         updateStrip.IsVisible = false;
         updateStrip.Children.Add(updateText);
-        updateStrip.Children.Add(Btn("Güncelle", () => _ = InstallUpdate()));
-        updateStrip.Children.Add(Btn("Sürüm notları", () => { if (offered != null) Updater.Open(offered.Page); }, idleOnly: false));
-        updateStrip.Children.Add(Btn("Sonra", () => updateStrip.IsVisible = false, idleOnly: false));
+        updateStrip.Children.Add(Btn(L.T("Güncelle"), () => _ = InstallUpdate()));
+        updateStrip.Children.Add(Btn(L.T("Sürüm notları"), () => { if (offered != null) Updater.Open(offered.Page); }, idleOnly: false));
+        updateStrip.Children.Add(Btn(L.T("Sonra"), () => updateStrip.IsVisible = false, idleOnly: false));
         return updateStrip;
     }
 
@@ -187,14 +188,61 @@ sealed class MainWindow : Window
         bar.Margin = new Thickness(3, 6, 3, 0);
         bar.Children.Add(new TextBlock
         {
-            Text = $"RomRedux {Updater.CurrentText}",
+            Text = L.F("RomRedux {0}", Updater.CurrentText),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 10, 6),
             Foreground = Gray,
         });
-        bar.Children.Add(Btn("Güncellemeye bak", () => _ = CheckUpdate(manual: true), idleOnly: false));
+        bar.Children.Add(Btn(L.T("Güncellemeye bak"), () => _ = CheckUpdate(manual: true), idleOnly: false));
+        bar.Children.Add(checkNote);
+        bar.Children.Add(new TextBlock { Text = L.T("Dil:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 6, 6) });
+        var language = new ComboBox
+        {
+            ItemsSource = L.Languages.Select(l => l.Name).ToArray(),
+            SelectedIndex = Array.FindIndex(L.Languages, l => l.Code == L.Code),
+            MinWidth = 130,
+            Margin = new Thickness(0, 0, 0, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        language.SelectionChanged += (_, _) => _ = ChangeLanguage(language);
+        bar.Children.Add(language);
         return bar;
     }
+
+    readonly TextBlock checkNote = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6), Foreground = Gray, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
+
+    /// <summary>The new language is kept at once and shown from the next start; the window offers that start now.</summary>
+    async Task ChangeLanguage(ComboBox box)
+    {
+        if (box.SelectedIndex < 0) return;
+        string code = L.Languages[box.SelectedIndex].Code;
+        if (code == L.Code && memory.Language is { Length: > 0 }) return;
+        memory.Language = code;
+        memory.Save();
+        if (code == L.Code) return;
+        if (busy)
+        {
+            await Tell(L.T("Yeni dil bir sonraki açılışta gelir."));
+            return;
+        }
+        if (!await Ask(L.T("Yeni dil RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?"))) return;
+        try
+        {
+            Updater.Restart(updated: false);
+            Close();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            await Tell(L.T("Yeni dil bir sonraki açılışta gelir."));
+        }
+    }
+
+    /// <summary>A quiet check that could not finish says so beside the button, the limit with the hour it lifts.</summary>
+    static string CheckFailed(Exception e) => e is UpdateLimitException { Again: { } again }
+        ? L.F("GitHub şimdilik yeni soru kabul etmiyor; {0} sonra yeniden dene.", Fmt.When(again))
+        : e is UpdateLimitException
+            ? L.T("GitHub şimdilik yeni soru kabul etmiyor; bir saat sonra yeniden dene.")
+            : L.T("Güncellemeye bakılamadı: GitHub'a ulaşılamadı.");
 
     /// <summary>One look at GitHub's latest release; quiet at start, it answers when the button asked.</summary>
     async Task CheckUpdate(bool manual)
@@ -205,19 +253,27 @@ sealed class MainWindow : Window
         {
             latest = await Updater.Latest();
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        catch (UpdateLimitException e)
         {
-            if (manual) await Tell("GitHub'a ulaşılamadı; internet bağlantısını sonra yeniden dene.\n\n" + e.Message);
+            checkNote.Text = CheckFailed(e);
+            if (manual) await Tell(checkNote.Text);
             return;
         }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            checkNote.Text = CheckFailed(e);
+            if (manual) await Tell(L.T("GitHub'a ulaşılamadı; internet bağlantısını sonra yeniden dene.\n\n") + e.Message);
+            return;
+        }
+        checkNote.Text = "";
         if (latest == null || !Updater.IsNewer(latest))
         {
             updateStrip.IsVisible = false;
-            if (manual) await Tell($"Bu en son sürüm: RomRedux {Updater.CurrentText}.");
+            if (manual) await Tell(L.F("Bu en son sürüm: RomRedux {0}.", Updater.CurrentText));
             return;
         }
         offered = latest;
-        updateText.Text = $"Yeni sürüm var: RomRedux {latest.Version.ToString(3)} (bu kopya {Updater.CurrentText}).";
+        updateText.Text = L.F("Yeni sürüm var: RomRedux {0} (bu kopya {1}).", latest.Version.ToString(3), Updater.CurrentText);
         updateStrip.IsVisible = true;
     }
 
@@ -226,21 +282,20 @@ sealed class MainWindow : Window
         if (offered is not { } release || updating) return;
         if (busy)
         {
-            await Tell("Önce süren işlemin bitmesini bekle.");
+            await Tell(L.T("Önce süren işlemin bitmesini bekle."));
             return;
         }
         if (Updater.CannotInstall(release) is { } why)
         {
-            if (await Ask(why + "\n\nİndirme sayfası tarayıcıda açılsın mı?")) Updater.Open(release.Page);
+            if (await Ask(why + L.T("\n\nİndirme sayfası tarayıcıda açılsın mı?"))) Updater.Open(release.Page);
             return;
         }
-        if (askFirst && !await Ask($"RomRedux {release.Version.ToString(3)} GitHub'dan indirilip kurulsun mu?\n\n" +
-                 "Uygulama kapanıp yeni sürümle yeniden açılır. Liste, hafıza ve Korunanlar olduğu gibi kalır; dosyalara dokunulmaz."))
+        if (askFirst && !await Ask(L.F("RomRedux {0} GitHub'dan indirilip kurulsun mu?\n\nUygulama kapanıp yeni sürümle yeniden açılır. Liste, hafıza ve Korunanlar olduğu gibi kalır; dosyalara dokunulmaz.", release.Version.ToString(3))))
             return;
         updating = true;
         SetBusy(true);
         progress.IsIndeterminate = false;
-        string head = $"RomRedux {release.Version.ToString(3)} indiriliyor";
+        string head = L.F("RomRedux {0} indiriliyor", release.Version.ToString(3));
         updateText.Text = progressText.Text = head + "…";
         var report = new Progress<double>(f =>
         {
@@ -255,9 +310,9 @@ sealed class MainWindow : Window
         {
             updating = false;
             SetBusy(false);
-            progressText.Text = "Hazır";
-            updateText.Text = $"Yeni sürüm var: RomRedux {release.Version.ToString(3)} (bu kopya {Updater.CurrentText}).";
-            await Tell("Güncelleme yapılamadı; bu kopya olduğu gibi duruyor.\n\n" + e.Message);
+            progressText.Text = L.T("Hazır");
+            updateText.Text = L.F("Yeni sürüm var: RomRedux {0} (bu kopya {1}).", release.Version.ToString(3), Updater.CurrentText);
+            await Tell(L.T("Güncelleme yapılamadı; bu kopya olduğu gibi duruyor.\n\n") + e.Message);
             return;
         }
         memory.Save();
@@ -269,7 +324,7 @@ sealed class MainWindow : Window
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             updating = false;
-            await Tell("Yeni sürüm kuruldu ama açılamadı; RomRedux'u kapatıp yeniden aç.\n\n" + e.Message);
+            await Tell(L.T("Yeni sürüm kuruldu ama açılamadı; RomRedux'u kapatıp yeniden aç.\n\n") + e.Message);
             return;
         }
         Close();
@@ -278,11 +333,11 @@ sealed class MainWindow : Window
     Control BuildCompressPage()
     {
         WrapPanel bar = Bar();
-        bar.Children.Add(Btn("Klasör ekle", () => _ = AddFolder()));
-        bar.Children.Add(Btn("Dosya ekle", () => _ = AddFile()));
-        bar.Children.Add(Btn("Listeden kaldır", RemoveSelected));
-        bar.Children.Add(Btn("Ölç", () => _ = Start("measure")));
-        bar.Children.Add(new TextBlock { Text = "Yöntem:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 6) });
+        bar.Children.Add(Btn(L.T("Klasör ekle"), () => _ = AddFolder()));
+        bar.Children.Add(Btn(L.T("Dosya ekle"), () => _ = AddFile()));
+        bar.Children.Add(Btn(L.T("Listeden kaldır"), RemoveSelected));
+        bar.Children.Add(Btn(L.T("Ölç"), () => _ = Start("measure")));
+        bar.Children.Add(new TextBlock { Text = L.T("Yöntem:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 6) });
         foreach (var (_, label) in Platform.Algorithms) algorithm.Items.Add(label);
         int saved = Array.FindIndex(Platform.Algorithms, a => a.Value.ToString() == memory.Algorithm);
         algorithm.SelectedIndex = Math.Max(0, saved);
@@ -294,8 +349,8 @@ sealed class MainWindow : Window
         };
         algorithm.Margin = new Thickness(0, 0, 10, 6);
         bar.Children.Add(algorithm);
-        bar.Children.Add(Btn("Sıkıştır", () => _ = Start("compress"), bold: true));
-        bar.Children.Add(Btn("Geri aç", () => _ = Decompress(CheckedPaths())));
+        bar.Children.Add(Btn(L.T("Sıkıştır"), () => _ = Start("compress"), bold: true));
+        bar.Children.Add(Btn(L.T("Geri aç"), () => _ = Decompress(CheckedPaths())));
         bar.Children.Add(stop);
 
         DragDrop.SetAllowDrop(targets, true);
@@ -317,11 +372,11 @@ sealed class MainWindow : Window
     Control BuildSuggestPage()
     {
         WrapPanel bar = Bar();
-        bar.Children.Add(Btn("Bilgisayarı tara", () => _ = RunScanAsync(), bold: true));
-        bar.Children.Add(Btn("Tüm önerilenleri seç", () => _ = CheckAdvised()));
-        bar.Children.Add(Btn("Seçimi temizle", UncheckSuggestions));
-        bar.Children.Add(Btn("İşaretlileri listeye ekle", () => _ = AddSuggested()));
-        bar.Children.Add(Btn("İşaretlileri korunanlara al", () => _ = ProtectSuggested()));
+        bar.Children.Add(Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
+        bar.Children.Add(Btn(L.T("Tüm önerilenleri seç"), () => _ = CheckAdvised()));
+        bar.Children.Add(Btn(L.T("Seçimi temizle"), UncheckSuggestions));
+        bar.Children.Add(Btn(L.T("İşaretlileri listeye ekle"), () => _ = AddSuggested()));
+        bar.Children.Add(Btn(L.T("İşaretlileri korunanlara al"), () => _ = ProtectSuggested()));
         bar.Children.Add(stopScan);
         suggestions.HeadClicked += SortSuggestions;
         suggestions.CheckChanged += ShowPicked;
@@ -332,9 +387,13 @@ sealed class MainWindow : Window
     {
         WrapPanel bar = Bar();
         bar.Margin = new Thickness(0, 6, 0, 0);
-        bar.Children.Add(Btn("Seçileni geri aç", () => _ = UndoFromHistory()));
-        bar.Children.Add(Btn("Kaydı sil", () => _ = DeleteHistoryEntry()));
-        bar.Children.Add(Btn("Geçmişi temizle", () => _ = ClearHistory()));
+        bar.Children.Add(Btn(L.T("Seçileni geri aç"), () => _ = UndoFromHistory()));
+        bar.Children.Add(Btn(L.T("Kaydı sil"), () => _ = DeleteHistoryEntry()));
+        bar.Children.Add(Btn(L.T("Geçmişi temizle"), () => _ = ClearHistory()));
+        bar.Children.Add(Btn(L.T("Gevşeyenleri yeniden sıkıştır"), () => _ = RecompressLoose()));
+        var weekly = new CheckBox { Content = L.T("Haftada bir kendiliğinden"), IsChecked = Schedule.IsOn(), Margin = new Thickness(8, 0, 0, 6), VerticalAlignment = VerticalAlignment.Center };
+        weekly.IsCheckedChanged += (_, _) => _ = SetWeekly(weekly);
+        bar.Children.Add(weekly);
         return Grid("Auto,*,Auto", historySummary, history, bar);
     }
 
@@ -342,10 +401,10 @@ sealed class MainWindow : Window
     {
         WrapPanel bar = Bar();
         bar.Margin = new Thickness(0, 6, 0, 0);
-        bar.Children.Add(Btn("Klasör ekle", () => _ = AddProtected()));
-        bar.Children.Add(Btn("Kaldır", RemoveProtected));
+        bar.Children.Add(Btn(L.T("Klasör ekle"), () => _ = AddProtected()));
+        bar.Children.Add(Btn(L.T("Kaldır"), RemoveProtected));
         return Grid("Auto,*,Auto",
-            Text("Bu klasörlere hiçbir işlem girmez; seçilen bir klasörün içinde olsalar bile atlanırlar. Sabit olanlar kaldırılamaz."),
+            Text(L.T("Bu klasörlere hiçbir işlem girmez; seçilen bir klasörün içinde olsalar bile atlanırlar. Sabit olanlar kaldırılamaz.")),
             excluded, bar);
     }
 
@@ -366,7 +425,7 @@ sealed class MainWindow : Window
         asking = true;
         Dispatcher.UIThread.Post(async () =>
         {
-            bool yes = await Ask("İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.");
+            bool yes = await Ask(L.T("İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz."));
             asking = false;
             if (!yes) return;
             closeWhenDone = true;
@@ -392,7 +451,7 @@ sealed class MainWindow : Window
         if (!busy || engine is not { } eng) return;
         if (!eng.Working)
         {
-            progressText.Text = $"{eng.Phase} · {eng.ScannedFiles:N0} dosya";
+            progressText.Text = L.F("{0} · {1:N0} dosya", L.T(eng.Phase), eng.ScannedFiles);
             if (scanning) scanStatus.Text = $"{progressText.Text} · {eng.CurrentFile}";
             return;
         }
@@ -401,16 +460,15 @@ sealed class MainWindow : Window
         progress.Value = total > 0 ? Math.Min(progress.Maximum, done * progress.Maximum / total) : progress.Maximum;
         TimeSpan spent = eng.Work.Elapsed;
         string left = done > 0 && done < total && spent.TotalSeconds >= 3
-            ? " · kalan ~" + Fmt.Duration(TimeSpan.FromSeconds(spent.TotalSeconds * (total - done) / done))
+            ? L.T(" · kalan ~") + Fmt.Duration(TimeSpan.FromSeconds(spent.TotalSeconds * (total - done) / done))
             : "";
-        progressText.Text = $"{eng.Phase} · {Fmt.Percent(done, total)} · {Fmt.Bytes(done)} / {Fmt.Bytes(total)} · " +
-            $"{eng.DoneFiles:N0} / {eng.TotalFiles:N0} dosya · geçen {Fmt.Duration(spent)}{left}";
+        progressText.Text = L.F("{0} · {1} · {2} / {3} · {4:N0} / {5:N0} dosya · geçen {6}{7}", L.T(eng.Phase), Fmt.Percent(done, total), Fmt.Bytes(done), Fmt.Bytes(total), eng.DoneFiles, eng.TotalFiles, Fmt.Duration(spent), left);
         currentFile.Text = eng.CurrentFile;
     }
 
     // ---------------------------------------------------------------- the list
 
-    const string Unmeasured = "ölçülmedi";
+    static string Unmeasured => L.T("ölçülmedi");
 
     // Where the system tells no file's own compressed size, the sizes come from the disk's free space.
     static string Approx => Native.PerFileSizes ? "" : "≈ ";
@@ -421,10 +479,10 @@ sealed class MainWindow : Window
     string LastCompressed(string path)
     {
         HistoryEntry? last = memory.History.LastOrDefault(h => Platform.Paths.Equals(h.Path, path));
-        return last == null ? "–" : last.Action == "compress" ? Date(last.When) : "geri açıldı";
+        return last == null ? "–" : last.Action == "compress" ? Date(last.When) : L.T("geri açıldı");
     }
 
-    static string Date(DateTime when) => when.ToString("dd.MM.yyyy HH:mm", Fmt.Tr);
+    static string Date(DateTime when) => Fmt.When(when);
 
     TableRow? Row(string path) => targets.Rows.FirstOrDefault(r => Platform.Paths.Equals((string)r.Tag, path));
 
@@ -461,13 +519,13 @@ sealed class MainWindow : Window
 
     async Task AddFolder()
     {
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Sıkıştırılacak klasörleri seç", AllowMultiple = true });
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Sıkıştırılacak klasörleri seç"), AllowMultiple = true });
         await AddTargets(picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList());
     }
 
     async Task AddFile()
     {
-        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Sıkıştırılacak dosyaları seç", AllowMultiple = true });
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = L.T("Sıkıştırılacak dosyaları seç"), AllowMultiple = true });
         await AddTargets(picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList());
     }
 
@@ -487,7 +545,7 @@ sealed class MainWindow : Window
         List<string> paths = CheckedPaths();
         if (paths.Count == 0)
         {
-            await Tell("Önce listeden en az bir klasör ya da dosya işaretle.");
+            await Tell(L.T("Önce listeden en az bir klasör ya da dosya işaretle."));
             return;
         }
         await RunAsync(action, paths);
@@ -497,10 +555,10 @@ sealed class MainWindow : Window
     {
         if (paths.Count == 0)
         {
-            await Tell("Önce listeden en az bir klasör ya da dosya işaretle.");
+            await Tell(L.T("Önce listeden en az bir klasör ya da dosya işaretle."));
             return;
         }
-        if (!await Ask($"{paths.Count} hedef sıkıştırılmamış haline döndürülecek ve disk yeniden dolacak. Devam edilsin mi?")) return;
+        if (!await Ask(L.F("{0} hedef sıkıştırılmamış haline döndürülecek ve disk yeniden dolacak. Devam edilsin mi?", paths.Count))) return;
         await RunAsync("decompress", paths);
     }
 
@@ -521,9 +579,7 @@ sealed class MainWindow : Window
     }
 
     static string RunningWarning(List<string> running) =>
-        $"Bu klasörlerden çalışan program var: {string.Join(", ", running.Take(8))}{(running.Count > 8 ? $" ve {running.Count - 8} tane daha" : "")}.\n\n" +
-        "Açık bir programın dosyaları \"kullanımda\" diye atlanır, hiçbiri bozulmaz; ama en çok yeri programı kapatıp " +
-        "sonra başlatmak açar. Yine de şimdi başlansın mı?";
+        L.F("Bu klasörlerden çalışan program var: {0}{1}.\n\nAçık bir programın dosyaları \"kullanımda\" diye atlanır, hiçbiri bozulmaz; ama en çok yeri programı kapatıp sonra başlatmak açar. Yine de şimdi başlansın mı?", string.Join(", ", running.Take(8)), (running.Count > 8 ? L.F(" ve {0} tane daha", running.Count - 8) : ""));
 
     async Task RunAsync(string action, IReadOnlyList<string> paths)
     {
@@ -543,7 +599,7 @@ sealed class MainWindow : Window
         Dictionary<string, long> freeBefore = paths.Select(Native.VolumeOf).Distinct(Platform.Paths).ToDictionary(d => d, FreeOf, Platform.Paths);
         foreach (string path in paths)
         {
-            if (Row(path) is { } row) row[4] = action == "measure" ? "ölçülüyor…" : "işleniyor…";
+            if (Row(path) is { } row) row[4] = action == "measure" ? L.T("ölçülüyor…") : L.T("işleniyor…");
         }
 
         var watch = Stopwatch.StartNew();
@@ -560,7 +616,7 @@ sealed class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            problem = "Durduruldu; hiçbir dosyaya dokunulmadı.";
+            problem = L.T("Durduruldu; hiçbir dosyaya dokunulmadı.");
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
@@ -616,15 +672,15 @@ sealed class MainWindow : Window
         {
             foreach (string path in paths)
             {
-                if (Row(path) is { } row) row[4] = "yapılmadı";
+                if (Row(path) is { } row) row[4] = L.T("yapılmadı");
             }
             result.Text = problem;
         }
-        if (recovered.Count > 0) result.Text += "\nYarıda kalan kopyalar toparlandı:\n" + string.Join("\n", recovered.Take(8));
+        if (recovered.Count > 0) result.Text += L.T("\nYarıda kalan kopyalar toparlandı:\n") + string.Join("\n", recovered.Take(8));
 
         SetBusy(false);
         progress.Value = results != null && !eng.Cancelled ? progress.Maximum : 0;
-        progressText.Text = results == null || eng.Cancelled ? "Durdu" : action == "measure" ? "Ölçüldü" : "Bitti";
+        progressText.Text = results == null || eng.Cancelled ? L.T("Durdu") : action == "measure" ? L.T("Ölçüldü") : L.T("Bitti");
         disks.Reload();
         engine = null;
         cts.Dispose();
@@ -638,6 +694,62 @@ sealed class MainWindow : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return 0; }
     }
 
+    /// <summary>Measures the targets RomRedux compressed last; the loosened ones are compressed again after one question.</summary>
+    async Task RecompressLoose()
+    {
+        if (busy) return;
+        List<string> candidates = Recompress.Candidates(memory);
+        if (candidates.Count == 0)
+        {
+            await Tell(L.T("Listede RomRedux'ün sıkıştırdığı bir hedef yok."));
+            return;
+        }
+        tabs.SelectedIndex = 0;
+        SetBusy(true);
+        Engine eng = engine = new Engine(memory.Excluded);
+        cts = new CancellationTokenSource();
+        CancellationToken token = cts.Token;
+        List<TargetResult>? loose = null;
+        try
+        {
+            loose = Recompress.Loose(await Task.Run(() => eng.Measure(candidates, token)));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            result.Text = e.Message;
+        }
+        SetBusy(false);
+        engine = null;
+        cts.Dispose();
+        cts = null;
+        progressText.Text = L.T("Hazır");
+        if (loose == null) return;
+        if (loose.Count == 0)
+        {
+            await Tell(L.F("{0} hedefe bakıldı; gevşeyen yok.", candidates.Count));
+            return;
+        }
+        if (!await Ask(L.F("{0} hedef gevşemiş: {1:N0} dosya ({2}) yeniden sıkışmamış halde.\n\n{3}\n\nŞimdi yeniden sıkıştırılsın mı?",
+                loose.Count, loose.Sum(r => r.LooseFiles), Fmt.Bytes(loose.Sum(r => r.Loose)), string.Join("\n", loose.Take(8).Select(r => r.Path)))))
+            return;
+        await RunAsync("compress", loose.Select(r => r.Path).ToList());
+    }
+
+    bool settingWeekly;
+
+    async Task SetWeekly(CheckBox box)
+    {
+        if (settingWeekly) return;
+        if (Schedule.Set(box.IsChecked == true, elevated) is { } why)
+        {
+            await Tell(L.T("Haftalık görev ayarlanamadı:\n\n") + why);
+            settingWeekly = true;
+            box.IsChecked = Schedule.IsOn();
+            settingWeekly = false;
+        }
+    }
+
     void ShowRow(TargetResult r, string action, bool cancelled)
     {
         if (Row(r.Path) is not { } row) return;
@@ -645,17 +757,18 @@ sealed class MainWindow : Window
         row[1] = Fmt.Bytes(r.Logical);
         row[2] = Native.PerFileSizes || action != "measure" ? Approx + Fmt.Bytes(r.DiskAfter) : "–";
         row[3] = saved > 0 && (Native.PerFileSizes || action != "measure") ? $"{Approx}{Fmt.Bytes(saved)} ({Fmt.Percent(saved, r.Logical)})" : "–";
-        string done = action == "compress" ? "sıkıştırıldı" : "geri açıldı";
+        string done = action == "compress" ? L.T("sıkıştırıldı") : L.T("geri açıldı");
         // Btrfs says whether a file is compressed, not how small it became: the measure counts the files.
         bool packed = Native.PerFileSizes ? saved > 0 : r.AlreadyCompressed > 0;
-        string measured = !packed ? "sıkıştırılmamış"
-            : Native.PerFileSizes ? "sıkıştırılmış"
-            : $"{r.AlreadyCompressed:N0} / {r.Files:N0} dosya sıkıştırılmış";
+        string measured = !packed ? L.T("sıkıştırılmamış")
+            : Native.PerFileSizes ? L.T("sıkıştırılmış")
+            : L.F("{0:N0} / {1:N0} dosya sıkıştırılmış", r.AlreadyCompressed, r.Files);
         row[4] =
-            r.Files == 0 ? "dosya yok ya da erişilemedi"
+            r.Files == 0 ? L.T("dosya yok ya da erişilemedi")
+            : action == "measure" && packed && r.LooseFiles > 0 ? L.F("gevşemiş: {0:N0} dosya ({1}) sıkışmamış", r.LooseFiles, Fmt.Bytes(r.Loose))
             : action == "measure" ? measured
-            : cancelled ? "durduruldu, yarım kaldı"
-            : r.Failed > 0 ? $"{done}, {r.Failed:N0} başarısız"
+            : cancelled ? L.T("durduruldu, yarım kaldı")
+            : r.Failed > 0 ? L.F("{0}, {1:N0} başarısız", done, r.Failed)
             : done;
     }
 
@@ -666,23 +779,23 @@ sealed class MainWindow : Window
         int changed = results.Sum(r => r.Changed), skipped = results.Sum(r => r.Skipped), failed = results.Sum(r => r.Failed);
 
         var text = new StringBuilder();
-        text.AppendLine($"{(compress ? "Sıkıştırma" : "Geri açma")} {(eng.Cancelled ? "durduruldu" : "bitti")} · {results.Count} hedef · süre {Fmt.Duration(elapsed)}");
+        text.AppendLine(L.F("{0} {1} · {2} hedef · süre {3}", (compress ? L.T("Sıkıştırma") : L.T("Geri açma")), (eng.Cancelled ? L.T("durduruldu") : L.T("bitti")), results.Count, Fmt.Duration(elapsed)));
         text.AppendLine(compress
-            ? $"Diskte: {Approx}{Fmt.Bytes(before)} → {Fmt.Bytes(after)} · kazanç {Fmt.Bytes(before - after)} ({Fmt.Percent(before - after, before)})"
-            : $"Diskte: {Approx}{Fmt.Bytes(before)} → {Fmt.Bytes(after)} · {Fmt.Bytes(after - before)} geri doldu");
-        text.AppendLine($"Dosyalar: {changed:N0} {(compress ? "sıkıştırıldı" : "geri açıldı")} · {skipped:N0} atlandı · {failed:N0} başarısız");
+            ? L.F("Diskte: {0}{1} → {2} · kazanç {3} ({4})", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
+            : L.F("Diskte: {0}{1} → {2} · {3} geri doldu", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before)));
+        text.AppendLine(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed));
         foreach (var (drive, free, now) in report.Free)
-            text.AppendLine($"Boş alan ({DriveName(drive)}): {Fmt.Bytes(free)} → {Fmt.Bytes(now)}");
+            text.AppendLine(L.F("Boş alan ({0}): {1} → {2}", DriveName(drive), Fmt.Bytes(free), Fmt.Bytes(now)));
         if (Platform.FreeNote is { } note) text.AppendLine(note);
         if (compress && skipped > 0)
-            text.AppendLine("Atlananlar: küçük, zaten sıkıştırılmış ya da sıkışmayan türde (video, resim, arşiv) dosyalar.");
+            text.AppendLine(L.T("Atlananlar: küçük, zaten sıkıştırılmış ya da sıkışmayan türde (video, resim, arşiv) dosyalar."));
         if (failed > 0)
         {
             if (eng.AccessDenied > 0 && !elevated)
-                text.AppendLine($"{eng.AccessDenied:N0} dosyaya erişim reddedildi: {(Platform.CanRestartAsAdmin ? "yönetici olarak yeniden başlatıp tekrar dene" : "yönetici olarak açıp tekrar dene")}.");
-            text.AppendLine("Başarısız dosyalardan örnekler:");
+                text.AppendLine(L.F("{0:N0} dosyaya erişim reddedildi: {1}.", eng.AccessDenied, (Platform.CanRestartAsAdmin ? L.T("yönetici olarak yeniden başlatıp tekrar dene") : L.T("yönetici olarak açıp tekrar dene"))));
+            text.AppendLine(L.T("Başarısız dosyalardan örnekler:"));
             foreach (string error in eng.Errors.Take(8)) text.AppendLine("  " + error);
-            text.AppendLine("Hepsi sebebiyle birlikte Hafıza sekmesinde, bu işlemin raporunda.");
+            text.AppendLine(L.T("Hepsi sebebiyle birlikte Hafıza sekmesinde, bu işlemin raporunda."));
         }
         return text.ToString().TrimEnd();
     }
@@ -700,7 +813,7 @@ sealed class MainWindow : Window
         cts = new CancellationTokenSource();
         CancellationToken token = cts.Token;
         List<Suggestion>? found = null;
-        string problem = "Tarama durduruldu; önceki öneriler duruyor.";
+        string problem = L.T("Tarama durduruldu; önceki öneriler duruyor.");
         try
         {
             found = await Task.Run(() => eng.Suggest(token));
@@ -711,7 +824,7 @@ sealed class MainWindow : Window
         }
         catch (Exception e) when (e is AggregateException or IOException or UnauthorizedAccessException)
         {
-            problem = "Tarama yarıda kaldı: " + (e.InnerException ?? e).Message;
+            problem = L.T("Tarama yarıda kaldı: ") + (e.InnerException ?? e).Message;
         }
 
         if (found != null)
@@ -723,8 +836,8 @@ sealed class MainWindow : Window
         }
         scanning = false;
         SetBusy(false);
-        scanStatus.Text = found == null ? problem : $"Tarama bitti · {eng.ScannedFiles:N0} dosyaya bakıldı.";
-        progressText.Text = found == null ? "Durdu" : "Hazır";
+        scanStatus.Text = found == null ? problem : L.F("Tarama bitti · {0:N0} dosyaya bakıldı.", eng.ScannedFiles);
+        progressText.Text = found == null ? L.T("Durdu") : L.T("Hazır");
         engine = null;
         cts.Dispose();
         cts = null;
@@ -739,12 +852,12 @@ sealed class MainWindow : Window
     (string Text, IBrush? Color, int Rank) Verdict(Suggestion s)
     {
         long changed = s.Logical > 0 ? 100 * s.RecentBytes / s.Logical : 0;
-        string text = changed < 20 ? "Uygun"
-            : changed < 50 ? $"Kısmen: 14 günde %{changed}'i değişti, o kısım geri açılır"
-            : $"Önerilmez: 14 günde %{changed}'i değişti, kazanç kalmaz";
+        string text = changed < 20 ? L.T("Uygun")
+            : changed < 50 ? L.F("Kısmen: 14 günde %{0}'i değişti, o kısım geri açılır", changed)
+            : L.F("Önerilmez: 14 günde %{0}'i değişti, kazanç kalmaz", changed);
         IBrush? color = changed < 20 ? null : changed < 50 ? Amber : FailedColor;
-        if (changed < 50 && !elevated && Platform.IsAdminFolder(s.Path)) text += ", yönetici olarak açınca";
-        if (changed < 20 && Native.PerFileSizes && s.OnDisk < s.Logical - s.Logical / 50) text += ", bir kısmı zaten sıkıştırılmış";
+        if (changed < 50 && !elevated && Platform.IsAdminFolder(s.Path)) text += L.T(", yönetici olarak açınca");
+        if (changed < 20 && Native.PerFileSizes && s.OnDisk < s.Logical - s.Logical / 50) text += L.T(", bir kısmı zaten sıkıştırılmış");
         return (text, color, changed < 20 ? 0 : changed < 50 ? 1 : 2);
     }
 
@@ -768,7 +881,7 @@ sealed class MainWindow : Window
         {
             int order = suggestSort switch
             {
-                0 => string.Compare(a.Folder.Path, b.Folder.Path, true, Fmt.Tr),
+                0 => string.Compare(a.Folder.Path, b.Folder.Path, true, Fmt.Culture),
                 1 => a.Folder.Logical.CompareTo(b.Folder.Logical),
                 2 => a.Folder.Compressible.CompareTo(b.Folder.Compressible),
                 3 => a.Folder.EstimatedGain.CompareTo(b.Folder.EstimatedGain),
@@ -796,19 +909,19 @@ sealed class MainWindow : Window
         for (int i = 0; i < SuggestTitles.Length; i++)
             suggestions.SetHead(i, SuggestTitles[i] + (i != suggestSort ? "" : suggestDescending ? " ▼" : " ▲"));
         ShowPicked();
-        string when = memory.ScanDate?.ToString("dd.MM.yyyy HH:mm", Fmt.Tr) ?? "";
+        string when = (memory.ScanDate is { } scanned ? Fmt.When(scanned) : "");
         scanSummary.Text =
-            memory.ScanDate == null ? "Henüz tarama yapılmadı."
-            : suggestions.Rows.Count == 0 ? $"Son tarama: {when} · sıkıştırmaya değer klasör bulunamadı"
-            : $"Son tarama: {when} · {suggestions.Rows.Count} aday · önerilmeyenler dışında tahmini kazanç ≈ {Fmt.Bytes(total)}";
+            memory.ScanDate == null ? L.T("Henüz tarama yapılmadı.")
+            : suggestions.Rows.Count == 0 ? L.F("Son tarama: {0} · sıkıştırmaya değer klasör bulunamadı", when)
+            : L.F("Son tarama: {0} · {1} aday · önerilmeyenler dışında tahmini kazanç ≈ {2}", when, suggestions.Rows.Count, Fmt.Bytes(total));
     }
 
     /// <summary>Says under the list what the ticked rows add up to.</summary>
     void ShowPicked()
     {
         List<Suggestion> picked = Picked();
-        pickSummary.Text = picked.Count == 0 ? "İşaretli klasör yok."
-            : $"İşaretli: {picked.Count} klasör · {Fmt.Bytes(picked.Sum(s => s.Logical))} · tahmini kazanç ≈ {Fmt.Bytes(picked.Sum(s => s.EstimatedGain))}";
+        pickSummary.Text = picked.Count == 0 ? L.T("İşaretli klasör yok.")
+            : L.F("İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}", picked.Count, Fmt.Bytes(picked.Sum(s => s.Logical)), Fmt.Bytes(picked.Sum(s => s.EstimatedGain)));
     }
 
     /// <summary>Ticks every "Uygun" row.</summary>
@@ -821,7 +934,7 @@ sealed class MainWindow : Window
             row.Checked = true;
             found++;
         }
-        if (found == 0) await Tell("İşaretlenecek uygun öneri yok.");
+        if (found == 0) await Tell(L.T("İşaretlenecek uygun öneri yok."));
     }
 
     void UncheckSuggestions()
@@ -834,7 +947,7 @@ sealed class MainWindow : Window
         List<Suggestion> picked = Picked();
         if (picked.Count == 0)
         {
-            await Tell("Önce önerilerden en az birini işaretle.");
+            await Tell(L.T("Önce önerilerden en az birini işaretle."));
             return;
         }
         // The scan has measured these folders already: its numbers go into the new rows, nothing is measured twice.
@@ -846,7 +959,7 @@ sealed class MainWindow : Window
             row[1] = Fmt.Bytes(s.Logical);
             row[2] = Native.PerFileSizes ? Fmt.Bytes(s.OnDisk) : "–";
             row[3] = saved > 0 && Native.PerFileSizes ? $"{Fmt.Bytes(saved)} ({Fmt.Percent(saved, s.Logical)})" : "–";
-            row[4] = $"taramadan · tahmini ≈ {Fmt.Bytes(s.EstimatedGain)}";
+            row[4] = L.F("taramadan · tahmini ≈ {0}", Fmt.Bytes(s.EstimatedGain));
         }
         UncheckSuggestions();
         FillSuggestions();
@@ -859,7 +972,7 @@ sealed class MainWindow : Window
         List<string> paths = Picked().Select(s => s.Path).ToList();
         if (paths.Count == 0)
         {
-            await Tell("Önce önerilerden en az birini işaretle.");
+            await Tell(L.T("Önce önerilerden en az birini işaretle."));
             return;
         }
         foreach (string path in paths)
@@ -872,7 +985,7 @@ sealed class MainWindow : Window
         SaveTargets();
         FillProtected();
         FillSuggestions();
-        scanStatus.Text = $"{paths.Count} klasör Korunanlar'a alındı.";
+        scanStatus.Text = L.F("{0} klasör Korunanlar'a alındı.", paths.Count);
     }
 
     // ---------------------------------------------------------------- memory
@@ -913,9 +1026,9 @@ sealed class MainWindow : Window
         long net = memory.History.Sum(h => h.Before - h.After);
         HistoryEntry? last = memory.History.LastOrDefault(h => h.Action == "compress");
         historySummary.Text = runs.Count == 0
-            ? "Bu bilgisayarda henüz işlem yapılmadı."
-            : $"Bu bilgisayarda RomRedux'ün açtığı yer: {Approx}{Fmt.Bytes(net)} · {runs.Count} işlem · " +
-              (last == null ? "henüz sıkıştırma yok" : $"son sıkıştırma: {Date(last.When)}");
+            ? L.T("Bu bilgisayarda henüz işlem yapılmadı.")
+            : L.F("Bu bilgisayarda RomRedux'ün açtığı yer: {0}{1} · {2} işlem · ", Approx, Fmt.Bytes(net), runs.Count) +
+              (last == null ? L.T("henüz sıkıştırma yok") : L.F("son sıkıştırma: {0}", Date(last.When)));
         foreach (TableRow row in targets.Rows) row[5] = LastCompressed((string)row.Tag);
     }
 
@@ -925,12 +1038,12 @@ sealed class MainWindow : Window
         long before = run.Sum(h => h.Before), after = run.Sum(h => h.After);
         int failed = run.Sum(h => h.Failed);
         var text = new StringBuilder(Date(run[^1].When));
-        text.Append(compress ? $" · Sıkıştırma · {run[0].Algorithm}" : " · Geri açma");
-        if (run.Any(h => h.Cancelled)) text.Append(" (yarım)");
-        text.Append($" · {run.Count:N0} hedef · ");
-        text.Append(compress ? $"kazanç {Approx}{Fmt.Bytes(before - after)}" : $"{Approx}{Fmt.Bytes(after - before)} geri doldu");
-        text.Append($" · süre {Fmt.Duration(TimeSpan.FromSeconds(run.Sum(h => h.Seconds)))}");
-        if (failed > 0) text.Append($" · {failed:N0} başarısız");
+        text.Append(compress ? L.F(" · Sıkıştırma · {0}", run[0].Algorithm) : L.T(" · Geri açma"));
+        if (run.Any(h => h.Cancelled)) text.Append(L.T(" (yarım)"));
+        text.Append(L.F(" · {0:N0} hedef · ", run.Count));
+        text.Append(compress ? L.F("kazanç {0}{1}", Approx, Fmt.Bytes(before - after)) : L.F("{0}{1} geri doldu", Approx, Fmt.Bytes(after - before)));
+        text.Append(L.F(" · süre {0}", Fmt.Duration(TimeSpan.FromSeconds(run.Sum(h => h.Seconds)))));
+        if (failed > 0) text.Append(L.F(" · {0:N0} başarısız", failed));
         return text.ToString();
     }
 
@@ -938,9 +1051,9 @@ sealed class MainWindow : Window
     {
         bool compress = h.Action == "compress";
         var text = new StringBuilder($"{h.Path} · {Approx}{Fmt.Bytes(h.Before)} → {Fmt.Bytes(h.After)} · ");
-        text.Append(compress ? $"kazanç {Fmt.Bytes(h.Before - h.After)}" : $"{Fmt.Bytes(h.After - h.Before)} geri doldu");
-        text.Append($" · {h.Changed:N0} {(compress ? "sıkıştırıldı" : "geri açıldı")} · {h.Skipped:N0} atlandı");
-        if (h.Failed > 0) text.Append($" · {h.Failed:N0} başarısız");
+        text.Append(compress ? L.F("kazanç {0}", Fmt.Bytes(h.Before - h.After)) : L.F("{0} geri doldu", Fmt.Bytes(h.After - h.Before)));
+        text.Append(L.F(" · {0:N0} {1} · {2:N0} atlandı", h.Changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), h.Skipped));
+        if (h.Failed > 0) text.Append(L.F(" · {0:N0} başarısız", h.Failed));
         return text.ToString();
     }
 
@@ -959,7 +1072,7 @@ sealed class MainWindow : Window
             bool oneReason = group.Item2.Select(f => f.Reason).Distinct().Count() == 1;
             foreach (Failure f in group.Item2)
                 node.Items.Add(Node((f.Path.StartsWith(prefix, Native.PathComparison) ? f.Path[prefix.Length..] : f.Path) +
-                    (oneReason ? "" : " · " + f.Reason)));
+                    (oneReason ? "" : " · " + L.Reason(f.Reason))));
         }
     }
 
@@ -972,41 +1085,41 @@ sealed class MainWindow : Window
         RunReport? report = memory.LoadReport(run[0].Run);
 
         node.Items.Add(Node(compress
-            ? $"Diskte: {Approx}{Fmt.Bytes(before)} → {Fmt.Bytes(after)} · kazanç {Fmt.Bytes(before - after)} ({Fmt.Percent(before - after, before)})"
-            : $"Diskte: {Approx}{Fmt.Bytes(before)} → {Fmt.Bytes(after)} · {Fmt.Bytes(after - before)} geri doldu"));
-        node.Items.Add(Node($"Dosyalar: {changed:N0} {(compress ? "sıkıştırıldı" : "geri açıldı")} · {skipped:N0} atlandı · {failed:N0} başarısız"));
+            ? L.F("Diskte: {0}{1} → {2} · kazanç {3} ({4})", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
+            : L.F("Diskte: {0}{1} → {2} · {3} geri doldu", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before))));
+        node.Items.Add(Node(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed)));
         if (report != null)
         {
             foreach (var (drive, free, now) in report.Free)
-                node.Items.Add(Node($"Boş alan ({DriveName(drive)}): {Fmt.Bytes(free)} → {Fmt.Bytes(now)}"));
-            node.Items.Add(Node(report.Elevated ? "Yönetici olarak çalıştı." : "Yönetici olmadan çalıştı."));
+                node.Items.Add(Node(L.F("Boş alan ({0}): {1} → {2}", DriveName(drive), Fmt.Bytes(free), Fmt.Bytes(now))));
+            node.Items.Add(Node(report.Elevated ? L.T("Yönetici olarak çalıştı.") : L.T("Yönetici olmadan çalıştı.")));
         }
         if (failed > 0) node.Items.Add(FailureNode(run, report, failed));
-        TreeViewItem list = Node($"Hedefler: {run.Count:N0}");
+        TreeViewItem list = Node(L.F("Hedefler: {0:N0}", run.Count));
         foreach (HistoryEntry h in run) list.Items.Add(Node(EntryLine(h), h, h.Failed > 0 ? FailedColor : null));
         node.Items.Add(list);
     }
 
     TreeViewItem FailureNode(List<HistoryEntry> run, RunReport? report, int failed)
     {
-        TreeViewItem node = Node($"Başarısız dosyalar: {failed:N0}", color: FailedColor);
+        TreeViewItem node = Node(L.F("Başarısız dosyalar: {0:N0}", failed), color: FailedColor);
         if (report == null)
         {
             // Without a report the history lines still say which target lost how many files; only the names are gone.
             node.Items.Add(Node(run[0].Run.Length == 0
-                ? "Bu kayıt raporlardan önce yazıldı: dosyaların adı ve sebebi tutulmadı, yalnızca hangi hedefte kaç tane olduğu."
-                : "Bu işlemin rapor dosyası bulunamadı: dosyaların adı ve sebebi yok, yalnızca hangi hedefte kaç tane olduğu."));
+                ? L.T("Bu kayıt raporlardan önce yazıldı: dosyaların adı ve sebebi tutulmadı, yalnızca hangi hedefte kaç tane olduğu.")
+                : L.T("Bu işlemin rapor dosyası bulunamadı: dosyaların adı ve sebebi yok, yalnızca hangi hedefte kaç tane olduğu.")));
             foreach (HistoryEntry h in run.Where(h => h.Failed > 0).OrderByDescending(h => h.Failed))
-                node.Items.Add(Node($"{h.Path} · {h.Failed:N0} dosya", h));
+                node.Items.Add(Node(L.F("{0} · {1:N0} dosya", h.Path, h.Failed), h));
             return node;
         }
         // A target whose line was deleted from the run is no longer part of its report.
         var groups = report.Failed.Where(g => run.Any(h => Platform.Paths.Equals(h.Path, g.Target))).ToList();
         if (!report.Elevated && groups.Any(g => g.Files.Any(f => f.Reason == Engine.DeniedReason)))
-            node.Items.Add(Node("Erişimi reddedilenler için: yönetici olarak yeniden başlat ve aynı klasörleri yeniden sıkıştır."));
+            node.Items.Add(Node(L.T("Erişimi reddedilenler için: yönetici olarak yeniden başlat ve aynı klasörleri yeniden sıkıştır.")));
         foreach (var group in groups)
         {
-            string reasons = string.Join(", ", group.Files.GroupBy(f => f.Reason).OrderByDescending(r => r.Count()).Select(r => $"{r.Count():N0} {r.Key}"));
+            string reasons = string.Join(", ", group.Files.GroupBy(f => f.Reason).OrderByDescending(r => r.Count()).Select(r => $"{r.Count():N0} {L.Reason(r.Key)}"));
             node.Items.Add(Node($"{group.Target} · {reasons}", group, lazy: true));
         }
         return node;
@@ -1030,7 +1143,7 @@ sealed class MainWindow : Window
         List<string> paths = picked.Select(h => h.Path).Distinct(Platform.Paths).Where(p => Directory.Exists(p) || File.Exists(p)).ToList();
         if (paths.Count == 0)
         {
-            await Tell("Bu yol artık yok.");
+            await Tell(L.T("Bu yol artık yok."));
             return;
         }
         foreach (string path in paths.Where(p => Row(p) == null)) NewRow(path);
@@ -1043,7 +1156,7 @@ sealed class MainWindow : Window
     {
         List<HistoryEntry> picked = PickedEntries();
         if (picked.Count == 0) return;
-        if (picked.Count > 1 && !await Ask($"Bu işlemin {picked.Count:N0} hedefinin kaydı ve raporu silinsin mi? Dosyalara dokunulmaz.")) return;
+        if (picked.Count > 1 && !await Ask(L.F("Bu işlemin {0:N0} hedefinin kaydı ve raporu silinsin mi? Dosyalara dokunulmaz.", picked.Count))) return;
         string run = picked[0].Run;
         foreach (HistoryEntry h in picked) memory.History.Remove(h);
         if (!memory.History.Any(h => h.Run == run)) memory.DeleteReport(run);
@@ -1055,31 +1168,31 @@ sealed class MainWindow : Window
     {
         if (busy)
         {
-            await Tell("Önce süren işlemin bitmesini bekle.");
+            await Tell(L.T("Önce süren işlemin bitmesini bekle."));
             return;
         }
         if (memory.History.Count == 0)
         {
-            await Tell("Geçmiş zaten boş.");
+            await Tell(L.T("Geçmiş zaten boş."));
             return;
         }
-        if (!await Ask("Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır.")) return;
+        if (!await Ask(L.T("Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır."))) return;
         int left = memory.ClearHistory();
-        if (!memory.Save()) await Tell("Hafıza dosyası yazılamadı; geçmiş yalnızca bu oturumda silindi.");
-        else if (left > 0) await Tell($"{left:N0} rapor dosyası silinemedi; kayıtlar silindi.");
+        if (!memory.Save()) await Tell(L.T("Hafıza dosyası yazılamadı; geçmiş yalnızca bu oturumda silindi."));
+        else if (left > 0) await Tell(L.F("{0:N0} rapor dosyası silinemedi; kayıtlar silindi.", left));
         FillHistory();
     }
 
     void FillProtected()
     {
         excluded.Items.Clear();
-        foreach (string path in Engine.BuiltInProtected) excluded.Items.Add(path + "   (sabit)");
+        foreach (string path in Engine.BuiltInProtected) excluded.Items.Add(path + L.T("   (sabit)"));
         foreach (string path in memory.Excluded) excluded.Items.Add(path);
     }
 
     async Task AddProtected()
     {
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Hiç dokunulmayacak klasörü seç" });
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L.T("Hiç dokunulmayacak klasörü seç") });
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } chosen) return;
         string path = Engine.Normalize(chosen);
         if (memory.Excluded.Contains(path, Platform.Paths)) return;

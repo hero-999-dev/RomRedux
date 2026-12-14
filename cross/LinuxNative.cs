@@ -153,7 +153,7 @@ static class Native
                 flags = InodeFlags(file.Fd);
             }
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
-            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, "yeni değişti, sonra yeniden dene");
+            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             return Rewrite(path, st, flags);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
@@ -195,14 +195,14 @@ static class Native
             }
             SetTimes(temp, st);
 
-            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, "doğrulanamadı");
+            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, L.N("doğrulanamadı"));
             // From here RomRedux opens neither file again: every open or write the kernel reports is another program's.
             using var watch = Watcher.On(path, temp);
-            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, "kullanımda");
+            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, L.N("kullanımda"));
             // Looked at afresh, after the watch began: a program that opens the file later is reported by the watch.
-            if (OpenFiles.Has(st.Device, st.Inode, fresh: true)) return (Outcome.Failed, "kullanımda");
+            if (OpenFiles.Has(st.Device, st.Inode, fresh: true)) return (Outcome.Failed, L.N("kullanımda"));
             watch.Poll();
-            if (watch.Original) return (Outcome.Failed, "kullanımda");
+            if (watch.Original) return (Outcome.Failed, L.N("kullanımda"));
 
             Unix.Journal.Swapping(temp, path);
             Unix.Check(renameat2(AT_FDCWD, Unix.Z(temp), AT_FDCWD, Unix.Z(path), RENAME_EXCHANGE), "renameat2");
@@ -215,14 +215,14 @@ static class Native
                 {
                     // Both were opened: neither is given up. The journal settles them once no program holds the original.
                     keep = true;
-                    return (Outcome.Failed, "kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur");
+                    return (Outcome.Failed, L.N("kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur"));
                 }
                 if (renameat2(AT_FDCWD, Unix.Z(temp), AT_FDCWD, Unix.Z(path), RENAME_EXCHANGE) != 0)
                 {
                     keep = true;
-                    return (Outcome.Failed, $"yazıldı, geri değiştirilemedi: {temp}");
+                    return (Outcome.Failed, L.NF("yazıldı, geri değiştirilemedi: {0}", temp));
                 }
-                return (Outcome.Failed, "kullanımda");
+                return (Outcome.Failed, L.N("kullanımda"));
             }
             return (Outcome.Changed, null);
         }
@@ -252,7 +252,7 @@ static class Native
             if (lsetxattr(t, n, value, (nuint)value.Length, 0) == 0) continue;
             int errno = Unix.Errno;
             if (Get(t, n, name) is { } there && there.AsSpan().SequenceEqual(value)) continue;
-            throw new IOException($"ek bilgi kopyalanamadı: {name} (errno {errno})");
+            throw new IOException(L.NF("ek bilgi kopyalanamadı: {0}", $"{name} (errno {errno})"));
         }
 
         static byte[]? Get(byte[] path, byte[] n, string name)

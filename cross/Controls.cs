@@ -213,7 +213,7 @@ sealed class DiskPanel : StackPanel
         });
         var percent = new TextBlock
         {
-            Text = "%" + (used * 100).ToString("N0", Fmt.Tr) + " dolu",
+            Text = L.F("{0} dolu", Fmt.Pct(used * 100)),
             Foreground = used > 0.55 ? Brushes.White : Dark,
             FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -235,7 +235,7 @@ sealed class DiskPanel : StackPanel
 
         var info = new TextBlock
         {
-            Text = $"{Fmt.Bytes(free)} boş · {Fmt.Bytes(total)}",
+            Text = L.F("{0} boş · {1}", Fmt.Bytes(free), Fmt.Bytes(total)),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -263,12 +263,12 @@ static class Dialog
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var yes = new Button { Content = ask ? "Evet" : "Tamam", IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var yes = new Button { Content = ask ? L.T("Evet") : L.T("Tamam"), IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         yes.Click += (_, _) => box.Close(true);
         buttons.Children.Add(yes);
         if (ask)
         {
-            var no = new Button { Content = "Hayır", IsCancel = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var no = new Button { Content = L.T("Hayır"), IsCancel = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
             no.Click += (_, _) => box.Close(false);
             buttons.Children.Add(no);
         }

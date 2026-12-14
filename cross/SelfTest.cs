@@ -14,7 +14,7 @@ static class SelfTest
     public static int Run(string parent)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        string folder = Path.Combine(Engine.Normalize(parent), "run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", Fmt.Tr));
+        string folder = Path.Combine(Engine.Normalize(parent), "run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
         Console.WriteLine($"RomRedux deneme · {Platform.System} · {folder}");
         if (Platform.Refusal(folder, new Engine()) is { } why)

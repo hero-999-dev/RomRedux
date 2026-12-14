@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="RomRedux.ico" LogicalName="RomRedux.ico" />
+    <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />
   </ItemGroup>
 
 </Project>
