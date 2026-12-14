@@ -264,11 +264,16 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
       <li>Hafıza sekmesi<ul>
         <li>Bu bilgisayarda açılan toplam yer</li><li>Her işlem kapalı tek satır</li>
         <li>Açılınca işlemin raporu</li><li>Başarısız dosyalar, sebebiyle</li>
-        <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li></ul></li>
+        <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li>
+        <li>Gevşeyenleri yeniden sıkıştır · haftada bir kendiliğinden</li></ul></li>
       <li>Güncelleme<ul>
         <li>Açılışta GitHub'daki son sürüme bakar</li><li>Yeni sürüm varsa şerit: Güncelle · Sürüm notları · Sonra</li>
         <li>Paket SHA-256 ile denetlenir</li><li>Yer değiştirir, yeniden açılır; hafıza kalır</li>
-        <li>Alttaki Güncellemeye bak düğmesi</li></ul></li>
+        <li>Alttaki Güncellemeye bak düğmesi</li><li>Bakılamazsa altta gri not: bağlantı yok ya da GitHub sınırı, ne zaman yeniden</li></ul></li>
+      <li>Dil<ul>
+        <li>Türkçe · English · Deutsch · Français · Italiano · Español · Polski · Português</li>
+        <li>İlk açılışta sistemin dili</li><li>Alttaki Dil kutusu değiştirir, hafızada kalır</li>
+        <li>Raporlar Türkçe yazılır</li></ul></li>
       <li>Korunanlar sekmesi<ul>
         <li>Windows ve WindowsApps sabit</li><li>Senin eklediğin klasörler</li>
         <li>Hiçbir işlem içine girmez</li></ul></li>
@@ -367,8 +372,8 @@ Boş alan (D:): 30,00 GB → 42,30 GB</div>
             <details><summary>Hedefler: 1</summary><p data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız" data-linux="/mnt/veri/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız">D:\Oyunlar\Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız</p></details>
           </details>
         </div>
-        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span></div>
-        <p class="say"><b>Hafıza:</b> her <b>Sıkıştır</b> ya da <b>Geri aç</b> basışı kapalı tek satırdır. Açınca o işlemin raporu çıkar; başarısız dosyalar önce hedefe, sonra dosyaya göre açılır.</p>
+        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Gevşeyenleri yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
+        <p class="say"><b>Hafıza:</b> her <b>Sıkıştır</b> ya da <b>Geri aç</b> basışı kapalı tek satırdır. Açınca o işlemin raporu çıkar; başarısız dosyalar önce hedefe, sonra dosyaya göre açılır. Bir oyun güncellenince dosyaları sıkışmamış yazılır: <b>Gevşeyenleri yeniden sıkıştır</b> bunları bulup sorar; kutu işaretliyse aynı iş haftada bir pencere açmadan yapılır.</p>
       </div>
 
       <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
@@ -572,6 +577,9 @@ C:\Örnek\Dokunma</div>
     <li><h3>Dosya türleri ve Mac/Linux denemesi</h3><p>Hangi uzantıların atlandığı bu sayfaya girer. Pencere GitHub'ın macOS ve Ubuntu makinelerinde açılır; tablolar ve Yöntem kutusu sığacak hâle gelir. Sürüm 0.3.1.</p></li>
     <li><h3>Geçmişi temizle</h3><p>Bütün kayıtlar ve raporlar tek düğmeyle silinir; liste, Korunanlar ve dosyalar kalır. Sürüm 0.3.2.</p></li>
     <li><h3>Kendini günceller</h3><p>Açılışta GitHub'daki son sürüme bakar, sorar, paketi özetle denetleyip yerine koyar ve yeniden açılır. Depo herkese açık olur; bu sayfa Vercel'de yayımlanır. Sürüm 0.4.0.</p></li>
+    <li class="day"><time datetime="2026-12-15">15 Aralık 2026</time></li>
+    <li><h3>Sekiz dil</h3><p>Pencere Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca, Lehçe ve Portekizce; sayı ve tarih biçimi dile göre.</p></li>
+    <li><h3>Gevşeyenler</h3><p>Güncellenen oyunların sıkışmamış dosyaları bulunur, tek düğmeyle ya da haftada bir kendiliğinden yeniden sıkıştırılır. Güncellemeye bakılamazsa sebebi söylenir; güncelleme açılıştaki kendi kendini sıkıştırmayı bekler.</p></li>
   </ol>
 </section>
 

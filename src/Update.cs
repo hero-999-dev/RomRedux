@@ -80,6 +80,15 @@ static class Updater
         using HttpClient client = Client(TimeSpan.FromSeconds(20));
         using HttpResponseMessage response = await client.GetAsync(url, cancel);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        // Without an account GitHub answers 60 questions an hour from one address; past that it says when it answers again.
+        if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests
+            && response.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0")
+        {
+            DateTime? again = response.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out long unix)
+                ? DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime
+                : null;
+            throw new UpdateLimitException(again);
+        }
         response.EnsureSuccessStatusCode();
         using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
         JsonElement root = doc.RootElement;
@@ -130,9 +139,9 @@ static class Updater
     /// <summary>Why this copy cannot update itself (then the release page is opened instead); null when it can.</summary>
     public static string? CannotInstall(Release r)
     {
-        if (r.Url == null) return "Bu sürümde bu sistem için paket yok.";
-        if (r.Sha256 == null) return "GitHub bu paketin özetini (SHA-256) vermiyor; doğrulanamayan paket kurulmaz.";
-        if (Place() is not { } place) return "Bu kopya sürüm paketinden çalışmıyor (geliştirici derlemesi).";
+        if (r.Url == null) return L.T("Bu sürümde bu sistem için paket yok.");
+        if (r.Sha256 == null) return L.T("GitHub bu paketin özetini (SHA-256) vermiyor; doğrulanamayan paket kurulmaz.");
+        if (Place() is not { } place) return L.T("Bu kopya sürüm paketinden çalışmıyor (geliştirici derlemesi).");
         string probe = Path.Combine(OperatingSystem.IsMacOS() ? Path.Combine(place.Root, "Contents", "MacOS") : place.Root, ".romredux-write-test");
         try
         {
@@ -141,7 +150,7 @@ static class Updater
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return "Uygulamanın klasörüne yazılamıyor" + (OperatingSystem.IsWindows() ? " (yönetici olarak açmak gerekebilir)." : " (sudo ile açmak gerekebilir).");
+            return L.T("Uygulamanın klasörüne yazılamıyor") + (OperatingSystem.IsWindows() ? L.T(" (yönetici olarak açmak gerekebilir).") : L.T(" (sudo ile açmak gerekebilir)."));
         }
         return null;
     }
@@ -151,6 +160,8 @@ static class Updater
     {
         if (CannotInstall(r) is { } why) throw new InvalidOperationException(why);
         (string root, string prefix) = Place()!.Value;
+        // The app's own start work (LZX on its exe) holds the file; the swap waits for it instead of retrying against it.
+        await SelfWork.WaitAsync(cancel);
         string package = Path.Combine(Path.GetTempPath(), $"romredux-{r.Tag}-{Environment.ProcessId}-{r.Asset}");
         try
         {
@@ -188,7 +199,7 @@ static class Updater
         }
         string sha;
         using (FileStream check = File.OpenRead(file)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(check, cancel));
-        if (sha != r.Sha256) throw new InvalidDataException("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi.");
+        if (sha != r.Sha256) throw new InvalidDataException(L.T("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi."));
     }
 
     static void SwapWindows(string zip, string dir, string prefix)
@@ -198,9 +209,12 @@ static class Updater
         using (ZipArchive archive = ZipFile.OpenRead(zip))
         {
             ZipArchiveEntry entry = archive.GetEntry(prefix + "RomRedux.exe")
-                ?? throw new InvalidDataException("Pakette RomRedux.exe yok; hiçbir şey değiştirilmedi.");
+                ?? throw new InvalidDataException(L.T("Pakette RomRedux.exe yok; hiçbir şey değiştirilmedi."));
             entry.ExtractToFile(fresh, overwrite: true);
         }
+        // The new exe gets its compression here, before the swap: a rename keeps it, so the next start has nothing to hold.
+        try { Prepare?.Invoke(fresh); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         // At start the app gives its own exe LZX, which holds the file for a while; an antivirus may too.
         for (int attempt = 0; ; attempt++)
         {
@@ -262,7 +276,7 @@ static class Updater
                 }
             }
             if (!staged.Any(s => Path.GetFileName(s.Target) == "RomRedux"))
-                throw new InvalidDataException("Pakette RomRedux programı yok; hiçbir şey değiştirilmedi.");
+                throw new InvalidDataException(L.T("Pakette RomRedux programı yok; hiçbir şey değiştirilmedi."));
         }
         catch
         {
@@ -273,15 +287,25 @@ static class Updater
         foreach (var (fresh, target) in staged) File.Move(fresh, target, overwrite: true);
     }
 
-    /// <summary>Starts the updated copy, which waits for this one to close.</summary>
-    public static void Restart()
+    /// <summary>Work the app does on its own files at start; an update waits for it before it swaps them.</summary>
+    public static Task SelfWork { get; set; } = Task.CompletedTask;
+
+    /// <summary>What the app does to a freshly unpacked exe before it takes the old one's place (Windows: LZX).</summary>
+    public static Action<string>? Prepare { get; set; }
+
+    /// <summary>
+    /// Starts a new copy, which waits for this one to close: the updated one ("--after-update"), or the same one
+    /// again after a change that needs a new start, such as the language ("--restart").
+    /// </summary>
+    public static void Restart(bool updated = true)
     {
         string exe = Environment.ProcessPath!;
         string pid = Environment.ProcessId.ToString();
+        string flag = updated ? "--after-update" : "--restart";
         if (OperatingSystem.IsMacOS() && Place() is { } place)
-            Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-n", place.Root, "--args", "--after-update", pid } });
+            Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-n", place.Root, "--args", flag, pid } });
         else
-            Process.Start(new ProcessStartInfo(exe) { ArgumentList = { "--after-update", pid }, UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(exe) { ArgumentList = { flag, pid }, UseShellExecute = false });
     }
 
     /// <summary>
@@ -291,6 +315,8 @@ static class Updater
     public static string[] AfterStart(string[] args)
     {
         int at = Array.IndexOf(args, "--after-update");
+        bool updated = at >= 0;
+        if (!updated) at = Array.IndexOf(args, "--restart");
         if (at >= 0)
         {
             if (at + 1 < args.Length && int.TryParse(args[at + 1], out int pid))
@@ -300,7 +326,7 @@ static class Updater
                 catch (InvalidOperationException) { }
             }
             args = args.Where((_, i) => i != at && i != at + 1).ToArray();
-            JustUpdated = true;
+            JustUpdated = updated;
         }
         try
         {
@@ -335,4 +361,10 @@ static class Updater
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
+}
+
+/// <summary>GitHub's answer when this address asked too often without an account; <see cref="Again"/> is when it answers again.</summary>
+public sealed class UpdateLimitException(DateTime? again) : Exception("GitHub rate limit")
+{
+    public DateTime? Again { get; } = again;
 }

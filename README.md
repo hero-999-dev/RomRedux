@@ -12,6 +12,10 @@ aynı motor, sistemin kendi sıkıştırması. Ayrıntısı `MAC.md` ve aşağı
 İndirme: https://github.com/hero-999-dev/RomRedux/releases/latest (Windows, macOS ve Linux paketleri). Uygulama sonraki sürümleri
 kendisi bulur; bkz. `Güncelleme`.
 
+Pencere sekiz dilde: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. İlk açılışta
+sistemin dili seçilir (listede yoksa English); pencerenin altındaki `Dil` kutusu değiştirir ve seçimi hafızada
+tutar. Rapor dosyaları her dilde Türkçe yazılır.
+
 ## Belgeler
 
 | Dosya | İçinde ne var |
@@ -122,6 +126,12 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
   hedeflerin her biri. `Seçileni geri aç` seçili hedefi, işlemin başka bir satırı seçiliyse
   işlemin bütün hedeflerini geri açar; `Kaydı sil` aynı şekilde kaydı ve raporunu siler.
   `Geçmişi temizle` onay sorup bütün kayıtları ve raporları siler; liste, Korunanlar ve dosyalar kalır.
+- **Gevşeyenler:** bir oyun ya da program güncellenince yazdığı dosyalar sıkışmamış olarak yeniden yazılır;
+  `Ölç` bu durumda satıra "gevşemiş: N dosya" yazar. Hafıza sekmesindeki `Gevşeyenleri yeniden sıkıştır`,
+  RomRedux'ün en son sıkıştırdığı hedefleri ölçer, gevşemiş olanları söyler ve onayla yeniden sıkıştırır
+  (yalnızca açılmış dosyalar işlenir). `Haftada bir kendiliğinden` aynı işi pazar 12:00'de pencere açmadan
+  yapar: Windows'ta Görev Zamanlayıcı, Mac'te LaunchAgent, Linux'ta crontab; elle `RomRedux --recompress`.
+  Pencere açıkken bu çalışma hiçbir şey yapmaz.
   Raporlardan önce yazılmış kayıtlarda başarısız dosyaların adı ve sebebi yoktur; orada yalnızca
   hangi hedefte kaç dosyanın başarısız olduğu listelenir.
 - **Korunanlar sekmesi:** hiçbir işlemin girmediği klasörler. `C:\Windows` ve `WindowsApps` sabittir.
@@ -139,7 +149,7 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
 
 - Yalnızca NTFS sürücülerde çalışır; ağ yolları kabul edilmez.
 - Sıkıştırılmış bir dosyaya yazılırsa (örneğin bir güncelleme) Windows onu kendiliğinden açar;
-  o klasörü yeniden sıkıştırmak gerekir.
+  `Gevşeyenleri yeniden sıkıştır` bunları bulur (bkz. Hafıza sekmesi).
 - Resim, arşiv gibi zaten sıkıştırılmış türler ve 4 KB'tan küçük dosyalar atlanır.
 - Video ve müzik dosyalarına hiç dokunulmaz; `.wav` gibi sıkıştırılmamış ses de buna dahildir.
   `.ts` uzantısı 16 MB'tan büyükse video sayılır, küçükse kaynak kod (TypeScript) sayılıp işlenir.
@@ -159,7 +169,8 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
 ## Güncelleme
 
 - Uygulama açılışta bir kez GitHub'daki son sürüme bakar (`api.github.com/repos/hero-999-dev/RomRedux/releases/latest`).
-  Bağlantı yoksa sessizce geçer. Pencerenin altındaki `Güncellemeye bak` aynı bakışı elle yapar ve sonucu söyler.
+  Bakılamazsa pencerenin altında gri bir not çıkar: bağlantı yoksa "GitHub'a ulaşılamadı", GitHub'ın girişsiz
+  soru sınırı (saatte 60) dolmuşsa ne zaman yeniden denenebileceği. `Güncellemeye bak` aynı bakışı elle yapar.
 - Yeni sürüm varsa üstte bir şerit çıkar: `Güncelle`, `Sürüm notları` (sürüm sayfasını açar), `Sonra`.
 - `Güncelle` onay sorar, bu sistemin paketini indirir ve GitHub'ın verdiği SHA-256 özetiyle denetler; tutmazsa
   hiçbir dosyaya dokunmaz. Sonra dosyaları yerine koyar, yeni sürümü açar ve kendini kapatır. Liste, hafıza
@@ -169,6 +180,8 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
   - Linux: `RomRedux` klasöründe aynı şekilde.
 - Klasör yazılamıyorsa (Program Files, `/Applications` başka kullanıcınınsa, `/opt`) ya da `app\` gibi
   geliştirici derlemesinden çalışıyorsa indirme sayfası açılır.
+- Açılışta uygulama kendi exe'sini sıkıştırır; güncelleme bunun bitmesini bekler, yeni exe'yi de yerine koymadan
+  önce sıkıştırır.
 - İşlem sürerken güncelleme başlamaz. Uygulamanın internete çıktığı tek yer budur; hiçbir veri gönderilmez
   (istek yalnızca sürüm numarasını taşıyan bir `User-Agent` ile gider).
 
@@ -182,19 +195,23 @@ RomRedux
 │  └─ RomRedux-Data\       her bilgisayara bir klasör (depoda yok, ilk açılışta oluşur)
 │     └─ <bilgisayar adı>\ memory.json (hafıza) ve reports\ (her işlemin raporu)
 ├─ src\                    kaynak, C# WinForms
-│  ├─ Program.cs           giriş: Türkçe sayı biçimi, görev çubuğu kimliği, pencere
+│  ├─ Program.cs           giriş: güncelleme sonrası, --recompress, görev çubuğu kimliği, pencere
 │  ├─ MainForm.cs          pencere: dört sekme, işlemler, rapor ağacı
 │  ├─ Engine.cs            motor: ölç, sıkıştır, geri aç, bilgisayarı tara
 │  ├─ Native.cs            Windows çağrıları (WOF)
 │  ├─ Store.cs             hafıza dosyası, rapor dosyası, sayı biçimleri
 │  ├─ DiskPanel.cs         disk çubukları
 │  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
+│  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
+│  ├─ Recompress.cs        gevşeyen hedefler, --recompress ve haftalık görev (ortak)
 │  └─ RomRedux.ico         simge, piksel bir küp
 ├─ cross\                  macOS ve Linux: Avalonia penceresi, MacNative, LinuxNative, öz-test
 ├─ tests\Test-Engine.ps1   motoru ve pencereyi geçici bir klasörde dener
 ├─ tools\Make-Icon.ps1     küpü çizer ve src\RomRedux.ico dosyasını yazar
 ├─ tools\Scan.ps1          bilgisayar taramasını pencere olmadan çalıştırır
 ├─ tools\package_cross.py  dört Mac ve Linux paketini üretir
+├─ lang\                  çeviri tabloları: anahtar Türkçe metin, değer çevirisi; keys.json bütün anahtarlar
+├─ tools\lang_keys.py     anahtarları koddan çıkarır, eksik ve bozuk ({0}, satır sonu) çevirileri listeler
 ├─ tools\build_web.py     RomRedux.html'den Vercel sayfasını (web\index.html) yazar
 ├─ vercel.json             Vercel: build_web.py çalışır, yalnızca web\ yayımlanır (.md dosyaları değil)
 └─ RomRedux.html, README.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md

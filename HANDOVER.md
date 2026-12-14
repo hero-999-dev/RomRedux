@@ -12,7 +12,7 @@ görsel özet `RomRedux.html` içinde.
 - **Ne değil:** arşivleyici değil, temizleyici değil; dosya silmez, taşımaz; internete yalnızca güncelleme için çıkar.
 - **Teknoloji:** C# WinForms, .NET 10 (`net10.0-windows`), tek proje, NuGet paketi yok, yalnızca Windows.
 - **Durum (2026-12-14):** sürüm 0.4.0 (kendini GitHub'dan günceller; depo herkese açık, sayfa Vercel'de), çalışıyor ve gerçek kullanımda denendi; testler geçiyor.
-- **Dil:** arayüz ve README Türkçe; koddaki yorumlar İngilizce.
+- **Dil:** belgeler Türkçe; arayüz sekiz dilde (kaynak Türkçe, `lang\xx.json`); koddaki yorumlar İngilizce.
 
 ## 2. Depo haritası
 
@@ -161,7 +161,9 @@ Doğrulanmamış:
 ## 11. Bir değişikliği baştan sona yapmak
 
 1. İlgili kaynağı oku; motor değişiyorsa 4. bölümdeki kurallara bak.
-2. Değiştir; arayüz metni Türkçe, yorum İngilizce.
+2. Değiştir; arayüz metni Türkçe ve `L.T`/`L.F` içinde, yorum İngilizce. Yeni ya da değişen metin için
+   `python tools\lang_keys.py --write` çalıştır, yedi `lang\xx.json` tablosuna çevirisini ekle,
+   `python tools\lang_keys.py --check` temiz çıkmalı. Test pencereyi Türkçe açar (`ROMREDUX_LANG=tr`).
 3. Başka klasöre derle: `dotnet publish src\RomRedux.csproj -c Release -o $env:TEMP\romredux-stage`
 4. Test: `pwsh -File tests\Test-Engine.ps1 -Dll $env:TEMP\romredux-stage\RomRedux.dll`; davranış
    değiştiyse testi de güncelle. Pencere değiştiyse `%TEMP%\romredux-test\window-0..3.png` çizimlerine bak.

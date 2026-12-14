@@ -129,6 +129,7 @@ gibi).
 | Yol | İçerik |
 |---|---|
 | `src\Update.cs` | Güncelleme; Mac'te `RomRedux.app`, Linux'ta `romredux.desktop` bulunan klasör yerinde güncellenir, `open -n` / doğrudan yeniden açılır |
+| `src\Lang.cs`, `lang\*.json`, `src\Recompress.cs` | Pencerenin dili ve gevşeyen hedefler; **ortak**. Haftalık görev Mac'te `~/Library/LaunchAgents/io.github.hero-999-dev.romredux.recompress.plist`, Linux'ta crontab satırı (`# RomRedux recompress`) |
 | `src\Engine.cs`, `src\Store.cs` | Motor ve hafıza; Windows uygulamasıyla **ortak**, `cross` projesine bağlantıyla girer (kopya yok) |
 | `src\Native.cs` | Windows (WOF); Windows uygulamasının davranışı değişmedi |
 | `cross\MacNative.cs` | decmpfs: LZFSE yazma, doğrulama, `renamex_np` ile yer değiştirme |

@@ -90,8 +90,8 @@ static class Native
         0 => (Outcome.Changed, null),
         NotBeneficial => (Outcome.Skipped, null),
         AccessDenied => (Outcome.Denied, Engine.DeniedReason),
-        SharingViolation or UserMappedFile => (Outcome.Failed, "kullanımda"),
-        int hr => (Outcome.Failed, $"hata 0x{hr:X8}"),
+        SharingViolation or UserMappedFile => (Outcome.Failed, L.N("kullanımda")),
+        int hr => (Outcome.Failed, L.NF("hata {0}", $"0x{hr:X8}")),
     };
 
     internal static (Outcome, string?) DecompressFile(string path) => Decompress(path) switch
@@ -99,8 +99,8 @@ static class Native
         0 => (Outcome.Changed, null),
         NotExternallyBacked => (Outcome.Skipped, null),
         5 => (Outcome.Denied, Engine.DeniedReason),
-        32 or 1224 => (Outcome.Failed, "kullanımda"),
-        int error => (Outcome.Failed, $"hata {error}"),
+        32 or 1224 => (Outcome.Failed, L.N("kullanımda")),
+        int error => (Outcome.Failed, L.NF("hata {0}", error)),
     };
 
     // ---------------------------------------------------------------- WOF

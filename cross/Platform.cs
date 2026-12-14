@@ -8,63 +8,58 @@ static class Platform
 #if MAC
     public const string System = "macOS";
 
-    public static readonly (Algorithm Value, string Label)[] Algorithms =
+    public static (Algorithm Value, string Label)[] Algorithms =>
     [
-        (Algorithm.Lzfse, "LZFSE — macOS'un kendi yöntemi"),
+        (Algorithm.Lzfse, L.T("LZFSE — macOS'un kendi yöntemi")),
     ];
 
-    public const string ScanIntro =
-        "Tarama /Applications, /Users, /Library, /opt ve /usr/local altındaki büyük klasörlere bakar, dosyalardan örnek okuyup " +
-        "LZFSE ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a ve iCloud'daki dosyalara girmez.";
+    public static string ScanIntro =>
+        L.T("Tarama /Applications, /Users, /Library, /opt ve /usr/local altındaki büyük klasörlere bakar, dosyalardan örnek okuyup LZFSE ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a ve iCloud'daki dosyalara girmez.");
 
-    public const string AdminNote =
-        "Yönetici değil: App Store uygulamaları gibi başka kullanıcıya ait dosyalar atlanır. Uygulamalar için " +
-        "Sistem Ayarları › Gizlilik ve Güvenlik › Uygulama Yönetimi ve Tam Disk Erişimi'nde RomRedux'a izin ver.";
+    public static string AdminNote =>
+        L.T("Yönetici değil: App Store uygulamaları gibi başka kullanıcıya ait dosyalar atlanır. Uygulamalar için Sistem Ayarları › Gizlilik ve Güvenlik › Uygulama Yönetimi ve Tam Disk Erişimi'nde RomRedux'a izin ver.");
 
-    public static readonly string? FreeNote =
-        "Time Machine'in yerel anlık görüntüleri eski blokları bir süre tutabilir; boş alan onlar silinince tam görünür.";
+    public static string? FreeNote =>
+        L.T("Time Machine'in yerel anlık görüntüleri eski blokları bir süre tutabilir; boş alan onlar silinince tam görünür.");
 
     static readonly string[] AdminFolders = ["/Applications", "/Library", "/opt", "/usr/local"];
 #elif LINUX
     public const string System = "Linux";
 
-    public static readonly (Algorithm Value, string Label)[] Algorithms =
+    public static (Algorithm Value, string Label)[] Algorithms =>
     [
-        (Algorithm.Zstd, "ZSTD — en çok yer açar, önerilen"),
-        (Algorithm.Zlib, "ZLIB — yavaş, ZSTD'ye yakın"),
-        (Algorithm.Lzo, "LZO — en hızlı, en az kazanç"),
+        (Algorithm.Zstd, L.T("ZSTD — en çok yer açar, önerilen")),
+        (Algorithm.Zlib, L.T("ZLIB — yavaş, ZSTD'ye yakın")),
+        (Algorithm.Lzo, L.T("LZO — en hızlı, en az kazanç")),
     ];
 
-    public const string ScanIntro =
-        "Tarama Btrfs disklerindeki /home, /opt, /usr ve Flatpak klasörlerine bakar, dosyalardan örnek okuyup açılacak yeri " +
-        "tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.";
+    public static string ScanIntro =>
+        L.T("Tarama Btrfs disklerindeki /home, /opt, /usr ve Flatpak klasörlerine bakar, dosyalardan örnek okuyup açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.");
 
-    public const string AdminNote =
-        "Yönetici değil: /usr, /opt gibi sisteme ait klasörlerdeki dosyalar atlanır. Onlar için RomRedux'u " +
-        "terminalden \"sudo -E ./RomRedux\" ile aç.";
+    public static string AdminNote =>
+        L.T("Yönetici değil: /usr, /opt gibi sisteme ait klasörlerdeki dosyalar atlanır. Onlar için RomRedux'u terminalden \"sudo -E ./RomRedux\" ile aç.");
 
-    public static readonly string? FreeNote =
-        "Btrfs dosya başına sıkışmış boyutu söylemez: kazanç diskin boş alanındaki artıştan hesaplanır, yaklaşıktır.";
+    public static string? FreeNote =>
+        L.T("Btrfs dosya başına sıkışmış boyutu söylemez: kazanç diskin boş alanındaki artıştan hesaplanır, yaklaşıktır.");
 
     static readonly string[] AdminFolders = ["/usr", "/opt", "/var", "/srv"];
 #else
     public const string System = "Windows";
 
-    public static readonly (Algorithm Value, string Label)[] Algorithms =
+    public static (Algorithm Value, string Label)[] Algorithms =>
     [
-        (Algorithm.Lzx, "LZX — en çok yer açar, en yavaş"),
-        (Algorithm.Xpress16K, "XPRESS16K — dengeli"),
-        (Algorithm.Xpress8K, "XPRESS8K — hızlı"),
-        (Algorithm.Xpress4K, "XPRESS4K — en hızlı, en az kazanç"),
+        (Algorithm.Lzx, L.T("LZX — en çok yer açar, en yavaş")),
+        (Algorithm.Xpress16K, L.T("XPRESS16K — dengeli")),
+        (Algorithm.Xpress8K, L.T("XPRESS8K — hızlı")),
+        (Algorithm.Xpress4K, L.T("XPRESS4K — en hızlı, en az kazanç")),
     ];
 
-    public const string ScanIntro =
-        "Tarama sabit sürücülerdeki büyük klasörlere bakar, dosyalardan örnek okuyup LZX ile açılacak yeri tahmin eder. " +
-        "Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.";
+    public static string ScanIntro =>
+        L.T("Tarama sabit sürücülerdeki büyük klasörlere bakar, dosyalardan örnek okuyup LZX ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.");
 
-    public const string AdminNote = "Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.";
+    public static string AdminNote => L.T("Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.");
 
-    public static readonly string? FreeNote = null;
+    public static string? FreeNote => null;
 
     static readonly string[] AdminFolders = new[]
     {
@@ -115,22 +110,22 @@ static class Platform
 #if MAC
             string format = new DriveInfo(Native.VolumeOf(path)).DriveFormat;
             if (!format.Equals("apfs", StringComparison.OrdinalIgnoreCase))
-                return $"Bu disk APFS değil ({format}); macOS sıkıştırması yalnızca APFS'te çalışır.";
+                return L.F("Bu disk APFS değil ({0}); macOS sıkıştırması yalnızca APFS'te çalışır.", format);
 #elif LINUX
             if (!Native.IsBtrfs(path))
-                return $"Bu disk Btrfs değil ({new DriveInfo(Native.VolumeOf(path)).DriveFormat}); ext4 ve xfs dosya sıkıştırmasını bilmez.";
+                return L.F("Bu disk Btrfs değil ({0}); ext4 ve xfs dosya sıkıştırmasını bilmez.", new DriveInfo(Native.VolumeOf(path)).DriveFormat);
 #else
             string? root = Path.GetPathRoot(path);
-            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return "Ağ yolları desteklenmiyor.";
+            if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return L.T("Ağ yolları desteklenmiyor.");
             string format = new DriveInfo(root).DriveFormat;
-            if (format != "NTFS") return $"Bu sürücü NTFS değil ({format}); Windows sıkıştırması yalnızca NTFS'te çalışır.";
+            if (format != "NTFS") return L.F("Bu sürücü NTFS değil ({0}); Windows sıkıştırması yalnızca NTFS'te çalışır.", format);
 #endif
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return "Disk okunamadı.";
+            return L.T("Disk okunamadı.");
         }
-        return engine.IsProtected(path) ? "Bu yol Korunanlar listesinde." : null;
+        return engine.IsProtected(path) ? L.T("Bu yol Korunanlar listesinde.") : null;
     }
 
     /// <summary>Cleans away what a run cut short by a crash left beside the files.</summary>
@@ -157,7 +152,7 @@ static class Platform
 #if MAC
                 // The system's own volumes share the one container of the main disk.
                 if (root != "/" && !root.StartsWith("/Volumes/", StringComparison.Ordinal)) continue;
-                string name = root == "/" ? "Ana disk" : Path.GetFileName(root.TrimEnd('/'));
+                string name = root == "/" ? L.T("Ana disk") : Path.GetFileName(root.TrimEnd('/'));
 #elif LINUX
                 if (root.StartsWith("/boot", StringComparison.Ordinal) || root.StartsWith("/snap", StringComparison.Ordinal)
                     || root.StartsWith("/run", StringComparison.Ordinal) && !root.StartsWith("/run/media", StringComparison.Ordinal)

@@ -14,9 +14,13 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        CultureInfo.DefaultThreadCurrentCulture = Fmt.Tr;
-        CultureInfo.CurrentCulture = Fmt.Tr;
         args = Updater.AfterStart(args);
+        if (args.Length >= 1 && args[0] == "--recompress")
+        {
+            Memory memory = Memory.Load(null);
+            Algorithm saved = Platform.Algorithms.FirstOrDefault(a => a.Value.ToString() == memory.Algorithm, Platform.Algorithms[0]).Value;
+            return Recompress.Headless(memory, saved, Platform.Elevated);
+        }
         if (args.Length >= 1 && args[0] == "--selftest")
             return SelfTest.Run(args.Length >= 2 ? args[1] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "romredux-selftest"));
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);

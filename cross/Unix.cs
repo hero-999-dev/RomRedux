@@ -67,11 +67,11 @@ static class Unix
     public static (Outcome, string?) Outcome(int errno) => errno switch
     {
         EPERM or EACCES => (RomRedux.Outcome.Denied, Engine.DeniedReason),
-        EBUSY or ETXTBSY => (RomRedux.Outcome.Failed, "kullanımda"),
+        EBUSY or ETXTBSY => (RomRedux.Outcome.Failed, L.N("kullanımda")),
         ENOSPC => (RomRedux.Outcome.Failed, "disk dolu"),
         EROFS => (RomRedux.Outcome.Failed, "disk salt okunur"),
-        ENOENT => (RomRedux.Outcome.Failed, "dosya artık yok"),
-        _ => (RomRedux.Outcome.Failed, $"hata {errno}"),
+        ENOENT => (RomRedux.Outcome.Failed, L.N("dosya artık yok")),
+        _ => (RomRedux.Outcome.Failed, L.NF("hata {0}", errno)),
     };
 
     /// <summary>Maps whatever went wrong with one file to its outcome.</summary>
@@ -197,7 +197,7 @@ static class Unix
                         if (Native.HeldOpen(temp))
                         {
                             waiting.Add(temp);
-                            done.Add($"bekliyor, bir program açık tutuyor: {temp}");
+                            done.Add(L.NF("bekliyor, bir program açık tutuyor: {0}", temp));
                             continue;
                         }
                         if (swapped.Contains(temp) && Native.Stat(original, out FileStat o) &&
@@ -214,7 +214,7 @@ static class Unix
                     }
                     catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
                     {
-                        done.Add($"bırakıldı ({e.Message}): {temp}");
+                        done.Add(L.NF("bırakıldı ({0}): {1}", e.Message, temp));
                     }
                 }
                 string[] left = lines.Where(l => l.Split('\t') is var p && p.Length >= 2 && waiting.Contains(p[0] == "swap" ? p[1] : p[0])).ToArray();

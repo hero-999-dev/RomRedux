@@ -79,13 +79,13 @@ static class Native
     /// <summary>Why a file must be left as it is, or null. Reads nothing of its content.</summary>
     static string? Untouchable(FileStat st, ulong ext)
     {
-        if (!st.Regular) return "dosya değil";
-        if (st.Links > 1) return "sabit bağlantılı";
-        if ((st.Flags & SF_DATALESS) != 0) return "iCloud'da, diskte değil";
+        if (!st.Regular) return L.N("dosya değil");
+        if (st.Links > 1) return L.N("sabit bağlantılı");
+        if ((st.Flags & SF_DATALESS) != 0) return L.N("iCloud'da, diskte değil");
         if ((st.Flags & Locked) != 0) return "kilitli";
-        if ((ext & EF_MAY_SHARE_BLOCKS) != 0) return "klon, blokları paylaşılıyor";
+        if ((ext & EF_MAY_SHARE_BLOCKS) != 0) return L.N("klon, blokları paylaşılıyor");
         if ((ext & (EF_IS_PURGEABLE | EF_IS_SPARSE)) != 0) return "silinebilir ya da seyrek";
-        if (st.Size > MaxSize) return "2 GB'tan büyük";
+        if (st.Size > MaxSize) return L.N("2 GB'tan büyük");
         return null;
     }
 
@@ -97,7 +97,7 @@ static class Native
             var (_, ext) = Attributes(path);
             if ((st.Flags & UF_COMPRESSED) != 0 || Untouchable(st, ext) != null || st.Size <= ClusterSize) return (Outcome.Skipped, null);
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
-            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, "yeni değişti, sonra yeniden dene");
+            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             if (HasAttribute(path, ResourceForkName)) return (Outcome.Skipped, null);
             return Rewrite(path, st, compress: true);
         }
@@ -115,7 +115,7 @@ static class Native
             var (_, ext) = Attributes(path);
             if ((st.Flags & UF_COMPRESSED) == 0 || Untouchable(st, ext) != null) return (Outcome.Skipped, null);
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
-            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, "yeni değişti, sonra yeniden dene");
+            if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             return Rewrite(path, st, compress: false);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
@@ -162,14 +162,14 @@ static class Native
             SetTimes(temp, st);
             Unix.Sync(temp);
 
-            if (!Stat(temp, out made) || ((made.Flags & UF_COMPRESSED) != 0) != compress) return (Outcome.Failed, "doğrulanamadı");
-            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, "doğrulanamadı");
+            if (!Stat(temp, out made) || ((made.Flags & UF_COMPRESSED) != 0) != compress) return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, L.N("doğrulanamadı"));
             // From here RomRedux opens neither file again: every write the kernel reports is another program's.
             using var watch = Watcher.On(path, temp);
-            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, "kullanımda");
-            if (InUse(path)) return (Outcome.Failed, "kullanımda");
+            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, L.N("kullanımda"));
+            if (InUse(path)) return (Outcome.Failed, L.N("kullanımda"));
             watch.Poll();
-            if (watch.Original) return (Outcome.Failed, "kullanımda");
+            if (watch.Original) return (Outcome.Failed, L.N("kullanımda"));
 
             Unix.Journal.Swapping(temp, path);
             Unix.Check(renamex_np(Unix.Z(temp), Unix.Z(path), RENAME_SWAP), "renamex_np");
@@ -182,14 +182,14 @@ static class Native
                 {
                     // Both are in a program's hands: neither is given up. The journal settles them once no program holds the original.
                     keep = true;
-                    return (Outcome.Failed, "kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur");
+                    return (Outcome.Failed, L.N("kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur"));
                 }
                 if (renamex_np(Unix.Z(temp), Unix.Z(path), RENAME_SWAP) != 0)
                 {
                     keep = true;
-                    return (Outcome.Failed, $"yazıldı, geri değiştirilemedi: {temp}");
+                    return (Outcome.Failed, L.NF("yazıldı, geri değiştirilemedi: {0}", temp));
                 }
-                return (Outcome.Failed, "kullanımda");
+                return (Outcome.Failed, L.N("kullanımda"));
             }
             return (Outcome.Changed, null);
         }
@@ -244,9 +244,9 @@ static class Native
             {
                 int want = (int)Math.Min(ChunkSize, size - (long)i * ChunkSize);
                 int n = from.ReadAtLeast(input, want, throwOnEndOfStream: true);
-                if (n != want) throw new IOException("dosya okunurken kısaldı");
+                if (n != want) throw new IOException(L.N("dosya okunurken kısaldı"));
                 int packed = Encode(input.AsSpan(0, n), output);
-                if (packed == 0) throw new IOException("sıkıştırma kütüphanesi bir bloğu yazamadı");
+                if (packed == 0) throw new IOException(L.N("sıkıştırma kütüphanesi bir bloğu yazamadı"));
                 BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(i * 4), (uint)at);
                 fork.Write(output, 0, packed);
                 at += packed;
@@ -293,7 +293,7 @@ static class Native
             length = getxattr(f, n, value, (nuint)value.Length, 0, XATTR_NOFOLLOW);
             if (length < 0) throw new UnixError(Unix.Errno, "getxattr " + name);
             if (setxattr(t, n, value, (nuint)length, 0, XATTR_NOFOLLOW) != 0)
-                throw new IOException($"ek bilgi kopyalanamadı: {name} (errno {Unix.Errno})");
+                throw new IOException(L.NF("ek bilgi kopyalanamadı: {0}", $"{name} (errno {Unix.Errno})"));
         }
     }
 
@@ -309,7 +309,7 @@ static class Native
         if (acl == IntPtr.Zero) return;
         try
         {
-            if (acl_set_link_np(Unix.Z(to), ACL_TYPE_EXTENDED, acl) != 0) throw new IOException($"ACL kopyalanamadı (errno {Unix.Errno})");
+            if (acl_set_link_np(Unix.Z(to), ACL_TYPE_EXTENDED, acl) != 0) throw new IOException(L.NF("ACL kopyalanamadı: {0}", $"errno {Unix.Errno}"));
         }
         finally
         {

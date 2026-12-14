@@ -34,6 +34,9 @@
     <Compile Include="..\src\Engine.cs" Link="Shared\Engine.cs" />
     <Compile Include="..\src\Store.cs" Link="Shared\Store.cs" />
     <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
+    <Compile Include="..\src\Lang.cs" Link="Shared\Lang.cs" />
+    <Compile Include="..\src\Recompress.cs" Link="Shared\Recompress.cs" />
+    <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />
     <Compile Include="..\src\Native.cs" Link="Shared\Native.cs" Condition="'$(RomReduxOs)' == 'WINDOWS'" />
     <EmbeddedResource Include="RomRedux.png" LogicalName="RomRedux.png" />
   </ItemGroup>

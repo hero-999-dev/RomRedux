@@ -107,6 +107,8 @@ public sealed class Memory
     };
 
     public string Algorithm { get; set; } = nameof(RomRedux.Algorithm.Lzx);
+    /// <summary>The window's language, a code from L.Languages; empty follows the system.</summary>
+    public string Language { get; set; } = "";
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
@@ -271,45 +273,84 @@ public sealed class Memory
 
 public static class Fmt
 {
-    public static readonly CultureInfo Tr = Turkish();
-
-    // The Mac and Linux builds carry no culture data; there the Turkish numbers and dates are written by hand.
-    static CultureInfo Turkish()
+    // Declared first: the field initializers run in this order and Culture below needs it.
+    static readonly Dictionary<string, string> Cultures = new()
     {
-        try { return CultureInfo.GetCultureInfo("tr-TR"); }
-        catch (CultureNotFoundException) { }
-        var tr = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        NumberFormatInfo n = tr.NumberFormat;
-        n.NumberDecimalSeparator = n.PercentDecimalSeparator = n.CurrencyDecimalSeparator = ",";
-        n.NumberGroupSeparator = n.PercentGroupSeparator = n.CurrencyGroupSeparator = ".";
-        DateTimeFormatInfo d = tr.DateTimeFormat;
-        d.DateSeparator = ".";
-        d.ShortDatePattern = "dd.MM.yyyy";
-        d.LongDatePattern = "d MMMM yyyy dddd";
-        d.ShortTimePattern = "HH:mm";
-        d.LongTimePattern = "HH:mm:ss";
-        d.MonthNames = d.MonthGenitiveNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık", ""];
-        d.DayNames = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-        return CultureInfo.ReadOnly(tr);
+        ["tr"] = "tr-TR", ["en"] = "en-GB", ["de"] = "de-DE", ["fr"] = "fr-FR",
+        ["it"] = "it-IT", ["es"] = "es-ES", ["pl"] = "pl-PL", ["pt"] = "pt-PT",
+    };
+
+    /// <summary>Numbers, dates and sorting in the language in use; Turkish until <see cref="L.Use"/> picks.</summary>
+    public static CultureInfo Culture { get; private set; } = Build("tr");
+
+    static string lang = "tr";
+
+    public static void Use(string code)
+    {
+        lang = code;
+        Culture = Build(code);
     }
+
+    // The Mac and Linux builds carry no culture data; there the separators are set by hand.
+    static CultureInfo Build(string code)
+    {
+        try
+        {
+            CultureInfo found = CultureInfo.GetCultureInfo(Cultures[code]);
+            if (found.Name.Length > 0) return found;
+        }
+        catch (CultureNotFoundException) { }
+        var c = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        NumberFormatInfo n = c.NumberFormat;
+        (string dec, string group) = code switch
+        {
+            "en" => (".", ","),
+            "fr" or "pl" => (",", "\u00A0"),
+            _ => (",", "."),
+        };
+        n.NumberDecimalSeparator = n.PercentDecimalSeparator = n.CurrencyDecimalSeparator = dec;
+        n.NumberGroupSeparator = n.PercentGroupSeparator = n.CurrencyGroupSeparator = group;
+        return CultureInfo.ReadOnly(c);
+    }
+
+    /// <summary>A day and time as the list and the history show it.</summary>
+    public static string When(DateTime when) => when.ToString(lang switch
+    {
+        "tr" or "de" or "pl" => "dd.MM.yyyy HH:mm",
+        "en" => "yyyy-MM-dd HH:mm",
+        _ => "dd/MM/yyyy HH:mm",
+    }, CultureInfo.InvariantCulture);
 
     public static string Bytes(long bytes)
     {
         double size = Math.Abs((double)bytes);
         string sign = bytes < 0 ? "-" : "";
-        if (size >= 1L << 30) return sign + (size / (1L << 30)).ToString("N2", Tr) + " GB";
-        if (size >= 1L << 20) return sign + (size / (1L << 20)).ToString("N1", Tr) + " MB";
-        if (size >= 1024) return sign + (size / 1024).ToString("N0", Tr) + " KB";
-        return sign + size.ToString("N0", Tr) + " B";
+        bool fr = lang == "fr";
+        if (size >= 1L << 30) return sign + (size / (1L << 30)).ToString("N2", Culture) + (fr ? " Go" : " GB");
+        if (size >= 1L << 20) return sign + (size / (1L << 20)).ToString("N1", Culture) + (fr ? " Mo" : " MB");
+        if (size >= 1024) return sign + (size / 1024).ToString("N0", Culture) + (fr ? " Ko" : " KB");
+        return sign + size.ToString("N0", Culture) + (fr ? " o" : " B");
     }
 
-    public static string Percent(long part, long whole) =>
-        whole <= 0 ? "%0" : "%" + (100.0 * part / whole).ToString("N1", Tr);
+    public static string Percent(long part, long whole) => Pct(whole <= 0 ? 0 : 100.0 * part / whole, "N1");
+
+    /// <summary>A share already in percent, written the language's way: "%12,5", "12.5%", "12,5 %".</summary>
+    public static string Pct(double value, string format = "0")
+    {
+        string number = value.ToString(format, Culture);
+        return lang switch
+        {
+            "tr" => "%" + number,
+            "de" or "fr" or "es" => number + "\u00A0%",
+            _ => number + "%",
+        };
+    }
 
     public static string Duration(TimeSpan time)
     {
-        if (time.TotalHours >= 1) return $"{(int)time.TotalHours} sa {time.Minutes} dk";
-        if (time.TotalMinutes >= 1) return $"{time.Minutes} dk {time.Seconds} sn";
-        return $"{Math.Max(0, (int)time.TotalSeconds)} sn";
+        (string h, string m, string s) = lang == "tr" ? ("sa", "dk", "sn") : ("h", "min", "s");
+        if (time.TotalHours >= 1) return $"{(int)time.TotalHours} {h} {time.Minutes} {m}";
+        if (time.TotalMinutes >= 1) return $"{time.Minutes} {m} {time.Seconds} {s}";
+        return $"{Math.Max(0, (int)time.TotalSeconds)} {s}";
     }
 }

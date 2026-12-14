@@ -195,3 +195,22 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
 - **Öğrenilen:** Uygulama açılışta kendi exe'sini sıkıştırırken dosyayı bir süre tutuyor; exe'nin adı
   hemen değiştirilemiyor. Değişim, dosya bırakılana kadar (en çok 90 sn) yeniden dener.
 - **Sürüm:** 0.4.0. Eski sürümler (0.1–0.3.2) yeni depoya taşınmaz.
+
+## 2026-12-15
+
+### Sekiz dil, gevşeyenler, güncelleme notları
+- **İstek:** Önerilen düzeltme ve geliştirmeler (imzasız paketler, sessiz başarısız güncelleme kontrolü, exe
+  kilidi, yeniden sıkıştırma, eksik denemeler, dil) yapılsın; diller: Almanca, Fransızca, İtalyanca,
+  İspanyolca, Lehçe, Portekizce (ve İngilizce).
+- **Yapılan:**
+  - Dil: `src\Lang.cs` + `lang\xx.json` (anahtar Türkçe metin). Sistem dili ilk açılışta, alttaki `Dil`
+    kutusu değiştirir ve hafızada tutar; sayı ve tarih biçimi dile göre. Hafızaya yazılan sebepler Türkçe
+    saklanır, gösterilirken çevrilir; rapor dosyaları Türkçe. `tools\lang_keys.py` eksik ve bozuk çevirileri bulur.
+  - Gevşeyenler: `Ölç` sıkışmamış hale dönen dosyaları sayar; `Gevşeyenleri yeniden sıkıştır` ve
+    `Haftada bir kendiliğinden` (`--recompress`; Görev Zamanlayıcı / LaunchAgent / crontab), `src\Recompress.cs`.
+  - Güncelleme: bakılamazsa altta gri not (bağlantı yok ya da GitHub'ın saatlik sınırı ve yeniden deneme
+    saati). Güncelleme açılıştaki kendi kendini sıkıştırmayı bekler ve yeni exe'yi yerine koymadan önce sıkıştırır.
+  - Hata: `Fmt` içindeki alan sırası yüzünden kültür sözlüğü boşken okunuyordu; sıra düzeltildi.
+- **Yapılmadı:** Kod imzası; Windows ve Apple sertifikaları ücretli. macOS yerel ağ izni sorusu uygulamaya
+  özgü değil: RomRedux yalnızca api.github.com'a gider, yerel ağa çıkmaz.
+- **Denendi:** Windows testi (gevşeme denetimleri eklendi) geçti; Mac/Linux ve Linux arm64 GitHub makinelerinde.

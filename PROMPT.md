@@ -19,8 +19,12 @@ TEKNİK ÇERÇEVE
 - C#, WinForms, .NET 10 (net10.0-windows), Nullable ve ImplicitUsings açık, tek proje, NuGet paketi yok.
 - Klasörler: src\ (kaynak), app\ (dotnet publish çıktısı), tests\ (PowerShell 7 testi), tools\ (yardımcı
   betikler). Derleme: dotnet publish src\RomRedux.csproj -c Release -o app
-- Arayüz Türkçe; sayılar ve tarihler tr-TR biçiminde ("5,33 GB", "16.11.2026 08:45"). Koddaki yorumlar
-  İngilizce, kısa ve "neden"i anlatan türden.
+- Arayüz sekiz dilde (tr, en, de, fr, it, es, pl, pt); kaynak metin Türkçe ve anahtar odur: L.T("…"),
+  biçimli metin L.F("… {0}", x). Çeviriler lang\xx.json (Türkçe → çeviri), exe'ye gömülü; tools\lang_keys.py
+  eksikleri ve {0}/satır sonu kayıplarını bulur. Dil sırası: ROMREDUX_LANG, hafızadaki Language, sistem dili,
+  English. Hafızaya yazılan sebepler ("kullanımda", "hata 0x…") Türkçe saklanır (L.N/L.NF), gösterilirken
+  L.Reason çevirir; rapor dosyaları Türkçe kalır. Sayı ve tarih biçimi seçili dilin kültürü (Fmt.Culture).
+  Koddaki yorumlar İngilizce, kısa ve "neden"i anlatan türden.
 - Dosyalar: Program.cs (giriş), MainForm.cs (pencere), Engine.cs (motor), Native.cs (P/Invoke),
   Store.cs (hafıza, rapor, biçimleyiciler), DiskPanel.cs (disk çubukları).
 - Uygulama kayıt defterine yazmaz, kurulum istemez. İnternete yalnızca güncelleme için çıkar (Update.cs):
@@ -143,7 +147,10 @@ PENCERE (MainForm.cs) — 1040×700, en az 860×580, Segoe UI 9, başlık "RomRe
   tutulmadığını söyleyen bir not ve altında "<hedef> · N dosya" satırları, en çoktan aza.
   [Seçileni geri aç] (seçili hedef; işlemin başka satırı seçiliyse bütün hedefleri) [Kaydı sil]
   (kaydı ve rapor dosyasını siler) [Geçmişi temizle] (onay sorar; bütün kayıtları ve raporları siler,
-  liste, Korunanlar ve dosyalar kalır).
+  liste, Korunanlar ve dosyalar kalır) [Gevşeyenleri yeniden sıkıştır] (son işlemi sıkıştırma olan hedefleri
+  ölçer; sıkışmamış hale dönmüş dosyası olanları sayıp sorar, onayla yalnızca onları sıkıştırır)
+  [x] Haftada bir kendiliğinden (pazar 12:00 "--recompress": schtasks / LaunchAgent / crontab; pencere
+  açıkken bir şey yapmaz). Ölç, böyle bir hedefin satırına "gevşemiş: N dosya (X) sıkışmamış" yazar.
 
   Korunanlar: açıklama, liste (sabit olanlar "(sabit)" diye, kaldırılamaz), [Klasör ekle] [Kaldır].
 
