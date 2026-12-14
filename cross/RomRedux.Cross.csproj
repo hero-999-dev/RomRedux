@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The macOS and Linux RomRedux. The engine and the memory are the Windows app's own files (linked, not copied);
+    each system brings its own Native class. Built without a runtime it runs on Windows over WOF, only so the
+    window can be tried here.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>RomRedux</AssemblyName>
+    <RootNamespace>RomRedux</RootNamespace>
+    <Version>0.4.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Native.PerFileSizes is a constant: on Linux one branch of the engine can never run. -->
+    <NoWarn>$(NoWarn);CS0162</NoWarn>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <RomReduxOs Condition="$(RuntimeIdentifier.StartsWith('osx'))">MAC</RomReduxOs>
+    <RomReduxOs Condition="$(RuntimeIdentifier.StartsWith('linux'))">LINUX</RomReduxOs>
+    <RomReduxOs Condition="'$(RomReduxOs)' == ''">WINDOWS</RomReduxOs>
+    <DefineConstants>$(DefineConstants);$(RomReduxOs)</DefineConstants>
+    <ApplicationIcon Condition="'$(RomReduxOs)' == 'WINDOWS'">..\src\RomRedux.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\Engine.cs" Link="Shared\Engine.cs" />
+    <Compile Include="..\src\Store.cs" Link="Shared\Store.cs" />
+    <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
+    <Compile Include="..\src\Native.cs" Link="Shared\Native.cs" Condition="'$(RomReduxOs)' == 'WINDOWS'" />
+    <EmbeddedResource Include="RomRedux.png" LogicalName="RomRedux.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+  </ItemGroup>
+
+</Project>

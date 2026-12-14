@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RomRedux — projenin haritası</title>
+<meta name="description" content="RomRedux'un görsel anlatımı: zihin haritaları, akışlar, pencerenin krokisi.">
+<style>
+:root {
+  --bg: #f6f8fb; --surface: #ffffff; --surface-2: #eef2f7; --fg: #18222d; --muted: #566475;
+  --line: #d5dce5; --accent: #2f7de1; --root: #16324f; --track: #e3e6ea;
+  --ok: #1d6b3a; --warn: #8a5a00; --bad: #b03a1e;
+  --b1: #1f6fd0; --b2: #0b7a5e; --b3: #b4530a; --b4: #8e3fc2;
+  --b5: #c2334d; --b6: #56700f; --b7: #2a6f8f; --b8: #9a4a7c;
+  --link-opacity: .6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1319; --surface: #161d26; --surface-2: #1e2732; --fg: #e6edf5; --muted: #9aa8b8;
+    --line: #2c3846; --accent: #5aa2f0; --root: #2f7de1; --track: #2a3441;
+    --ok: #6fcf97; --warn: #e0b050; --bad: #f08a6c;
+    --link-opacity: .85;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+a { color: var(--accent); }
+code, .mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: .92em; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+/* hero */
+.hero {
+  color: #fff; background-color: #16324f;
+  background-image:
+    linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px),
+    linear-gradient(135deg, #16324f 0%, #1b56a8 100%);
+  background-size: 16px 16px, 16px 16px, 100% 100%;
+}
+.hero .wrap { display: flex; gap: 28px; align-items: center; padding-top: 44px; padding-bottom: 44px; flex-wrap: wrap; }
+.hero svg { width: 112px; height: 112px; flex: none; image-rendering: pixelated; }
+.hero h1 { margin: 0 0 6px; font-size: 40px; line-height: 1.1; letter-spacing: -.5px; }
+.hero p { margin: 0; max-width: 62ch; font-size: 17px; color: #dbe8f8; }
+.hero .tags { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.hero .tags span { border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 2px 11px; font-size: 13px; }
+.hero .get { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hero .get a { display: inline-block; background: #fff; color: #16324f; font-weight: 700; text-decoration: none; border-radius: 8px; padding: 9px 20px; }
+.hero .get a:hover, .hero .get a:focus-visible { background: #dbe8f8; }
+.hero .get span { font-size: 14px; color: #dbe8f8; }
+
+/* nav */
+nav { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding-top: 6px; padding-bottom: 6px; }
+nav a { flex: none; padding: 6px 11px; border-radius: 7px; color: var(--fg); text-decoration: none; font-size: 14px; }
+nav a:hover, nav a:focus-visible { background: var(--surface-2); }
+
+section { padding: 44px 0 8px; }
+h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.2px; }
+h3 { margin: 0 0 4px; font-size: 16px; }
+.lead { margin: 0 0 20px; color: var(--muted); max-width: 78ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.cards .card { border-top: 4px solid var(--c, var(--accent)); }
+.cards p { margin: 0; color: var(--muted); }
+
+/* clusters */
+.clusters { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+.cells { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin: 10px 0 8px; }
+.cells i { aspect-ratio: 1; border-radius: 3px; background: var(--accent); }
+.cells i.free { background: transparent; border: 1.5px dashed var(--line); }
+.small { font-size: 13px; color: var(--muted); margin: 0; }
+
+/* mind maps */
+.mm-wrap { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; }
+.mm-scroll { overflow-x: auto; }
+.mm-svg { display: block; margin: 0 auto; max-width: 100%; height: auto; min-width: 760px; font-family: inherit; }
+.mm-svg .lk { fill: none; stroke: var(--c); stroke-opacity: var(--link-opacity); }
+.mm-svg text { dominant-baseline: central; text-anchor: middle; }
+.mm-svg .d0 rect { fill: var(--root); }
+.mm-svg .d0 text { fill: #fff; font-weight: 700; font-size: 17px; }
+.mm-svg .d1 rect { fill: var(--c); }
+.mm-svg .d1 text { fill: #fff; font-weight: 600; font-size: 14px; }
+.mm-svg .d2 rect { fill: color-mix(in srgb, var(--c) 13%, var(--surface)); stroke: color-mix(in srgb, var(--c) 55%, var(--surface)); }
+.mm-svg .d2 text { fill: var(--fg); font-size: 13px; }
+.mm-wrap figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.mm-wrap details { margin-top: 6px; font-size: 14px; }
+.mm-wrap summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+
+/* window sketch */
+.win { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: 0 8px 28px rgba(16, 32, 54, .12); }
+.win-title { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-2); font-size: 13px; border-bottom: 1px solid var(--line); }
+.win-title svg { width: 16px; height: 16px; image-rendering: pixelated; }
+.win-title .dots { margin-left: auto; letter-spacing: 6px; color: var(--muted); }
+.win-body { padding: 12px 14px 14px; font-size: 12.5px; }
+.win-body .intro { margin-bottom: 6px; }
+.os-pick { display: inline-flex; gap: 0; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.os-pick button { font: inherit; font-size: 14px; padding: 6px 16px; border: 0; background: var(--surface); color: inherit; cursor: pointer; }
+.os-pick button + button { border-left: 1px solid var(--line); }
+.os-pick button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.os-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.win-title .lights { display: none; gap: 7px; }
+.win-title .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.win-title .lights i:nth-child(1) { background: #ff5f57; } .win-title .lights i:nth-child(2) { background: #febc2e; } .win-title .lights i:nth-child(3) { background: #28c840; }
+.win[data-os="mac"] { border-radius: 12px; }
+.win[data-os="mac"] .win-title { position: relative; justify-content: flex-start; }
+.win[data-os="mac"] .win-title .lights { display: flex; }
+.win[data-os="mac"] .win-title svg, .win[data-os="mac"] .win-title .dots { display: none; }
+.win[data-os="mac"] .win-title .name { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; pointer-events: none; }
+.win[data-os="linux"] { border-radius: 6px; }
+.win[data-os="linux"] .win-title { background: #2e3440; color: #eceff4; border-bottom-color: #2e3440; }
+.win[data-os="linux"] .win-title .name { margin: 0 auto; font-weight: 600; }
+.win[data-os="linux"] .win-title .dots { margin-left: 0; color: #d8dee9; }
+.win:not([data-os="win"]) .only-win { display: none; }
+.win[data-os="linux"] .disk { grid-template-columns: 120px minmax(80px, 1fr) auto; }
+.disk { display: grid; grid-template-columns: 78px minmax(80px, 1fr) auto; gap: 10px; align-items: center; margin-bottom: 4px; }
+.disk b { font-weight: 600; }
+.disk .bar { height: 16px; border-radius: 8px; background: var(--track); position: relative; overflow: hidden; }
+.disk .bar i { display: block; height: 100%; background: #2f7de1; border-radius: 8px; }
+.disk .bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 16px; color: #fff; }
+.strip { margin: 8px 0 2px; color: var(--warn); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-top: 10px; overflow-x: auto; }
+.tabs button {
+  font: inherit; color: var(--fg); background: var(--surface-2); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 6px 6px 0 0; padding: 6px 14px; cursor: pointer; flex: none;
+}
+.tabs button[aria-selected="true"] { background: var(--surface); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.panel { padding-top: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+.chip { border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; background: var(--surface-2); white-space: nowrap; }
+.chip.b { font-weight: 700; }
+.chip.sel { background: var(--surface); }
+.tbl { overflow-x: auto; }
+.tbl table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+.tbl th, .tbl td { text-align: left; padding: 5px 8px; border: 1px solid var(--line); }
+.tbl th { background: var(--surface-2); font-weight: 600; }
+.tbl td.r, .tbl th.r { text-align: right; }
+.c-warn { color: var(--warn); } .c-bad { color: var(--bad); } .c-muted { color: var(--muted); }
+.prog { height: 14px; border-radius: 3px; background: var(--track); margin: 10px 0 5px; overflow: hidden; }
+.prog i { display: block; width: 42%; height: 100%; background: #2fa84f; }
+.out { border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; margin-top: 8px; white-space: pre-wrap; }
+.tree { white-space: normal; }
+.tree details { margin-left: 16px; }
+.tree > details { margin-left: 0; }
+.tree summary { cursor: pointer; padding: 2px 0; }
+.tree p { margin: 0 0 0 30px; padding: 2px 0; }
+.say { margin: 14px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 14px; }
+.note { font-size: 12.5px; color: var(--muted); margin: 8px 2px 0; }
+
+/* flows */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; counter-reset: s; list-style: none; margin: 0; padding: 0; }
+.steps li { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 14px 52px; }
+.steps li::before {
+  counter-increment: s; content: counter(s); position: absolute; left: 14px; top: 14px; width: 28px; height: 28px;
+  border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center;
+}
+.steps p { margin: 0; color: var(--muted); font-size: 14px; }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.ladder li { display: grid; grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr); align-items: center; }
+.ladder .q { background: var(--surface); border: 1.5px solid var(--accent); border-radius: 999px; padding: 8px 16px; font-weight: 600; text-align: center; }
+.ladder .arrow { text-align: center; color: var(--muted); font-size: 13px; }
+.ladder .a { border-radius: 8px; padding: 8px 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; }
+.ladder .down { grid-column: 1; text-align: center; color: var(--muted); font-size: 13px; padding: 3px 0; }
+.ladder .end { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.ladder .end div { border-radius: 8px; padding: 9px 12px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; border-left: 5px solid var(--c); }
+.band { display: flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin-top: 14px; }
+.band div { padding: 10px 10px; min-width: 0; background: var(--surface); border-top: 6px solid var(--c); }
+.band div + div { border-left: 1px solid var(--line); }
+.band b { display: block; color: var(--c); }
+.band small { color: var(--muted); display: block; line-height: 1.3; }
+.scale { display: flex; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.scale span { min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; align-items: start; }
+table.plain { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.plain th, table.plain td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+table.plain th { color: var(--muted); font-weight: 600; }
+
+/* rules, timeline, docs */
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; counter-reset: r; }
+.rules li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px 46px; position: relative; font-size: 14px; }
+.rules li::before { counter-increment: r; content: counter(r); position: absolute; left: 12px; top: 12px; width: 24px; height: 24px; border-radius: 6px; background: var(--root); color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+.rules b { display: block; }
+.tl { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 3px solid var(--line); }
+.tl li { position: relative; padding: 0 0 16px 16px; }
+.tl li::before { content: ""; position: absolute; left: -31px; top: 5px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg); }
+.tl li.day::before { background: var(--root); width: 17px; height: 17px; left: -33px; top: 3px; }
+.tl time { font-weight: 700; font-size: 17px; }
+.tl p { margin: 0; color: var(--muted); font-size: 14px; }
+.docs a { display: block; text-decoration: none; color: inherit; }
+.docs a:hover, .docs a:focus-visible { border-color: var(--accent); }
+.docs b { color: var(--accent); }
+footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) {
+  .hero h1 { font-size: 32px; }
+  .ladder li { grid-template-columns: 1fr; gap: 4px; }
+  .ladder .arrow { text-align: left; padding-left: 16px; }
+  .ladder .down { text-align: left; padding-left: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <svg id="cube" viewBox="0 0 16 16" role="img" aria-label="RomRedux simgesi: piksel bir küp"></svg>
+    <div>
+      <h1>RomRedux</h1>
+      <p>Seçtiğin klasörleri Windows'un kendi saydam sıkıştırmasıyla yerinde küçültür. Dosyalar aynı adla, aynı
+        yerde kalır ve programlar onları eskisi gibi açar; yalnızca diskte kapladıkları yer azalır.</p>
+      <div class="tags"><span>Windows 10 / 11</span><span>NTFS</span><span>C# WinForms · .NET 10</span><span>macOS · Linux</span><span>çevrimdışı çalışır</span></div>
+      <div class="get"><a href="https://github.com/hero-999-dev/RomRedux/releases/latest">İndir</a><span>Windows, macOS ve Linux paketleri GitHub'daki son sürümde. Uygulama sonraki sürümleri kendisi bulur.</span></div>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Bölümler">
+  <div class="wrap">
+    <a href="#ozet">Özet</a><a href="#harita">Proje haritası</a><a href="#pencere">Pencere</a>
+    <a href="#akis">Bir işlemin yolu</a><a href="#turler">Dosya türleri</a><a href="#tarama">Tarama</a><a href="#kod">Kod haritası</a>
+    <a href="#veri">Hafıza</a><a href="#kurallar">Kurallar</a><a href="#gunluk">Günlük</a><a href="#belgeler">Belgeler</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="ozet">
+  <h2>Özet</h2>
+  <p class="lead">RomRedux bir arşivleyici değildir: hiçbir dosyayı silmez, taşımaz, yeniden adlandırmaz. Windows'un
+    <code>compact /exe</code> komutunun kullandığı mekanizmaya (WOF) bir pencere, bir tarayıcı ve bir hafıza ekler.</p>
+  <div class="cards">
+    <div class="card" style="--c: var(--b1)"><h3>Yerinde küçültür</h3><p>Dosya açılırken Windows onu kendiliğinden çözer. İçerik bayt bayt aynıdır; testler bunu özetlerle (SHA-256) denetler.</p></div>
+    <div class="card" style="--c: var(--b2)"><h3>Neye değeceğini bulur</h3><p>Bilgisayarı tarar, klasör başına kazancı örnek okuyarak tahmin eder ve "Uygun", "Kısmen", "Önerilmez" diye karar söyler.</p></div>
+    <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Her işlem bir rapor bırakır: ne kadar yer açıldı, hangi dosya neden yapılamadı. İstenince aynı yerden geri açılır.</p></div>
+  </div>
+  <div class="clusters">
+    <div class="card"><h3>Önce</h3><div class="cells" data-used="24" data-free="0"></div><p class="small">Dosya diskte olduğu gibi durur.</p></div>
+    <div class="card"><h3>Sonra</h3><div class="cells" data-used="14" data-free="10"></div><p class="small">Aynı dosya, aynı yol; kesik çizgili kutular boşalan yerdir.</p></div>
+  </div>
+  <p class="note">Temsili çizim: kutular disk kümeleridir, oran dosyadan dosyaya değişir.</p>
+</section>
+
+<section id="harita">
+  <h2>Proje haritası</h2>
+  <p class="lead">Uygulamanın tamamı tek bakışta: ne yaptığı, dört sekmesi, neye dokunmadığı ve verdiği güvenceler.</p>
+  <figure class="mm-wrap">
+    <ul class="mm" data-root="RomRedux">
+      <li>Ne yapar<ul>
+        <li>Dosyaları yerinde küçültür</li><li>Ad, yol ve içerik aynı kalır</li>
+        <li>İstenince geri açar</li><li>Arşiv yapmaz, silmez, taşımaz</li></ul></li>
+      <li>Sıkıştır sekmesi<ul>
+        <li>Klasör ekle ya da sürükle</li><li>Ölç: boyut ve diskteki yer</li>
+        <li>Dört yöntem: LZX … XPRESS4K</li><li>İlerleme, kalan süre, sonuç özeti</li>
+        <li>Son sıkıştırma tarihi</li></ul></li>
+      <li>Öneriler sekmesi<ul>
+        <li>Bilgisayarı tara</li><li>Klasör başına tahmini kazanç</li>
+        <li>Karar: Uygun · Kısmen · Önerilmez</li><li>Sırala, toplu seç, toplamı gör</li>
+        <li>Listeye ekle ya da korumaya al</li></ul></li>
+      <li>Hafıza sekmesi<ul>
+        <li>Bu bilgisayarda açılan toplam yer</li><li>Her işlem kapalı tek satır</li>
+        <li>Açılınca işlemin raporu</li><li>Başarısız dosyalar, sebebiyle</li>
+        <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li></ul></li>
+      <li>Güncelleme<ul>
+        <li>Açılışta GitHub'daki son sürüme bakar</li><li>Yeni sürüm varsa şerit: Güncelle · Sürüm notları · Sonra</li>
+        <li>Paket SHA-256 ile denetlenir</li><li>Yer değiştirir, yeniden açılır; hafıza kalır</li>
+        <li>Alttaki Güncellemeye bak düğmesi</li></ul></li>
+      <li>Korunanlar sekmesi<ul>
+        <li>Windows ve WindowsApps sabit</li><li>Senin eklediğin klasörler</li>
+        <li>Hiçbir işlem içine girmez</li></ul></li>
+      <li>Dokunmadıkları<ul>
+        <li>Video ve müzik (büyük .ts dahil)</li><li>Arşivler ve resimler</li>
+        <li>4 KB'tan küçük dosyalar</li><li>Buluttaki dosyalar, bağlantılar</li></ul></li>
+      <li>Güvence<ul>
+        <li>Durdur: yarım dosya kalmaz</li><li>Geri açmadan önce yer denetimi</li>
+        <li>Düşük öncelik, iki çekirdek boş</li><li>İnternete çıkmaz</li></ul></li>
+      <li>Taşınabilir<ul>
+        <li>Tek exe, kurulum yok</li><li>Flash bellekten çalışır</li>
+        <li>Her bilgisayara ayrı hafıza</li><li>Bilgisayara bir şey yazmaz</li></ul></li>
+      <li>Sistemler<ul>
+        <li>Windows · NTFS · WOF</li><li>macOS · APFS · LZFSE</li><li>Linux · Btrfs · Zstd</li></ul></li>
+      <li>Belgeler<ul>
+        <li>README · PROMPT · HANDOVER</li><li>TEST · LOG · MAC</li></ul></li>
+    </ul>
+    <figcaption>Zihin haritası 1 — RomRedux'un bütünü.</figcaption>
+  </figure>
+</section>
+
+<section id="pencere">
+  <h2>Pencere</h2>
+  <p class="lead">Pencerenin krokisi. Önce sistemi seç; pencere o sistemdeki yazılarıyla, yöntemleriyle ve yollarıyla çizilir. Sekmelere tıkla; Hafıza sekmesindeki satırlar uygulamadaki gibi açılıp kapanır.</p>
+  <div class="os-pick" role="group" aria-label="Sistem">
+    <button type="button" data-os="win" aria-pressed="true">Windows</button>
+    <button type="button" data-os="mac" aria-pressed="false">macOS</button>
+    <button type="button" data-os="linux" aria-pressed="false">Linux</button>
+  </div>
+  <div class="win" id="win" data-os="win">
+    <div class="win-title"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><svg class="cube16" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="name">RomRedux</span><span class="dots" aria-hidden="true">– □ ×</span></div>
+    <div class="win-body">
+      <div class="disk"><b data-mac="Ana disk" data-linux="/&nbsp; btrfs">C:</b><div class="bar"><i style="width:72%"></i><span>%72 dolu</span></div><span>66,40 GB boş · 237,00 GB</span></div>
+      <div class="disk"><b data-mac="Yedek" data-linux="/mnt/veri&nbsp; btrfs">D:&nbsp; Veri</b><div class="bar"><i style="width:58%"></i><span>%58 dolu</span></div><span>42,30 GB boş · 100,00 GB</span></div>
+      <div class="strip"><span data-mac="Yönetici değil: App Store uygulamaları gibi başka kullanıcıya ait dosyalar atlanır. Uygulamalar için Sistem Ayarları › Gizlilik ve Güvenlik › Uygulama Yönetimi ve Tam Disk Erişimi'nde RomRedux'a izin ver." data-linux="Yönetici değil: /usr, /opt gibi sisteme ait klasörlerdeki dosyalar atlanır. Onlar için RomRedux'u terminalden &quot;sudo -E ./RomRedux&quot; ile aç.">Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.</span><span class="chip only-win">Yönetici olarak yeniden başlat</span></div>
+
+      <div class="tabs" role="tablist" aria-label="RomRedux sekmeleri">
+        <button role="tab" id="t0" aria-controls="p0" aria-selected="true">Sıkıştır</button>
+        <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Öneriler</button>
+        <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">Hafıza</button>
+        <button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1">Korunanlar</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p0" aria-labelledby="t0">
+        <div class="chips"><span class="chip">Klasör ekle</span><span class="chip">Dosya ekle</span><span class="chip">Listeden kaldır</span><span class="chip">Ölç</span>
+          <span>Yöntem:</span><span class="chip sel" data-mac="LZFSE — macOS'un kendi yöntemi ▾" data-linux="ZSTD — en çok yer açar, önerilen ▾">LZX — en çok yer açar, en yavaş ▾</span><span class="chip b">Sıkıştır</span><span class="chip">Geri aç</span><span class="chip c-muted">Durdur</span></div>
+        <div class="tbl"><table>
+          <tr><th>Klasör / dosya</th><th class="r">Boyut</th><th class="r">Diskte</th><th class="r">Kazanç</th><th>Durum</th><th>Son sıkıştırma</th></tr>
+          <tr><td data-mac="☑ /Volumes/Yedek/Oyunlar/Örnek Oyun" data-linux="☑ /mnt/veri/Oyunlar/Örnek Oyun">☑ D:\Oyunlar\Örnek Oyun</td><td class="r">41,20 GB</td><td class="r" data-linux="≈ 28,90 GB">28,90 GB</td><td class="r" data-linux="≈ 12,30 GB (%29,9)">12,30 GB (%29,9)</td><td>sıkıştırıldı, 2 başarısız</td><td>16.11.2026 08:45</td></tr>
+          <tr><td data-mac="☑ /Applications/Örnek IDE.app" data-linux="☑ /opt/örnek-ide">☑ C:\Araçlar\Örnek IDE</td><td class="r">3,10 GB</td><td class="r">3,10 GB</td><td class="r">–</td><td>taramadan · tahmini ≈ 1,20 GB</td><td>–</td></tr>
+        </table></div>
+        <div class="prog" aria-hidden="true"><i></i></div>
+        <div>Sıkıştırılıyor · %42,0 · 17,30 GB / 41,20 GB · 3.540 / 8.412 dosya · geçen 7 dk 35 sn · kalan ~10 dk 28 sn</div>
+        <div class="c-muted" data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun/veri/doku-017.pak" data-linux="/mnt/veri/Oyunlar/Örnek Oyun/veri/doku-017.pak">D:\Oyunlar\Örnek Oyun\veri\doku-017.pak</div>
+        <div class="out" data-mac="Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
+Diskte: 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
+Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
+Boş alan (Yedek): 30,00 GB → 42,30 GB
+Time Machine'in yerel anlık görüntüleri eski blokları bir süre tutabilir; boş alan onlar silinince tam görünür." data-linux="Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
+Diskte: ≈ 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
+Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
+Boş alan (/mnt/veri): 30,00 GB → 42,30 GB
+Btrfs dosya başına sıkışmış boyutu söylemez: kazanç diskin boş alanındaki artıştan hesaplanır, yaklaşıktır.">Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
+Diskte: 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
+Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
+Boş alan (D:): 30,00 GB → 42,30 GB</div>
+        <p class="say"><b>Sıkıştır:</b> klasörleri ekle ya da sürükle, işaretle, yöntemi seç, <b>Sıkıştır</b>'a bas. Alttaki satırlar işlem sürerken akar; kutu sonunda özeti yazar.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1" hidden>
+        <div class="intro" data-mac="Tarama /Applications, /Users, /Library, /opt ve /usr/local altındaki büyük klasörlere bakar, dosyalardan örnek okuyup LZFSE ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a ve iCloud'daki dosyalara girmez." data-linux="Tarama Btrfs disklerindeki /home, /opt, /usr ve Flatpak klasörlerine bakar, dosyalardan örnek okuyup açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.">Tarama sabit sürücülerdeki büyük klasörlere bakar, dosyalardan örnek okuyup LZX ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.</div>
+        <div class="chips"><span class="chip b">Bilgisayarı tara</span><span class="chip">Tüm önerilenleri seç</span><span class="chip">Seçimi temizle</span><span class="chip">İşaretlileri listeye ekle</span><span class="chip">İşaretlileri korunanlara al</span><span class="chip c-muted">Durdur</span></div>
+        <div><b>Son tarama: 16.11.2026 07:40 · 3 aday · önerilmeyenler dışında tahmini kazanç ≈ 2,20 GB</b></div>
+        <div class="tbl" style="margin-top:6px"><table>
+          <tr><th>Klasör</th><th class="r">Boyut</th><th class="r">Sıkışabilir</th><th class="r">Tahmini kazanç ▼</th><th>Öneri</th></tr>
+          <tr><td data-mac="☑ /Applications/Örnek IDE.app" data-linux="☑ /opt/örnek-ide">☑ C:\Araçlar\Örnek IDE</td><td class="r">3,10 GB</td><td class="r">2,80 GB</td><td class="r">≈ 1,20 GB (%38,7)</td><td>Uygun</td></tr>
+          <tr class="c-bad"><td data-mac="☐ /Users/örnek/Günlükler" data-linux="☐ /home/örnek/Günlükler">☐ C:\Örnek\Günlükler</td><td class="r">1,90 GB</td><td class="r">1,70 GB</td><td class="r">≈ 1,10 GB (%57,9)</td><td>Önerilmez: 14 günde %72'i değişti, kazanç kalmaz</td></tr>
+          <tr class="c-warn"><td data-mac="☐ /Users/örnek/Library/Caches" data-linux="☐ /home/örnek/.cache">☐ C:\Örnek\Önbellek</td><td class="r">2,40 GB</td><td class="r">2,00 GB</td><td class="r">≈ 1,00 GB (%41,7)</td><td>Kısmen: 14 günde %31'i değişti, o kısım geri açılır</td></tr>
+        </table></div>
+        <div style="margin-top:6px"><b>İşaretli: 1 klasör · 3,10 GB · tahmini kazanç ≈ 1,20 GB</b></div>
+        <p class="say"><b>Öneriler:</b> tarama hiçbir dosyayı değiştirmez. Karar son 14 günde değişen paya bakar, çünkü üstüne yazılan dosya kendiliğinden açılır ve kazanç kaybolur.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+        <div><b>Bu bilgisayarda RomRedux'ün açtığı yer: 12,30 GB · 1 işlem · son sıkıştırma: 16.11.2026 08:45</b></div>
+        <div class="tree out">
+          <details>
+            <summary data-mac="16.11.2026 08:45 · Sıkıştırma · LZFSE · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız" data-linux="16.11.2026 08:45 · Sıkıştırma · ZSTD · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız">16.11.2026 08:45 · Sıkıştırma · LZX · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız</summary>
+            <p data-linux="Diskte: ≈ 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)">Diskte: 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)</p>
+            <p>Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız</p>
+            <p data-mac="Boş alan (Yedek): 30,00 GB → 42,30 GB" data-linux="Boş alan (/mnt/veri): 30,00 GB → 42,30 GB">Boş alan (D:): 30,00 GB → 42,30 GB</p>
+            <p>Yönetici olmadan çalıştı.</p>
+            <details><summary class="c-bad">Başarısız dosyalar: 2</summary>
+              <details><summary data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun · 2 kullanımda" data-linux="/mnt/veri/Oyunlar/Örnek Oyun · 2 kullanımda">D:\Oyunlar\Örnek Oyun · 2 kullanımda</summary><p data-mac="veri/kayıt.db" data-linux="veri/kayıt.db">veri\kayıt.db</p><p data-mac="veri/önbellek.bin" data-linux="veri/önbellek.bin">veri\önbellek.bin</p></details>
+            </details>
+            <details><summary>Hedefler: 1</summary><p data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız" data-linux="/mnt/veri/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız">D:\Oyunlar\Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız</p></details>
+          </details>
+        </div>
+        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span></div>
+        <p class="say"><b>Hafıza:</b> her <b>Sıkıştır</b> ya da <b>Geri aç</b> basışı kapalı tek satırdır. Açınca o işlemin raporu çıkar; başarısız dosyalar önce hedefe, sonra dosyaya göre açılır.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
+        <div>Bu klasörlere hiçbir işlem girmez; seçilen bir klasörün içinde olsalar bile atlanırlar. Sabit olanlar kaldırılamaz.</div>
+        <div class="out" data-mac="/System   (sabit)
+/Library/Apple   (sabit)
+/Volumes   (sabit)
+/usr/bin, /usr/lib, /usr/share …   (sabit)
+~/.Trash   (sabit)
+~/Library/Mobile Documents   (sabit, iCloud)
+~/Library/CloudStorage   (sabit)
+/Users/örnek/Dokunma" data-linux="/proc, /sys, /dev, /run   (sabit)
+/boot, /efi, /etc   (sabit)
+/tmp, /var/tmp, /var/cache, /var/log   (sabit)
+/snap, /.snapshots, /swapfile …   (sabit)
+~/.local/share/Trash   (sabit)
+/home/örnek/Dokunma">C:\Windows   (sabit)
+C:\Program Files\WindowsApps   (sabit)
+C:\Örnek\Dokunma</div>
+        <div class="chips" style="margin-top:10px"><span class="chip">Klasör ekle</span><span class="chip">Kaldır</span></div>
+        <p class="say"><b>Korunanlar:</b> buraya eklenen bir klasör ölçülmez, sıkıştırılmaz, taranmaz ve önerilmez.</p>
+      </div>
+    </div>
+  </div>
+  <p class="note">Kroki örnek değerlerle çizildi; yollar ve rakamlar uydurmadır. macOS ve Linux pencereleri 14.12.2026'da GitHub'ın macOS (Apple Silicon, Intel) ve Ubuntu makinelerinde gerçekten açılıp denendi.</p>
+</section>
+
+<section id="akis">
+  <h2>Bir işlemin yolu</h2>
+  <p class="lead"><b>Sıkıştır</b>'a basıldığı andan raporun yazılmasına kadar olanlar.</p>
+  <ol class="steps">
+    <li><h3>Dolaş</h3><p>İşaretli hedefler gezilir; her dosyanın boyutu ve diskte tuttuğu yer okunur. Korunan klasörlere girilmez.</p></li>
+    <li><h3>Ele</h3><p>Küçük, zaten sıkıştırılmış ya da sıkışmayan türdeki dosyalar "atlandı" sayılır.</p></li>
+    <li><h3>Sıkıştır</h3><p>Kalan dosyalar birkaç iş parçacığıyla, düşük öncelikte Windows'a verilir. Durdur her an basılabilir.</p></li>
+    <li><h3>Raporla</h3><p>Boş alanın önceki ve sonraki hali, yapılamayan her dosya sebebiyle rapor dosyasına yazılır.</p></li>
+    <li><h3>Hatırla</h3><p>Hedef başına bir satır hafızaya eklenir; Hafıza sekmesinde yeni işlem en üstte belirir.</p></li>
+  </ol>
+
+  <h3 style="margin-top:30px">Bir dosyanın kararı</h3>
+  <p class="lead">Her dosya aynı sorulardan geçer; ilk "evet" onu kenara ayırır.</p>
+  <ol class="ladder">
+    <li><div class="q">Korunan bir klasörde mi?</div><div class="arrow">evet →</div><div class="a">Hiç bakılmaz, sayılmaz.</div></li>
+    <li><div class="down">hayır ↓</div></li>
+    <li><div class="q">Bağlantı mı, yalnızca bulutta mı?</div><div class="arrow">evet →</div><div class="a">Geçilir; okumak onu indirirdi.</div></li>
+    <li><div class="down">hayır ↓</div></li>
+    <li><div class="q">4 KB ya da daha küçük mü?</div><div class="arrow">evet →</div><div class="a">Atlandı: kazanılacak küme yok.</div></li>
+    <li><div class="down">hayır ↓</div></li>
+    <li><div class="q">Zaten sıkıştırılmış mı?</div><div class="arrow">evet →</div><div class="a">Atlandı.</div></li>
+    <li><div class="down">hayır ↓</div></li>
+    <li><div class="q">Video, müzik, resim ya da arşiv mi?</div><div class="arrow">evet →</div><div class="a">Atlandı: video ve müziğe hiç dokunulmaz. <a href="#turler">Uzantılar</a></div></li>
+    <li><div class="down">hayır ↓ &nbsp; Windows'a verilir</div></li>
+    <li><div class="end">
+      <div style="--c: var(--ok)"><b>Küçüldü</b><br>sıkıştırıldı</div>
+      <div style="--c: var(--muted)"><b>Yarar yok</b><br>atlandı</div>
+      <div style="--c: var(--warn)"><b>Erişim reddedildi</b><br>başarısız; yönetici olarak yeniden dene</div>
+      <div style="--c: var(--bad)"><b>Kullanımda</b><br>başarısız; dosyayı tutan program kapanınca yeniden dene</div>
+    </div></li>
+  </ol>
+
+  <h3 id="turler" style="margin-top:30px">Dosya türleri</h3>
+  <p class="lead">Karar uzantıya bakar. Aşağıdakiler kendi biçimleriyle zaten sıkıştırılmıştır, Windows onlardan yer açamaz; listede olmayan her tür denenir.</p>
+  <table class="plain card">
+    <tr><th>Tür</th><th>Daraltılmayan uzantılar</th></tr>
+    <tr><td><b>Arşiv</b></td><td>.zip .7z .rar .gz .bz2 .xz .zst .cab .lz4</td></tr>
+    <tr><td><b>Video</b></td><td>.mp4 .mkv .avi .mov .webm .wmv .m4v .bik .bk2 .mpg .mpeg .flv .m2ts .mts .3gp .vob .ogv .divx .asf</td></tr>
+    <tr><td><b>Ses</b></td><td>.mp3 .ogg .flac .aac .m4a .opus .wma .wav .m4b .aiff .aif .ape .wv .mka .ac3 .dts .amr</td></tr>
+    <tr><td><b>Resim</b></td><td>.jpg .jpeg .png .gif .webp .heic .avif</td></tr>
+    <tr><td><b>.ts</b></td><td>16 MB'tan büyükse video sayılır ve atlanır; küçükse TypeScript kaynağıdır ve sıkıştırılır.</td></tr>
+  </table>
+  <p class="note">Sıkıştırılmamış .wav da bilerek listede: video ve müziğe hiç dokunulmaz. Daraltılanlar geri kalan her şeydir, örneğin .exe .dll, oyun ve ROM dosyaları, .iso, .bmp, .tga, .psd, metin ve kaynak kodu.</p>
+
+  <h3 style="margin-top:30px">Yöntemler</h3>
+  <table class="plain card">
+    <tr><th>Yöntem</th><th>Kazanç</th><th>Sıkıştırma hızı</th></tr>
+    <tr><td><b>LZX</b></td><td>en çok</td><td>en yavaş</td></tr>
+    <tr><td>XPRESS16K</td><td>orta</td><td>orta</td></tr>
+    <tr><td>XPRESS8K</td><td>az</td><td>hızlı</td></tr>
+    <tr><td>XPRESS4K</td><td>en az</td><td>en hızlı</td></tr>
+  </table>
+</section>
+
+<section id="tarama">
+  <h2>Tarama nasıl karar verir</h2>
+  <p class="lead"><b>Bilgisayarı tara</b> dosyaları yalnızca okur. Bulduğu her klasör için iki soruya cevap arar: ne kadar yer açılır, açılan yer kalıcı olur mu?</p>
+  <ol class="steps">
+    <li><h3>Sürücüler</h3><p>Sabit NTFS sürücülerden başlanır.</p></li>
+    <li><h3>Kaplar açılır</h3><p>Program Files, Users, AppData gibi klasörlerin kendisi değil, içindeki klasörler aday olur.</p></li>
+    <li><h3>Say</h3><p>Aday başına boyut, sıkıştırılmaya değer bayt ve son 14 günde yazılan bayt toplanır.</p></li>
+    <li><h3>200 MB eleği</h3><p>Değer baytı 200 MB'ın altında kalan klasör bırakılır.</p></li>
+    <li><h3>Örnekle</h3><p>Boyuta göre seçilen 40 dosyadan 256 KB'lık parçalar okunur ve bellekte sıkıştırılır.</p></li>
+    <li><h3>Tahmin</h3><p>Örneklerin kazanç oranı klasöre uygulanır; tahmin 200 MB'ın altındaysa klasör gösterilmez.</p></li>
+  </ol>
+  <h3 style="margin-top:26px">Karar: klasörün son 14 günde değişen payı</h3>
+  <div class="band" role="img" aria-label="Değişen pay yüzde 20'nin altındaysa Uygun, yüzde 50'nin altındaysa Kısmen, üstündeyse Önerilmez">
+    <div style="flex: 20; --c: var(--ok)"><b>Uygun</b><small>kazanç kalır</small></div>
+    <div style="flex: 30; --c: var(--warn)"><b>Kısmen</b><small>değişen kısım geri açılır</small></div>
+    <div style="flex: 50; --c: var(--bad)"><b>Önerilmez</b><small>kazanç kalmaz</small></div>
+  </div>
+  <div class="scale" aria-hidden="true"><span style="flex:20">%0</span><span style="flex:30">%20</span><span style="flex:50">%50</span><span>%100</span></div>
+  <p class="note"><b>Tüm önerilenleri seç</b> yalnızca "Uygun" satırları işaretler.</p>
+</section>
+
+<section id="kod">
+  <h2>Kod haritası</h2>
+  <p class="lead">Altı kaynak dosyası, bir test betiği, iki yardımcı betik. Motor pencereyi tanımaz; pencere motorun sayaçlarını okur.</p>
+  <figure class="mm-wrap">
+    <ul class="mm" data-root="src">
+      <li>Program.cs<ul>
+        <li>tr-TR sayı ve tarih biçimi</li><li>Görev çubuğu kimliği</li><li>Pencereyi açar</li></ul></li>
+      <li>MainForm.cs<ul>
+        <li>Dört sekmenin kurulumu</li><li>RunAsync: ölç, sıkıştır, geri aç</li>
+        <li>RunScanAsync: tarama</li><li>Verdict: öneri kararı</li>
+        <li>FillHistory, FillRun: rapor ağacı</li><li>Timer: 200 ms'de bir ilerleme</li></ul></li>
+      <li>Engine.cs<ul>
+        <li>Measure · Compress · Decompress</li><li>Suggest: adaylar ve tahmin</li>
+        <li>Worth: dosya denenmeye değer mi</li><li>IsProtected: korunan yollar</li>
+        <li>Run: paralel, iptal edilebilir</li></ul></li>
+      <li>Native.cs<ul>
+        <li>WofSetFileDataLocation</li><li>FSCTL_DELETE_EXTERNAL_BACKING</li>
+        <li>GetCompressedFileSizeW</li><li>AppUserModelID</li></ul></li>
+      <li>Store.cs<ul>
+        <li>Memory: memory.json</li><li>HistoryEntry: geçmiş satırı</li>
+        <li>RunReport: rapor dosyası</li><li>Fmt: bayt, yüzde, süre</li></ul></li>
+      <li>DiskPanel.cs<ul>
+        <li>Sürücü başına doluluk çubuğu</li></ul></li>
+      <li>tests · tools<ul>
+        <li>Test-Engine.ps1: motor ve pencere</li><li>Scan.ps1: penceresiz tarama</li>
+        <li>Make-Icon.ps1: küpü çizer</li></ul></li>
+    </ul>
+    <figcaption>Zihin haritası 2 — kaynak dosyaları ve içlerindeki başlıca parçalar.</figcaption>
+  </figure>
+</section>
+
+<section id="veri">
+  <h2>Hafıza</h2>
+  <p class="lead">Uygulamanın yazdığı tek yer: exe'nin yanındaki <code>RomRedux-Data\&lt;bilgisayar adı&gt;\</code> klasörü: içinde <code>memory.json</code> ve <code>reports\</code>. Her bilgisayarın klasörü ayrıdır, aynı kopya birkaç bilgisayarda açılsa da karışmaz; hepsi o bilgisayara aittir ve depoya girmez.</p>
+  <figure class="mm-wrap">
+    <ul class="mm" data-root="Hafıza">
+      <li>Nerede<ul>
+        <li>exe'nin yanında RomRedux-Data\</li><li>İçinde her bilgisayara bir klasör</li>
+        <li>Flash'ta: hepsi flash'ta</li><li>Yazılamıyorsa: %LocalAppData%\RomRedux</li>
+        <li>0.3.0'dan eskisi: ilk açan bilgisayara taşınır</li>
+        <li>Mac ve Linux: kullanıcının kendi klasörü</li></ul></li>
+      <li>memory.json<ul>
+        <li>Algorithm: seçili yöntem</li><li>Targets: Sıkıştır listesi</li>
+        <li>Excluded: Korunanlar</li><li>History: işlem satırları</li>
+        <li>ScanDate, Suggestions: son tarama</li></ul></li>
+      <li>History satırı<ul>
+        <li>When, Action, Path, Algorithm</li><li>Before, After (bayt)</li>
+        <li>Files, Changed, Skipped, Failed</li><li>Seconds, Cancelled</li>
+        <li>Run: işlemin ve raporun adı</li></ul></li>
+      <li>reports\&lt;işlem&gt;.txt<ul>
+        <li>admin: yönetici miydi</li><li>free: boş alan, önce ve sonra</li>
+        <li>target: hedef klasör</li><li>fail: sebep ve dosya</li></ul></li>
+      <li>Kurallar<ul>
+        <li>Depoya girmez</li><li>Bozuksa .bad olarak saklanır</li>
+        <li>Uygulama açıkken elle yazılmaz</li><li>Rapor yalnızca açılınca okunur</li></ul></li>
+    </ul>
+    <figcaption>Zihin haritası 3 — uygulamanın hatırladıkları.</figcaption>
+  </figure>
+</section>
+
+<section id="kurallar">
+  <h2>Değişmeyen kurallar</h2>
+  <p class="lead">Kod değişse de bunlar değişmez; her biri bir testle ya da açık bir istekle korunur.</p>
+  <ol class="rules">
+    <li><b>İçerik değişmez</b>Sıkıştırılan dosya bayt bayt aynı okunur.</li>
+    <li><b>Korunana girilmez</b>Windows, WindowsApps ve senin listen; ölçmede, taramada, sıkıştırmada.</li>
+    <li><b>Video ve müzik yok</b>Sıkıştırılmamış ses de dahil; liste <a href="#turler">Dosya türleri</a>nde.</li>
+    <li><b>Bulut ve bağlantı yok</b>İndirilmemiş dosya okunmaz, bağlantı izlenmez.</li>
+    <li><b>Tarama yalnızca okur</b>Hiçbir dosyayı değiştirmez.</li>
+    <li><b>Durdur güvenlidir</b>Her dosya ya bitmiştir ya dokunulmamıştır.</li>
+    <li><b>Yer yoksa geri açılmaz</b>Gereken yer ve 512 MB pay aranır.</li>
+    <li><b>Veri exe'nin yanında kalır</b>Hafıza ve raporlar uygulamanın klasöründe (flash'taysa flash'ta) durur, depoya girmez; uygulama internete yalnızca GitHub'daki son sürüme bakmak ve onayla güncellemeyi indirmek için çıkar.</li>
+    <li><b>Doğrulanmayan güncelleme kurulmaz</b>İnen paket GitHub'ın verdiği SHA-256 özetiyle tutmazsa hiçbir dosyaya dokunulmaz. Yazılamayan klasörde ya da geliştirici derlemesinde indirme sayfası açılır.</li>
+  </ol>
+</section>
+
+<section id="gunluk">
+  <h2>Günlük</h2>
+  <p class="lead">Projenin kısa geçmişi. Ayrıntısı, isteklerle birlikte <a href="LOG.md">LOG.md</a> içinde.</p>
+  <ol class="tl">
+    <li class="day"><time datetime="2026-11-15">15 Kasım 2026</time></li>
+    <li><h3>İlk sürüm</h3><p>Disk çubukları, klasör listesi, Ölç / Sıkıştır / Geri aç / Durdur, dört yöntem.</p></li>
+    <li><h3>Hafıza ve Korunanlar</h3><p>Uygulama yaptıklarını hatırlar; bazı klasörlere hiç girmez.</p></li>
+    <li class="day"><time datetime="2026-11-16">16 Kasım 2026</time></li>
+    <li><h3>Öneriler ve tarama</h3><p>Bilgisayarı tarar, kazancı tahmin eder; simge piksel bir küp olur.</p></li>
+    <li><h3>Karar sütunu</h3><p>Okunmayan notlar yerine "Uygun · Kısmen · Önerilmez"; sıralama, toplu seçim, toplam.</p></li>
+    <li><h3>Video ve müzik</h3><p>Hiç dokunulmayanlar listesine alınır.</p></li>
+    <li><h3>İlk büyük kullanım</h3><p>Onlarca klasör pencereden sıkıştırılır; yönetici olmadan çalışmanın bedeli görülür.</p></li>
+    <li><h3>Görev çubuğu simgesi</h3><p>Uygulamaya kendi kimliği verilir, küp görev çubuğunda da görünür.</p></li>
+    <li><h3>Raporlar</h3><p>Hafıza açılıp kapanan bir ağaç olur; her işlemin raporu, son sıkıştırma tarihi.</p></li>
+    <li><h3>Belgeler ve depo</h3><p>Bu sayfa, README, PROMPT, HANDOVER, TEST, LOG; özel GitHub deposu.</p></li>
+    <li class="day"><time datetime="2026-11-17">17 Kasım 2026</time></li>
+    <li><h3>macOS ve Linux</h3><p>Aynı pencere Avalonia ile; Mac'te Apple Silicon ve Intel (APFS, LZFSE), Linux'ta x64 ve arm64 (Btrfs). Dosya yanına yazılır, bayt bayt denetlenir, tek adımda yer değiştirir; ilk iş <code>--selftest</code>. Pencere ve öz-test GitHub'ın macOS ve Ubuntu makinelerinde denendi ve geçti. Sürüm 0.3.1.</p></li>
+    <li><h3>Yazan programı fark etmek</h3><p>Seçilen klasörden çalışan program varsa başlamadan sorar; Mac ve Linux'ta çekirdek bildirimiyle (kqueue, inotify) dosyaya yazan program yakalanır, hiçbir değişiklik kaybolmaz. Windows .NET 10'da; sürümdeki exe .NET'i içinde taşır.</p></li>
+    <li><h3>Kendini de sıkıştırır</h3><p>Uygulama açılışta kendi exe'sine LZX uygular: 107 MB'lık exe diskte 42 MB yer tutar. Sürüm 0.2.0.</p></li>
+    <li class="day"><time datetime="2026-11-29">29 Kasım 2026</time></li>
+    <li><h3>Taşınabilir kopya</h3><p>Flash bellekte taşınan tek kopyada her bilgisayarın listesi, geçmişi ve raporları ayrı tutulur: <code>RomRedux-Data\&lt;bilgisayar adı&gt;\</code>. Eski hafıza onu ilk açan bilgisayarın klasörüne geçer. Sürüm 0.3.0.</p></li>
+    <li class="day"><time datetime="2026-12-14">14 Aralık 2026</time></li>
+    <li><h3>Dosya türleri ve Mac/Linux denemesi</h3><p>Hangi uzantıların atlandığı bu sayfaya girer. Pencere GitHub'ın macOS ve Ubuntu makinelerinde açılır; tablolar ve Yöntem kutusu sığacak hâle gelir. Sürüm 0.3.1.</p></li>
+    <li><h3>Geçmişi temizle</h3><p>Bütün kayıtlar ve raporlar tek düğmeyle silinir; liste, Korunanlar ve dosyalar kalır. Sürüm 0.3.2.</p></li>
+    <li><h3>Kendini günceller</h3><p>Açılışta GitHub'daki son sürüme bakar, sorar, paketi özetle denetleyip yerine koyar ve yeniden açılır. Depo herkese açık olur; bu sayfa Vercel'de yayımlanır. Sürüm 0.4.0.</p></li>
+  </ol>
+</section>
+
+<section id="belgeler">
+  <h2>Belgeler</h2>
+  <p class="lead">Bu sayfa özet içindir. Ayrıntı aynı klasördeki dosyalardadır.</p>
+  <div class="cards docs">
+    <a class="card" href="README.md"><b>README.md</b><p>Kurulum, kullanım, kurallar, dosyalar, derleme.</p></a>
+    <a class="card" href="PROMPT.md"><b>PROMPT.md</b><p>Projeyi tek promptla yeniden kurdurmak için şartname.</p></a>
+    <a class="card" href="HANDOVER.md"><b>HANDOVER.md</b><p>Projeye ilk kez bakan bir yapay zekâ için: mimari, kurallar, tuzaklar.</p></a>
+    <a class="card" href="TEST.md"><b>TEST.md</b><p>Testler neyi dener, neyi denemez, elle bakılacaklar.</p></a>
+    <a class="card" href="LOG.md"><b>LOG.md</b><p>Ne istendi, ne yapıldı, ne öğrenildi.</p></a>
+    <a class="card" href="MAC.md"><b>MAC.md</b><p>macOS ve Linux sürümü: dosya nasıl korunur, paketler, öz-test.</p></a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">RomRedux 0.4.0 · Bu sayfa tek dosyadır ve internet istemez.</div></footer>
+
+<noscript><p style="text-align:center">Zihin haritaları ve simge çizimi için JavaScript gerekir; haritaların içeriği yukarıda liste olarak durur.</p></noscript>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // The app's icon: the same 16x16 drawing tools/Make-Icon.ps1 uses.
+  var ROWS = [
+    '......OOOO......', '....OOTTTTOO....', '..OOTTTTTTTTOO..', 'OOTTTTTTTTTTTTOO',
+    'OLOOTTTTTTTTOORO', 'OLLLOOTTTTOORRRO', 'OLLLLLOOOORRRRRO', 'OLLLLLLOORRRRRRO',
+    'OLLLLLLOORRRRRRO', 'OLLLLLLOORRRRRRO', 'OLLLLLLOORRRRRRO', 'OLLLLLLOORRRRRRO',
+    'OOLLLLLOORRRRROO', '..OOLLLOORRROO..', '....OOLOOROO....', '......OOOO......'
+  ];
+  var INK = { O: '#16324f', T: '#7cc4ff', L: '#2f7de1', R: '#1b56a8' };
+  function cubeRects() {
+    var out = '';
+    ROWS.forEach(function (row, y) {
+      for (var x = 0; x < 16;) {
+        var c = row[x], n = 1;
+        while (x + n < 16 && row[x + n] === c) n++;
+        if (c !== '.') out += '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="1" fill="' + INK[c] + '"/>';
+        x += n;
+      }
+    });
+    return out;
+  }
+  var rects = cubeRects();
+  var hero = document.getElementById('cube');
+  // On the dark hero the outline is drawn light so the cube keeps its edge.
+  hero.innerHTML = rects.split(INK.O).join('#eaf3ff');
+  document.querySelectorAll('.cube16').forEach(function (s) { s.innerHTML = rects; });
+  var icon = document.createElement('link');
+  icon.rel = 'icon';
+  icon.href = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="' + NS + '" viewBox="0 0 16 16" shape-rendering="crispEdges">' + rects + '</svg>');
+  document.head.appendChild(icon);
+
+  // Before and after: disk clusters.
+  document.querySelectorAll('.cells').forEach(function (box) {
+    var used = +box.dataset.used, free = +box.dataset.free;
+    for (var i = 0; i < used + free; i++) {
+      var cell = document.createElement('i');
+      if (i >= used) cell.className = 'free';
+      box.appendChild(cell);
+    }
+  });
+
+  // Tabs of the window sketch.
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function pick(tab, focus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { pick(tab, false); });
+    tab.addEventListener('keydown', function (e) {
+      var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      pick(tabs[(i + step + tabs.length) % tabs.length], true);
+    });
+  });
+
+  // System picker of the window sketch: every element with data-mac / data-linux swaps its text.
+  var win = document.getElementById('win');
+  var swaps = Array.prototype.slice.call(win.querySelectorAll('[data-mac], [data-linux]'));
+  swaps.forEach(function (el) { el.setAttribute('data-win', el.textContent); });
+  var osButtons = Array.prototype.slice.call(document.querySelectorAll('.os-pick button'));
+  osButtons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var os = button.getAttribute('data-os');
+      osButtons.forEach(function (b) { b.setAttribute('aria-pressed', b === button ? 'true' : 'false'); });
+      win.setAttribute('data-os', os);
+      swaps.forEach(function (el) {
+        var text = el.getAttribute('data-' + os);
+        el.textContent = text === null ? el.getAttribute('data-win') : text;
+      });
+    });
+  });
+
+  // Mind maps: each nested list is drawn as a two-sided tree; the list stays below as text.
+  var ctx = document.createElement('canvas').getContext('2d');
+  var family = getComputedStyle(document.body).fontFamily;
+  var SPEC = [
+    { size: 17, weight: 700, h: 46, pad: 22, r: 23 },
+    { size: 14, weight: 600, h: 32, pad: 14, r: 16 },
+    { size: 13, weight: 400, h: 26, pad: 10, r: 7 }
+  ];
+  var VGAP = 7, BRANCH_GAP = 16, HGAP = 34, ROOT_GAP = 54, M = 14;
+  function spec(depth) { return SPEC[Math.min(depth, 2)]; }
+  function measure(text, s) {
+    ctx.font = s.weight + ' ' + s.size + 'px ' + family;
+    return Math.ceil(ctx.measureText(text).width);
+  }
+  function read(ul) {
+    return Array.prototype.map.call(ul.children, function (li) {
+      var sub = li.querySelector(':scope > ul'), label = '';
+      li.childNodes.forEach(function (n) { if (n !== sub) label += n.textContent; });
+      return { label: label.replace(/\s+/g, ' ').trim(), kids: sub ? read(sub) : [] };
+    });
+  }
+  function leaves(n) { return n.kids.length ? n.kids.reduce(function (a, k) { return a + leaves(k); }, 0) : 1; }
+  function place(node, depth, st) {
+    var s = spec(depth);
+    node.depth = depth; node.h = s.h; node.w = measure(node.label, s) + 2 * s.pad;
+    st.cols[depth] = Math.max(st.cols[depth] || 0, node.w);
+    if (!node.kids.length) { node.y = st.y + node.h / 2; st.y += node.h + VGAP; return; }
+    node.kids.forEach(function (k) { place(k, depth + 1, st); });
+    node.y = (node.kids[0].y + node.kids[node.kids.length - 1].y) / 2;
+  }
+  function layoutSide(branches) {
+    var st = { y: 0, cols: [] };
+    branches.forEach(function (b, i) { if (i) st.y += BRANCH_GAP; place(b, 1, st); });
+    var extent = 0;
+    for (var d = 1; d < st.cols.length; d++) extent += st.cols[d] + (d > 1 ? HGAP : 0);
+    return { branches: branches, cols: st.cols, height: Math.max(0, st.y - VGAP), extent: extent };
+  }
+  function draw(ul) {
+    var branches = read(ul);
+    branches.forEach(function (b, i) { b.color = 'var(--b' + (i % 8 + 1) + ')'; });
+    var total = branches.reduce(function (a, b) { return a + leaves(b); }, 0), acc = 0, right = [], left = [];
+    branches.forEach(function (b) {
+      if (acc < total / 2) { right.push(b); acc += leaves(b); } else left.push(b);
+    });
+    var root = { label: ul.dataset.root || '', depth: 0 };
+    root.h = SPEC[0].h; root.w = measure(root.label, SPEC[0]) + 2 * SPEC[0].pad;
+    var R = layoutSide(right), L = layoutSide(left);
+    var edge = root.w / 2 + ROOT_GAP;
+    var inner = Math.max(R.height, L.height, root.h);
+    var cx = M + (left.length ? L.extent + edge : root.w / 2), cy = M + inner / 2;
+    var W = cx + (right.length ? R.extent + edge : root.w / 2) + M, H = inner + 2 * M;
+
+    var svg = el('svg', { 'class': 'mm-svg', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img',
+      'aria-label': 'Zihin haritası: ' + root.label + '. İçeriği altta liste olarak da var.' });
+    var links = el('g', {}, svg), nodes = el('g', {}, svg);
+
+    function box(n, color) {
+      var s = spec(n.depth), g = el('g', { 'class': 'd' + Math.min(n.depth, 2), style: '--c:' + color }, nodes);
+      el('rect', { x: n.x, y: n.y - n.h / 2, width: n.w, height: n.h, rx: s.r }, g);
+      el('text', { x: n.x + n.w / 2, y: n.y }, g).textContent = n.label;
+    }
+    function link(x1, y1, x2, y2, color, width) {
+      var mx = (x1 + x2) / 2;
+      el('path', { 'class': 'lk', style: '--c:' + color, 'stroke-width': width,
+        d: 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2 }, links);
+    }
+    function side(S, dir) {
+      var top = M + (inner - S.height) / 2;
+      function walk(n, color, px, py) {
+        var near = edge;
+        for (var d = 1; d < n.depth; d++) near += S.cols[d] + HGAP;
+        n.x = dir > 0 ? cx + near : cx - near - n.w;
+        n.y += top;
+        link(px, py, dir > 0 ? n.x : n.x + n.w, n.y, color, n.depth === 1 ? 2.6 : 1.6);
+        n.kids.forEach(function (k) { walk(k, color, dir > 0 ? n.x + n.w : n.x, n.y); });
+        box(n, color);
+      }
+      S.branches.forEach(function (b) { walk(b, b.color, cx + dir * root.w / 2, cy); });
+    }
+    side(R, 1); side(L, -1);
+    root.x = cx - root.w / 2; root.y = cy;
+    box(root, 'var(--root)');
+
+    var scroll = document.createElement('div');
+    scroll.className = 'mm-scroll';
+    scroll.appendChild(svg);
+    ul.parentNode.insertBefore(scroll, ul);
+    var details = document.createElement('details'), summary = document.createElement('summary');
+    summary.textContent = 'Liste olarak göster';
+    details.appendChild(summary);
+    ul.parentNode.insertBefore(details, ul);
+    details.appendChild(ul);
+  }
+  document.querySelectorAll('ul.mm').forEach(draw);
+})();
+</script>
+</body>
+</html>

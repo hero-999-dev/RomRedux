@@ -1,0 +1,17 @@
+# What the app remembers about one computer: folder paths, history, reports. Never in the repository.
+app/memory.json
+app/memory.json.*
+app/reports/
+app/RomRedux-Data/
+app/.romredux-probe
+
+# Build leftovers (they hold absolute paths of the machine that built)
+src/bin/
+src/obj/
+cross/bin/
+cross/obj/
+*.user
+.vs/
+
+# Built by tools/build_web.py (Vercel builds it again)
+web/
