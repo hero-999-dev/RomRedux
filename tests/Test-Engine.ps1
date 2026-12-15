@@ -144,6 +144,10 @@ Check 'the scan result is remembered' ($back.ScanDate -and $back.Suggestions.Cou
 Set-Content "$t\broken.json" '{ not json'
 $fresh = [RomRedux.Memory]::Load("$t\broken.json")
 Check 'an unreadable memory file is kept as .bad and a fresh one starts' ((Test-Path "$t\broken.json.bad") -and $fresh.History.Count -eq 0)
+Set-Content "$t\old-memory.json" '{ "Algorithm": "Lzx", "Targets": [], "History": [] }'
+Check 'a memory from before 0.5.0 (no language) stays Turkish' (([RomRedux.Memory]::Load("$t\old-memory.json")).Language -eq 'tr')
+Set-Content "$t\new-memory.json" '{ "Algorithm": "Lzx", "Language": "" }'
+Check 'a memory with an empty language still follows the system' (([RomRedux.Memory]::Load("$t\new-memory.json")).Language -eq '')
 # Lines without a run name (written before the reports) are told apart by action and time, the others by their name.
 $start = Get-Date
 foreach ($line in @('compress', 0, ''), @('compress', 1, ''), @('decompress', 2, ''), @('compress', 60, ''), @('compress', 60, 'a'), @('compress', 60, 'a'), @('compress', 60, 'b')) {
