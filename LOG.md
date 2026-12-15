@@ -215,3 +215,8 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
   özgü değil: RomRedux yalnızca api.github.com'a gider, yerel ağa çıkmaz.
 - **Denendi:** Windows testi (gevşeme denetimleri eklendi) geçti; Mac/Linux ve Linux arm64 GitHub makinelerinde.
 - **Sürüm:** 0.5.0.
+- **0.5.1:** 0.4.0 → 0.5.0 güncellemesi gerçek sürümle denendi (macOS Apple Silicon ve Intel, Linux x64 ve arm64,
+  Windows). Windows'ta hiç kayıt yapmamış tek dosyalık bir kopya exe'yi değiştirip açık kalıyordu: değişen exe'den
+  henüz yüklenmemiş bir kitaplığı okumaya çalışıyordu. Artık hafıza takastan önce kaydediliyor, yeniden açmanın
+  kullandığı kitaplıklar önceden yükleniyor. 0.5.0 öncesinden kalan, dil kaydı olmayan hafıza Türkçe açılıyor.
+- **Sürüm:** 0.5.1.
