@@ -125,7 +125,11 @@ public sealed class Memory
         {
             try
             {
-                memory = JsonSerializer.Deserialize<Memory>(File.ReadAllText(path), Options) ?? new Memory();
+                string json = File.ReadAllText(path);
+                memory = JsonSerializer.Deserialize<Memory>(json, Options) ?? new Memory();
+                // A memory written before 0.5.0 has no language at all, and those copies spoke only Turkish:
+                // an update keeps them in Turkish instead of switching to the system's language.
+                if (!json.Contains("\"Language\"", StringComparison.Ordinal)) memory.Language = "tr";
             }
             catch (JsonException)
             {
