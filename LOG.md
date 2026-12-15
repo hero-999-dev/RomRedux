@@ -214,3 +214,4 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
 - **Yapılmadı:** Kod imzası; Windows ve Apple sertifikaları ücretli. macOS yerel ağ izni sorusu uygulamaya
   özgü değil: RomRedux yalnızca api.github.com'a gider, yerel ağa çıkmaz.
 - **Denendi:** Windows testi (gevşeme denetimleri eklendi) geçti; Mac/Linux ve Linux arm64 GitHub makinelerinde.
+- **Sürüm:** 0.5.0.

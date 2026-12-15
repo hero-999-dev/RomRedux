@@ -11,7 +11,7 @@ görsel özet `RomRedux.html` içinde.
   yaptığı her işlemi raporuyla hatırlar.
 - **Ne değil:** arşivleyici değil, temizleyici değil; dosya silmez, taşımaz; internete yalnızca güncelleme için çıkar.
 - **Teknoloji:** C# WinForms, .NET 10 (`net10.0-windows`), tek proje, NuGet paketi yok, yalnızca Windows.
-- **Durum (2026-12-14):** sürüm 0.4.0 (kendini GitHub'dan günceller; depo herkese açık, sayfa Vercel'de), çalışıyor ve gerçek kullanımda denendi; testler geçiyor.
+- **Durum (2026-12-15):** sürüm 0.5.0 (sekiz dil, gevşeyenleri yeniden sıkıştırma ve haftalık görev, kendini GitHub'dan günceller; depo herkese açık, sayfa Vercel'de), çalışıyor ve gerçek kullanımda denendi; testler geçiyor.
 - **Dil:** belgeler Türkçe; arayüz sekiz dilde (kaynak Türkçe, `lang\xx.json`); koddaki yorumlar İngilizce.
 
 ## 2. Depo haritası
