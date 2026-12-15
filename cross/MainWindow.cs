@@ -302,6 +302,8 @@ sealed class MainWindow : Window
             progress.Value = Math.Clamp(f * progress.Maximum, 0, progress.Maximum);
             updateText.Text = progressText.Text = $"{head} · %{f * 100:0}";
         });
+        // Saved before the swap too: the save's libraries are then loaded while the old exe is still in place.
+        memory.Save();
         try
         {
             await Updater.Install(release, report);

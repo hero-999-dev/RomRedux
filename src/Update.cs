@@ -166,6 +166,7 @@ static class Updater
         try
         {
             await Download(r, package, progress, cancel);
+            LoadWhatTheRestartNeeds();
             await Task.Run(() =>
             {
                 if (OperatingSystem.IsWindows()) SwapWindows(package, root, prefix);
@@ -176,6 +177,18 @@ static class Updater
         {
             try { File.Delete(package); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>
+    /// A single-file app reads a library it has not used yet out of its own exe, by the exe's path. Once the swap
+    /// has put the new exe there, that read fails (seen on a 0.4.0 copy with no memory file yet: its first save
+    /// threw and it stayed open). So the libraries the steps after the swap use are loaded before it.
+    /// </summary>
+    static void LoadWhatTheRestartNeeds()
+    {
+        _ = new ProcessStartInfo(Environment.ProcessPath ?? "RomRedux") { ArgumentList = { "--after-update", "0" }, UseShellExecute = false };
+        _ = typeof(System.ComponentModel.Win32Exception).TypeHandle;
+        _ = Process.GetCurrentProcess().Id;
     }
 
     static async Task Download(Release r, string file, IProgress<double>? progress, CancellationToken cancel)
