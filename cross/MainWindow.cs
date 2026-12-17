@@ -25,12 +25,12 @@ sealed class MainWindow : Window
     readonly TabControl tabs = new();
     readonly Table targets = new(
         [L.T("Klasör / dosya"), L.T("Boyut"), L.T("Diskte"), L.T("Kazanç"), L.T("Durum"), L.T("Son sıkıştırma")],
-        [340, 90, 90, 140, 190, 140], [false, true, true, true, false, false], checks: true, sortable: false);
+        [340, 80, 80, 110, 150, 130], [false, true, true, true, false, false], checks: true, sortable: false);
     readonly TreeView history = new() { SelectionMode = SelectionMode.Single };
     readonly Table suggestions = new(
-        SuggestTitles, [320, 90, 95, 140, 325], [false, true, true, true, false], checks: true, sortable: true);
+        SuggestTitles, [320, 85, 95, 130, 240], [false, true, true, true, false], checks: true, sortable: true);
     readonly ListBox excluded = new();
-    readonly ComboBox algorithm = new() { MinWidth = 260, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly ComboBox algorithm = new() { MinWidth = 230, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly ProgressBar progress = new() { Height = 20, Minimum = 0, Maximum = 1000, Margin = new Thickness(0, 6, 0, 0) };
     readonly TextBlock progressText = Line();
     readonly TextBlock currentFile = Line();
@@ -59,6 +59,10 @@ sealed class MainWindow : Window
     {
         memory = Memory.Load(memoryFile);
         L.Use(memory.Language);
+        // The tables are made before the language is known: their heads are written again in it.
+        string[] targetTitles = [L.T("Klasör / dosya"), L.T("Boyut"), L.T("Diskte"), L.T("Kazanç"), L.T("Durum"), L.T("Son sıkıştırma")];
+        for (int i = 0; i < targetTitles.Length; i++) targets.SetHead(i, targetTitles[i]);
+        for (int i = 0; i < SuggestTitles.Length; i++) suggestions.SetHead(i, SuggestTitles[i]);
         Title = elevated ? AppTitle + L.T(" (yönetici)") : AppTitle;
         Width = 1040;
         Height = 700;
@@ -141,7 +145,7 @@ sealed class MainWindow : Window
         var button = new Button
         {
             Content = text,
-            Padding = new Thickness(10, 3),
+            Padding = new Thickness(8, 3),
             Margin = new Thickness(0, 0, 5, 5),
             FontWeight = bold ? FontWeight.Bold : FontWeight.Normal,
         };
@@ -375,12 +379,15 @@ sealed class MainWindow : Window
 
     Control BuildCompressPage()
     {
-        WrapPanel bar = Bar();
-        bar.Children.Add(Btn(L.T("Klasör ekle"), () => _ = AddFolder()));
-        bar.Children.Add(Btn(L.T("Dosya ekle"), () => _ = AddFile()));
-        bar.Children.Add(Btn(L.T("Listeden kaldır"), RemoveSelected));
-        bar.Children.Add(Btn(L.T("Ölç"), () => _ = Start("measure")));
-        bar.Children.Add(new TextBlock { Text = L.T("Yöntem:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 6) });
+        // Two fixed rows, the list's buttons and the run's: they stay where they are at every window width.
+        var list = new StackPanel { Orientation = Orientation.Horizontal };
+        var run = new StackPanel { Orientation = Orientation.Horizontal };
+        var bar = new StackPanel { Children = { list, run } };
+        list.Children.Add(Btn(L.T("Klasör ekle"), () => _ = AddFolder()));
+        list.Children.Add(Btn(L.T("Dosya ekle"), () => _ = AddFile()));
+        list.Children.Add(Btn(L.T("Listeden kaldır"), RemoveSelected));
+        list.Children.Add(Btn(L.T("Ölç"), () => _ = Start("measure")));
+        run.Children.Add(new TextBlock { Text = L.T("Yöntem:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 5) });
         foreach (var (_, label) in Platform.Algorithms) algorithm.Items.Add(label);
         int saved = Array.FindIndex(Platform.Algorithms, a => a.Value.ToString() == memory.Algorithm);
         algorithm.SelectedIndex = Math.Max(0, saved);
@@ -390,12 +397,12 @@ sealed class MainWindow : Window
             memory.Algorithm = Method.ToString();
             memory.Save();
         };
-        algorithm.Margin = new Thickness(0, 0, 10, 6);
-        bar.Children.Add(algorithm);
-        bar.Children.Add(Btn(L.T("Sıkıştır"), () => _ = Start("compress"), bold: true));
-        bar.Children.Add(Btn(L.T("Geri aç"), () => _ = Decompress(CheckedPaths())));
-        bar.Children.Add(pause);
-        bar.Children.Add(stop);
+        algorithm.Margin = new Thickness(0, 0, 10, 5);
+        run.Children.Add(algorithm);
+        run.Children.Add(Btn(L.T("Sıkıştır"), () => _ = Start("compress"), bold: true));
+        run.Children.Add(Btn(L.T("Geri aç"), () => _ = Decompress(CheckedPaths())));
+        run.Children.Add(pause);
+        run.Children.Add(stop);
 
         DragDrop.SetAllowDrop(targets, true);
         targets.AddHandler(DragDrop.DragOverEvent, (_, e) =>
@@ -415,7 +422,7 @@ sealed class MainWindow : Window
 
     Control BuildSuggestPage()
     {
-        WrapPanel bar = Bar();
+        var bar = new StackPanel { Orientation = Orientation.Horizontal };
         bar.Children.Add(Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
         bar.Children.Add(Btn(L.T("Tüm önerilenleri seç"), () => _ = CheckAdvised()));
         bar.Children.Add(Btn(L.T("Seçimi temizle"), UncheckSuggestions));
