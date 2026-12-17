@@ -220,3 +220,10 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
   henüz yüklenmemiş bir kitaplığı okumaya çalışıyordu. Artık hafıza takastan önce kaydediliyor, yeniden açmanın
   kullandığı kitaplıklar önceden yükleniyor. 0.5.0 öncesinden kalan, dil kaydı olmayan hafıza Türkçe açılıyor.
 - **Sürüm:** 0.5.1.
+
+## 2026-12-17
+
+- **macOS "hasarlı" uyarısı:** paketlere İngilizce `README.txt` eklendi (sonraki sürümde gelir); sayfanın indirme
+  kutusuna ve sürüm notlarına iki Terminal satırı yazıldı.
+- **GitHub İngilizce:** `README.md` ve `MAC.md` İngilizce; Türkçeleri `README.tr.md` ve `MAC.tr.md`. 0.4.0, 0.5.0,
+  0.5.1 sürüm notları ve depo açıklaması İngilizce. HANDOVER, PROMPT, TEST, LOG ve sayfa Türkçe kaldı.

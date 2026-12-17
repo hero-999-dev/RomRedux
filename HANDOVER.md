@@ -171,4 +171,4 @@ Doğrulanmamış:
    `app\` içine kopyala, dll özetini karşılaştır.
 6. `src\Engine.cs` ya da `src\Store.cs` değiştiyse `cross` projesini de derle (`-r osx-arm64`,
    `-r linux-x64`); ikisi de oradan derlenir.
-7. `README.md`'yi, gerekiyorsa `TEST.md`, `MAC.md` ve `RomRedux.html`'i güncelle; `LOG.md`'ye isteği ve yapılanı yaz.
+7. `README.md` (İngilizce) ve `README.tr.md`'yi birlikte, gerekiyorsa `TEST.md`, `MAC.md` + `MAC.tr.md` ve `RomRedux.html`'i güncelle; `LOG.md`'ye isteği ve yapılanı yaz.

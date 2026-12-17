@@ -1,284 +1,285 @@
 # RomRedux
 
-Seçilen klasör ve dosyaları Windows'un kendi saydam sıkıştırmasıyla (WOF, `compact /exe` ile aynı
-mekanizma) yerinde küçültür. Dosyalar aynı adla, aynı yerde kalır ve programlar onları eskisi gibi
-açar; yalnızca diskte kapladıkları yer azalır. Arşiv yapmaz, dosya taşımaz, hiçbir şeyi silmez.
+Shrinks the folders and files you pick in place, with Windows' own transparent compression (WOF, the
+same mechanism as `compact /exe`). Files keep their names and locations, and programs open them exactly
+as before; they just take less space on disk. It makes no archives, moves no files and deletes nothing.
 
-Ad bir yanlış anlamadan kaldı: sıkıştırılan şey emülatör ROM'ları değil, bilgisayarın diskidir.
+The name stuck from a misunderstanding: what it compresses is not emulator ROMs but your computer's disk.
 
-macOS (Apple Silicon ve Intel, APFS) ve Linux (x64 ve arm64, Btrfs) sürümleri de var: aynı pencere,
-aynı motor, sistemin kendi sıkıştırması. Ayrıntısı `MAC.md` ve aşağıda `macOS ve Linux`.
+There are also macOS (Apple Silicon and Intel, APFS) and Linux (x64 and arm64, Btrfs) versions: the same
+window, the same engine, the system's own compression. Details in `MAC.md` and in `macOS and Linux` below.
 
-İndirme: https://github.com/hero-999-dev/RomRedux/releases/latest (Windows, macOS ve Linux paketleri). Uygulama sonraki sürümleri
-kendisi bulur; bkz. `Güncelleme`.
+Download: https://github.com/hero-999-dev/RomRedux/releases/latest (Windows, macOS and Linux packages). The app
+finds later versions itself; see `Updates`.
 
-Pencere sekiz dilde: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. İlk açılışta
-sistemin dili seçilir (listede yoksa English); pencerenin altındaki `Dil` kutusu değiştirir ve seçimi hafızada
-tutar. Rapor dosyaları her dilde Türkçe yazılır.
+The window speaks eight languages: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. On
+first launch it picks the system language (English if that one is not in the list); the `Language` box at the
+bottom of the window changes it and remembers the choice. Report files are written in Turkish in every language.
 
-## Belgeler
+Türkçe: [README.tr.md](README.tr.md)
 
-| Dosya | İçinde ne var |
+## Documents
+
+| File | What is in it |
 |---|---|
-| `README.md` | Bu dosya: kurulum, kullanım, kurallar, dosyalar, derleme. |
-| `RomRedux.html` | Projenin görsel anlatımı: zihin haritaları, akışlar, pencerenin krokisi. Tarayıcıda çift tıkla açılır, internet istemez. |
-| `PROMPT.md` | Projeyi sıfırdan tek bir promptla yeniden kurdurmak için hazır metin. |
-| `HANDOVER.md` | Projeye ilk kez bakan bir yapay zekâ ya da geliştirici için devir notu: mimari, değişmez kurallar, tuzaklar. |
-| `TEST.md` | Testler: nasıl çalıştırılır, neyi dener, neyi denemez, elle bakılacaklar. |
-| `LOG.md` | Günlük: ne istendi, ne yapıldı, ne öğrenildi. |
-| `MAC.md` | macOS ve Linux sürümü: dosya nasıl korunur, neye dokunulmaz, paketler, öz-test. |
+| `README.md` | This file: install, use, rules, files, build. `README.tr.md` is the Turkish copy. |
+| `RomRedux.html` | The project explained visually: mind maps, flows, a sketch of the window. Opens in a browser with a double click, needs no internet. (Turkish) |
+| `MAC.md` | The macOS and Linux version: how a file is kept safe, what is never touched, packages, self-test. `MAC.tr.md` is the Turkish copy. |
+| `PROMPT.md` | A ready text to rebuild the project from scratch with a single prompt. (Turkish) |
+| `HANDOVER.md` | Handover note for an AI or developer seeing the project for the first time: architecture, fixed rules, traps. (Turkish) |
+| `TEST.md` | Tests: how to run them, what they try, what they don't, what to check by hand. (Turkish) |
+| `LOG.md` | Diary: what was asked, what was done, what was learned. (Turkish) |
 
-## Kurulum (başka bir bilgisayara)
+## Install (on another computer)
 
-Gerekenler: Windows 10 ya da 11, NTFS bir sürücü. En kolayı GitHub'daki sürümün `RomRedux-Windows.zip`
-dosyası: içindeki tek `RomRedux.exe` .NET 10'u içinde taşır, hiçbir şey kurulmaz. Depodaki `app\`
-ise .NET 10 Desktop Runtime ister.
+Needs: Windows 10 or 11 and an NTFS drive. The easiest is `RomRedux-Windows.zip` from the GitHub release:
+the single `RomRedux.exe` inside carries .NET 10 with it, nothing gets installed. The repository's `app\`
+needs the .NET 10 Desktop Runtime.
 
-1. Depoyu indir. İkisinden biri:
+1. Get the repository, one of:
    - `git clone https://github.com/hero-999-dev/RomRedux`,
-   - ya da GitHub'da depo sayfasında `Code > Download ZIP`, sonra ZIP'i bir klasöre aç.
-2. .NET 10 Desktop Runtime yoksa kur:
+   - or `Code > Download ZIP` on the repository page, then unzip it into a folder.
+2. If the .NET 10 Desktop Runtime is missing, install it:
    `winget install Microsoft.DotNet.DesktopRuntime.10`
-3. `app\RomRedux.exe` dosyasını çalıştır.
+3. Run `app\RomRedux.exe`.
 
-Bilinmesi gerekenler:
+Good to know:
 
-- Uygulama her açılışta kendi exe'sine ve dll'lerine bir kez, sessizce LZX uygular (zip'ten çıkan dosya
-  düz gelir, sıkıştırma arşivde taşınmaz). Sürümdeki exe böylece 107 MB'tan diskte 42 MB'a iner.
-  NTFS değilse ya da Windows izin vermezse olduğu gibi kalır, uygulama aynı çalışır.
-- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. Kaldırmak için klasörü silmek yeter
-  (sıkıştırılmış dosyalar sıkıştırılmış kalır; önce `Geri aç` istenirse yapılır).
-- Her bilgisayarın kendi hafızası olur: exe'nin yanında `RomRedux-Data\<bilgisayar adı>\` klasörü ilk
-  açılışta oluşur ve depoya girmez. Aynı kopya (örneğin bir flash bellekte) birkaç bilgisayarda
-  açılırsa her biri kendi klasörünü kullanır; listeler, geçmişler ve raporlar karışmaz.
-- Exe imzalı değildir. ZIP ile indirildiyse Windows ilk açılışta "Windows kişisel bilgisayarınızı
-  korudu" diyebilir (`Ek bilgi > Yine de çalıştır`); davranışa bakan bir güvenlik programı da
-  durdurabilir.
-- Depodaki `app\` klasörü kaynakla aynı sürümden derlenmiştir; istersen kendin de derleyebilirsin
-  (aşağıda `Derleme`).
+- On every launch the app quietly applies LZX to its own exe and dlls, once (a file unpacked from a zip
+  arrives uncompressed; compression does not travel in an archive). The release exe goes from 107 MB to 42 MB
+  on disk this way. On a non-NTFS drive, or if Windows refuses, it stays as it is and the app works the same.
+- The app needs no installation; it runs wherever you put the folder. To remove it, delete the folder
+  (compressed files stay compressed; `Decompress` them first if you want).
+- Every computer gets its own memory: a `RomRedux-Data\<computer name>\` folder next to the exe is created on
+  first launch and never goes into the repository. If the same copy (on a USB stick, say) is opened on several
+  computers, each uses its own folder; lists, histories and reports don't mix.
+- The exe is not signed. If it was downloaded as a ZIP, Windows may say "Windows protected your PC" on first
+  launch (`More info > Run anyway`); a security program that watches behaviour may also stop it.
+- The repository's `app\` is built from the same version as the source; you can build it yourself too
+  (`Build` below).
 
-## macOS ve Linux
+## macOS and Linux
 
-Paketler Windows'ta üretilir: `python tools/package_cross.py <klasör>` (.NET 10 SDK ister). Çıkanlar:
+The packages are made on Windows: `python tools/package_cross.py <folder>` (needs the .NET 10 SDK). Output:
 
-| Paket | Nerede çalışır |
+| Package | Runs on |
 |---|---|
-| `RomRedux-macOS-AppleSilicon.tar.gz` | M1 ve sonrası Mac'ler |
-| `RomRedux-macOS-Intel.tar.gz` | Intel Mac'ler |
-| `RomRedux-Linux-x64.tar.gz` | Sıradan Linux bilgisayarlar |
-| `RomRedux-Linux-arm64.tar.gz` | ARM Linux (Raspberry Pi 4/5 64 bit, ARM dizüstüler) |
+| `RomRedux-macOS-AppleSilicon.tar.gz` | M1 and later Macs |
+| `RomRedux-macOS-Intel.tar.gz` | Intel Macs |
+| `RomRedux-Linux-x64.tar.gz` | Ordinary Linux computers |
+| `RomRedux-Linux-arm64.tar.gz` | ARM Linux (Raspberry Pi 4/5 64-bit, ARM laptops) |
 
-Her paketin içinde `OKU-BENI.txt` adım adım kurulumu anlatır. Kısaca:
+In every package `README.txt` (English) and `OKU-BENI.txt` (Turkish) walk through the install. In short:
 
-- **Mac:** `RomRedux.app`'i Uygulamalar'a sürükle; Terminal'de
-  `xattr -dr com.apple.quarantine /Applications/RomRedux.app` ve
-  `codesign --force --deep -s - /Applications/RomRedux.app`. Yalnızca APFS. Microsoft'un desteklediği
-  sürümler macOS 15, 26, 27.
-- **Linux:** `tar xzf …`, `cd RomRedux`, `./RomRedux`. Yalnızca Btrfs (ext4 ve xfs dosya sıkıştırması
-  bilmez). Sistem klasörleri için `sudo -E ./RomRedux`.
-- **İlk iş öz-test:** `RomRedux --selftest`. Ana klasörde kendi yazdığı dosyalarla sıkıştırır, geri açar,
-  her baytı, tarihleri ve izinleri denetler; `SONUÇ: hepsi tuttu.` yazmazsa gerçek klasörlerde kullanma.
+- **Mac:** drag `RomRedux.app` into Applications. RomRedux has no paid Apple developer signature, so macOS may
+  say it "is damaged and can't be opened"; it is not damaged. Run once in Terminal:
+  `xattr -dr com.apple.quarantine /Applications/RomRedux.app` and
+  `codesign --force --deep -s - /Applications/RomRedux.app`. APFS only. Microsoft supports macOS 15, 26 and 27.
+- **Linux:** `tar xzf …`, `cd RomRedux`, `./RomRedux`. Btrfs only (ext4 and xfs have no file compression).
+  For system folders `sudo -E ./RomRedux`.
+- **Self-test first:** `RomRedux --selftest`. It compresses files it writes itself in your home folder,
+  decompresses them, and checks every byte, the dates and the permissions; if it does not print
+  `SONUÇ: hepsi tuttu.` ("all checks held"), do not use it on real folders.
 
-Farklar: yöntemler Mac'te LZFSE, Linux'ta Zstd, Zlib, LZO. Dosya yerinde değiştirilmez; sıkışmış hali
-yanına yazılır, bayt bayt karşılaştırılır, tek adımda yer değiştirir (Linux'ta sıkıştırmayı çekirdek
-yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak yeniden başlat" yerine `sudo`.
-Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
-Pencere ve öz-test 14.12.2026'da GitHub'ın macOS (Apple Silicon, Intel; APFS) ve Ubuntu (Btrfs)
-makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klasörlerinde henüz kullanılmadı.
+Differences: the methods are LZFSE on the Mac and Zstd, Zlib, LZO on Linux. A file is not changed in place; its
+compressed form is written beside it, compared byte for byte and swapped in one step (on Linux the kernel
+compresses in place). On Linux sizes are approximate (`≈`). `sudo` instead of "Restart as administrator".
+Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/RomRedux/` on Linux.
+The window and the self-test were run and passed on GitHub's macOS (Apple Silicon, Intel; APFS) and Ubuntu (Btrfs)
+machines on 2026-12-14; they have not been used on real user folders yet.
 
-## Hızlı başlangıç
+## Quick start
 
-1. `Öneriler` sekmesinde `Bilgisayarı tara`ya bas (birkaç dakika sürer, hiçbir dosyayı değiştirmez).
-2. `Tüm önerilenleri seç`, sonra `İşaretlileri listeye ekle`.
-3. `Sıkıştır` sekmesinde yöntemi seç (LZX en çok yer açar) ve `Sıkıştır`a bas.
-4. Program Files altındaki klasörler için önce `Yönetici olarak yeniden başlat`.
-5. Sonuç `Hafıza` sekmesinde bir rapor olarak durur; istenirse oradan `Seçileni geri aç`.
+1. On the `Suggestions` tab press `Scan computer` (takes a few minutes, changes no file).
+2. `Select all recommended`, then `Add checked to list`.
+3. On the `Compress` tab pick a method (LZX frees the most) and press `Compress`.
+4. For folders under Program Files, first `Restart as administrator`.
+5. The result stays on the `History` tab as a report; `Decompress selected` from there if you want.
 
-## Ne yapar
+## What it does
 
-- **Disk durumu:** her sürücünün doluluğu, boş ve toplam alanı; işlem sürerken de yenilenir.
-- **Sıkıştır sekmesi:** klasör ya da dosya ekle (sürükleyip bırakmak da olur), `Ölç` ile gerçek
-  boyutu ve diskte kapladığı yeri gör, `Sıkıştır` ile küçült, `Geri aç` ile eski haline döndür.
-  İlerleme çubuğu, geçen ve kalan süre, o an işlenen dosya ve sonunda sonuç özeti gösterilir.
-  `Son sıkıştırma` sütunu her satırın en son ne zaman sıkıştırıldığını yazar.
-- **Öneriler sekmesi:** `Bilgisayarı tara` sabit NTFS sürücülerdeki büyük klasörlere bakar ve
-  sıkıştırmaya değer olanları tahmini kazançla sıralar. Tahmin, her klasörden boyuta göre seçilen
-  40 dosyadan parça okuyup bellekte sıkıştırarak yapılır; hiçbir dosya değiştirilmez. Tahmini
-  kazancı 200 MB'ın altında kalan klasörler gösterilmez. `Öneri` sütunu önce kararı söyler;
-  karar, klasörün son 14 günde değişen payına bakar, çünkü yazılan dosya kendiliğinden açılır:
-  %20'nin altı `Uygun`, %50'nin altı sarıyla `Kısmen` (değişen kısım geri açılır), üstü kırmızıyla
-  `Önerilmez` (kazanç kalmaz). Ardından varsa
-  `yönetici olarak açınca`, `bir kısmı zaten sıkıştırılmış`. Sıkıştır listesinde duran bir klasör
-  önerilerde görünmez; listeden kaldırılırsa geri gelir, sıkıştırılırsa bir sonraki taramaya kadar
-  önerilmez. Bir sütun başlığına
-  tıklamak listeyi o sütuna göre sıralar, aynı başlığa yeniden tıklamak sırayı çevirir; `Öneri`
-  başlığı uygun olanları üste, önerilmeyenleri alta toplar. `Tüm önerilenleri seç`
-  bütün `Uygun` satırları işaretler, `Seçimi temizle` işaretleri kaldırır; listenin altında
-  işaretlilerin sayısı, boyutu ve tahmini kazancı yazar. İşaretlenenler
-  `İşaretlileri listeye ekle` ile Sıkıştır listesine geçer; satırlara taramanın rakamları yazılır,
-  yeniden ölçülmezler. `İşaretlileri korunanlara al` ise
-  onları Korunanlar'a taşır: önerilerden ve Sıkıştır listesinden çıkarlar, sonraki taramalar da
-  onları önermez. Son taramanın sonucu hatırlanır.
-- **Hafıza sekmesi:** bu bilgisayarda açılan toplam yer, son sıkıştırmanın tarihi ve yapılan her
-  işlem. Her işlem (bir `Sıkıştır` ya da `Geri aç` basışı) kapalı tek satırdır; açılınca kendi
-  raporu görünür: diskteki önce ve sonra, dosya sayıları, boş alanın değişimi, yönetici olarak
-  çalışıp çalışmadığı, başarısız dosyalar (önce hedefe göre, açılınca dosya dosya, sebebiyle) ve
-  hedeflerin her biri. `Seçileni geri aç` seçili hedefi, işlemin başka bir satırı seçiliyse
-  işlemin bütün hedeflerini geri açar; `Kaydı sil` aynı şekilde kaydı ve raporunu siler.
-  `Geçmişi temizle` onay sorup bütün kayıtları ve raporları siler; liste, Korunanlar ve dosyalar kalır.
-- **Gevşeyenler:** bir oyun ya da program güncellenince yazdığı dosyalar sıkışmamış olarak yeniden yazılır;
-  `Ölç` bu durumda satıra "gevşemiş: N dosya" yazar. Hafıza sekmesindeki `Gevşeyenleri yeniden sıkıştır`,
-  RomRedux'ün en son sıkıştırdığı hedefleri ölçer, gevşemiş olanları söyler ve onayla yeniden sıkıştırır
-  (yalnızca açılmış dosyalar işlenir). `Haftada bir kendiliğinden` aynı işi pazar 12:00'de pencere açmadan
-  yapar: Windows'ta Görev Zamanlayıcı, Mac'te LaunchAgent, Linux'ta crontab; elle `RomRedux --recompress`.
-  Pencere açıkken bu çalışma hiçbir şey yapmaz.
-  Raporlardan önce yazılmış kayıtlarda başarısız dosyaların adı ve sebebi yoktur; orada yalnızca
-  hangi hedefte kaç dosyanın başarısız olduğu listelenir.
-- **Korunanlar sekmesi:** hiçbir işlemin girmediği klasörler. `C:\Windows` ve `WindowsApps` sabittir.
+- **Disk status:** each drive's fill, free and total space; refreshed while a run is going.
+- **Compress tab:** add folders or files (drag and drop works too), see their real size and the space they take
+  on disk with `Measure`, shrink them with `Compress`, restore them with `Decompress`. A progress bar, elapsed
+  and remaining time, the file being worked on and a summary at the end are shown. The `Last compression`
+  column shows when each row was last compressed.
+- **Suggestions tab:** `Scan computer` looks at big folders on fixed NTFS drives and lists the ones worth
+  compressing with an estimated saving. The estimate reads parts of 40 files picked by size from each folder and
+  compresses them in memory; no file is changed. Folders with an estimated saving under 200 MB are not shown.
+  The `Suggestion` column gives the verdict first; it looks at how much of the folder changed in the last
+  14 days, because a file that gets written is decompressed by itself: under 20% `Suitable`, under 50% in yellow
+  `Partly` (the changing part gets decompressed), above that in red `Not recommended` (no saving left). Then, if
+  any, `when opened as administrator`, `some already compressed`. A folder already on the Compress list does
+  not appear in suggestions; it comes back if removed from the list, and once compressed it is not suggested
+  until the next scan. Clicking a column header sorts by that column, clicking it again reverses the order;
+  the `Suggestion` header gathers suitable ones at the top and not recommended ones at the bottom.
+  `Select all recommended` checks every `Suitable` row, `Clear selection` unchecks them; below the list the
+  count, size and estimated saving of the checked rows are shown. `Add checked to list` moves them to the
+  Compress list with the scan's figures, without measuring again. `Add checked to Protected` moves them to
+  Protected: they leave the suggestions and the Compress list, and later scans don't suggest them. The last
+  scan's result is remembered.
+- **History tab:** total space freed on this computer, the date of the last compression and every run. Each run
+  (one press of `Compress` or `Decompress`) is one closed row; opened, it shows its own report: on-disk size
+  before and after, file counts, the change in free space, whether it ran as administrator, failed files (by
+  target first, file by file when opened, with the reason) and each target. `Decompress selected` decompresses
+  the selected target, or all of the run's targets if another row of the run is selected; `Delete record`
+  deletes the record and its report the same way. `Clear history` asks, then deletes every record and report;
+  the list, Protected and the files stay.
+- **Loosened files:** when a game or program updates, the files it writes are written uncompressed again;
+  `Measure` then shows "loosened: N files" on the row. `Recompress loosened` on the History tab measures the
+  targets RomRedux compressed last, says which have loosened and recompresses them after you confirm (only the
+  decompressed files are processed). `Automatically once a week` does the same on Sundays at 12:00 without
+  opening a window: Task Scheduler on Windows, a LaunchAgent on the Mac, crontab on Linux; by hand
+  `RomRedux --recompress`. While the window is open that run does nothing.
+  Records written before reports existed have no names or reasons for failed files; there only the number of
+  failed files per target is listed.
+- **Protected tab:** folders no run ever enters. `C:\Windows` and `WindowsApps` are fixed.
 
-## Yöntemler
+## Methods
 
-| Yöntem | Kazanç | Hız |
+| Method | Saving | Speed |
 |---|---|---|
-| LZX | en çok | en yavaş |
-| XPRESS16K | orta | orta |
-| XPRESS8K | az | hızlı |
-| XPRESS4K | en az | en hızlı |
+| LZX | most | slowest |
+| XPRESS16K | medium | medium |
+| XPRESS8K | little | fast |
+| XPRESS4K | least | fastest |
 
-## Bilinmesi gerekenler
+## Good to know
 
-- Yalnızca NTFS sürücülerde çalışır; ağ yolları kabul edilmez.
-- Sıkıştırılmış bir dosyaya yazılırsa (örneğin bir güncelleme) Windows onu kendiliğinden açar;
-  `Gevşeyenleri yeniden sıkıştır` bunları bulur (bkz. Hafıza sekmesi).
-- Resim, arşiv gibi zaten sıkıştırılmış türler ve 4 KB'tan küçük dosyalar atlanır.
-- Video ve müzik dosyalarına hiç dokunulmaz; `.wav` gibi sıkıştırılmamış ses de buna dahildir.
-  `.ts` uzantısı 16 MB'tan büyükse video sayılır, küçükse kaynak kod (TypeScript) sayılıp işlenir.
-- Yalnızca bulutta duran dosyalar (indirilmemiş OneDrive dosyaları gibi) atlanır; okumak onları indirirdi.
-  Kısayol klasörlerinin (bağlantıların) içine girilmez.
-- Tarama `Windows`, `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` ve `Microsoft`
-  klasörlerini önermez; istenirse elle eklenebilir.
-- Başka bir programın açık tuttuğu dosyalar "kullanımda" diye bildirilir, gerisi yapılır. Windows
-  sıkıştırırken dosyayı kilitler: o sırada başka bir program ona yazamaz, yazılan bir şey kaybolmaz.
-- Seçilen klasörlerin içinden çalışan bir program varsa (örneğin açık bir oyun), `Sıkıştır` ve
-  `Geri aç` başlamadan önce adını söyleyip sorar; en çok yeri program kapalıyken açar.
-- Program Files gibi korumalı klasörler için uygulamadaki `Yönetici olarak yeniden başlat` düğmesi var.
-- `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
-- `Geri aç` başlamadan önce sürücüde yer olup olmadığına bakar (gereken yer + 512 MB); yoksa hiç başlamaz.
-- İşlem sürerken uygulama düşük öncelikte çalışır ve iki çekirdeği boş bırakır; bilgisayar kullanılabilir kalır.
+- Works only on NTFS drives; network paths are not accepted.
+- If a compressed file is written to (by an update, say) Windows decompresses it by itself;
+  `Recompress loosened` finds these (see the History tab).
+- Types that are already compressed, like images and archives, and files under 4 KB are skipped.
+- Video and music files are never touched; uncompressed audio like `.wav` is included in that.
+  A `.ts` file over 16 MB counts as video; a smaller one counts as source code (TypeScript) and is processed.
+- Files that only live in the cloud (OneDrive files not downloaded, for example) are skipped; reading them would
+  download them. Shortcut folders (links) are not entered.
+- The scan does not suggest `Windows`, `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` and `Microsoft`
+  folders; you can add them by hand.
+- Files held open by another program are reported as "in use"; the rest is done. Windows locks a file while
+  compressing it: no other program can write to it meanwhile, nothing written gets lost.
+- If a program is running from inside the selected folders (an open game, say), `Compress` and `Decompress`
+  name it and ask before starting; the most space is freed with the program closed.
+- For protected folders like Program Files the app has a `Restart as administrator` button.
+- `Stop` is safe: every file is either finished or not touched at all.
+- `Decompress` checks there is room on the drive first (space needed + 512 MB); if not, it doesn't start.
+- While a run is going the app runs at low priority and leaves two cores free; the computer stays usable.
 
-## Güncelleme
+## Updates
 
-- Uygulama açılışta bir kez GitHub'daki son sürüme bakar (`api.github.com/repos/hero-999-dev/RomRedux/releases/latest`).
-  Bakılamazsa pencerenin altında gri bir not çıkar: bağlantı yoksa "GitHub'a ulaşılamadı", GitHub'ın girişsiz
-  soru sınırı (saatte 60) dolmuşsa ne zaman yeniden denenebileceği. `Güncellemeye bak` aynı bakışı elle yapar.
-- Yeni sürüm varsa üstte bir şerit çıkar: `Güncelle`, `Sürüm notları` (sürüm sayfasını açar), `Sonra`.
-- `Güncelle` onay sorar, bu sistemin paketini indirir ve GitHub'ın verdiği SHA-256 özetiyle denetler; tutmazsa
-  hiçbir dosyaya dokunmaz. Sonra dosyaları yerine koyar, yeni sürümü açar ve kendini kapatır. Liste, hafıza
-  ve Korunanlar olduğu gibi kalır (onlar `RomRedux-Data\` ya da sistemin veri klasöründedir).
-  - Windows: çalışan exe `RomRedux.exe.old` adını alır, yenisi yerine geçer; eski dosya bir sonraki açılışta silinir.
-  - macOS: `RomRedux.app` içindeki her dosya önce yanına yazılır, sonra tek adımda eskinin yerine geçer.
-  - Linux: `RomRedux` klasöründe aynı şekilde.
-- Klasör yazılamıyorsa (Program Files, `/Applications` başka kullanıcınınsa, `/opt`) ya da `app\` gibi
-  geliştirici derlemesinden çalışıyorsa indirme sayfası açılır.
-- Açılışta uygulama kendi exe'sini sıkıştırır; güncelleme bunun bitmesini bekler, yeni exe'yi de yerine koymadan
-  önce sıkıştırır.
-- İşlem sürerken güncelleme başlamaz. Uygulamanın internete çıktığı tek yer budur; hiçbir veri gönderilmez
-  (istek yalnızca sürüm numarasını taşıyan bir `User-Agent` ile gider).
+- On launch the app looks once at the latest release on GitHub (`api.github.com/repos/hero-999-dev/RomRedux/releases/latest`).
+  If it can't, a grey note appears at the bottom of the window: "Could not reach GitHub" without a connection,
+  or when to try again if GitHub's limit for anonymous requests (60 an hour) is used up. `Check for updates`
+  does the same check by hand.
+- If there is a new version a bar appears at the top: `Update`, `Release notes` (opens the release page), `Later`.
+- `Update` asks first, downloads this system's package and checks it against the SHA-256 digest GitHub gives;
+  if it doesn't match, no file is touched. Then it puts the files in place, opens the new version and closes
+  itself. The list, memory and Protected stay as they are (they live in `RomRedux-Data\` or the system's data folder).
+  - Windows: the running exe is renamed `RomRedux.exe.old` and the new one takes its place; the old file is
+    deleted on the next launch.
+  - macOS: every file in `RomRedux.app` is first written beside it, then replaces the old one in one step.
+  - Linux: the same in the `RomRedux` folder.
+- If the folder can't be written (Program Files, `/Applications` owned by another user, `/opt`) or it runs from a
+  developer build like `app\`, the download page opens instead.
+- On launch the app compresses its own exe; an update waits for that to finish, and compresses the new exe
+  before putting it in place.
+- No update starts while a run is going. This is the only place the app goes online; no data is sent
+  (the request carries only a `User-Agent` with the version number).
 
-## Dosyalar
+## Files
 
 ```
 RomRedux
-├─ app\                    çalışan uygulama
-│  ├─ RomRedux.exe         bunu çalıştır (.NET 10 Desktop Runtime ister)
-│  ├─ RomRedux.dll         uygulamanın kendisi
-│  └─ RomRedux-Data\       her bilgisayara bir klasör (depoda yok, ilk açılışta oluşur)
-│     └─ <bilgisayar adı>\ memory.json (hafıza) ve reports\ (her işlemin raporu)
-├─ src\                    kaynak, C# WinForms
-│  ├─ Program.cs           giriş: güncelleme sonrası, --recompress, görev çubuğu kimliği, pencere
-│  ├─ MainForm.cs          pencere: dört sekme, işlemler, rapor ağacı
-│  ├─ Engine.cs            motor: ölç, sıkıştır, geri aç, bilgisayarı tara
-│  ├─ Native.cs            Windows çağrıları (WOF)
-│  ├─ Store.cs             hafıza dosyası, rapor dosyası, sayı biçimleri
-│  ├─ DiskPanel.cs         disk çubukları
-│  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
-│  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
-│  ├─ Recompress.cs        gevşeyen hedefler, --recompress ve haftalık görev (ortak)
-│  └─ RomRedux.ico         simge, piksel bir küp
-├─ cross\                  macOS ve Linux: Avalonia penceresi, MacNative, LinuxNative, öz-test
-├─ tests\Test-Engine.ps1   motoru ve pencereyi geçici bir klasörde dener
-├─ tools\Make-Icon.ps1     küpü çizer ve src\RomRedux.ico dosyasını yazar
-├─ tools\Scan.ps1          bilgisayar taramasını pencere olmadan çalıştırır
-├─ tools\package_cross.py  dört Mac ve Linux paketini üretir
-├─ lang\                  çeviri tabloları: anahtar Türkçe metin, değer çevirisi; keys.json bütün anahtarlar
-├─ tools\lang_keys.py     anahtarları koddan çıkarır, eksik ve bozuk ({0}, satır sonu) çevirileri listeler
-├─ tools\build_web.py     RomRedux.html'den Vercel sayfasını (web\index.html) yazar
-├─ vercel.json             Vercel: build_web.py çalışır, yalnızca web\ yayımlanır (.md dosyaları değil)
-└─ RomRedux.html, README.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md
+├─ app\                    the working app
+│  ├─ RomRedux.exe         run this (needs the .NET 10 Desktop Runtime)
+│  ├─ RomRedux.dll         the app itself
+│  └─ RomRedux-Data\       one folder per computer (not in the repository, created on first launch)
+│     └─ <computer name>\  memory.json (memory) and reports\ (a report for every run)
+├─ src\                    source, C# WinForms
+│  ├─ Program.cs           entry: after an update, --recompress, taskbar identity, window
+│  ├─ MainForm.cs          window: four tabs, runs, report tree
+│  ├─ Engine.cs            engine: measure, compress, decompress, scan the computer
+│  ├─ Native.cs            Windows calls (WOF)
+│  ├─ Store.cs             memory file, report file, number formats
+│  ├─ DiskPanel.cs         disk bars
+│  ├─ Update.cs            update from GitHub (shared by Windows, Mac and Linux)
+│  ├─ Lang.cs              the window's language: lang\xx.json tables (shared)
+│  ├─ Recompress.cs        loosened targets, --recompress and the weekly task (shared)
+│  └─ RomRedux.ico         icon, a pixel cube
+├─ cross\                  macOS and Linux: Avalonia window, MacNative, LinuxNative, self-test
+├─ tests\Test-Engine.ps1   tries the engine and the window in a temporary folder
+├─ tools\Make-Icon.ps1     draws the cube and writes src\RomRedux.ico
+├─ tools\Scan.ps1          runs the computer scan without a window
+├─ tools\package_cross.py  makes the four Mac and Linux packages
+├─ lang\                   translation tables: the key is the Turkish text, the value its translation; keys.json has every key
+├─ tools\lang_keys.py      pulls the keys out of the code, lists missing and broken ({0}, line breaks) translations
+├─ tools\build_web.py      writes the Vercel page (web\index.html) from RomRedux.html
+├─ vercel.json             Vercel: runs build_web.py, publishes only web\ (not the .md files)
+└─ RomRedux.html, README.md, README.tr.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md, MAC.tr.md
 ```
 
-## Hafıza dosyaları
+## Memory files
 
-`app\RomRedux-Data\<bilgisayar adı>\memory.json` (exe'nin yanına yazılamıyorsa
-`%LocalAppData%\RomRedux\memory.json`). 0.3.0'dan önceki sürümler hafızayı doğrudan exe'nin yanına
-yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörüne taşınır:
+`app\RomRedux-Data\<computer name>\memory.json` (`%LocalAppData%\RomRedux\memory.json` if it can't write next to
+the exe). Versions before 0.3.0 wrote the memory straight next to the exe; that file and its reports move into the
+folder of the first computer that opens it:
 
-| Alan | Ne tutar |
+| Field | What it holds |
 |---|---|
-| `Algorithm` | Seçili yöntem (`Lzx`, `Xpress16K`, `Xpress8K`, `Xpress4K`). |
-| `Targets` | Sıkıştır listesindeki yollar. |
-| `Excluded` | Korunanlar'a eklenen yollar. |
-| `History` | Her işlemin her hedefi için bir satır: zaman, işlem, yol, yöntem, önce ve sonra (bayt), dosya sayıları, süre, yarıda kalıp kalmadığı ve işlemin adı (`Run`). |
-| `ScanDate`, `Suggestions` | Son taramanın tarihi ve bulduğu adaylar. |
+| `Algorithm` | The chosen method (`Lzx`, `Xpress16K`, `Xpress8K`, `Xpress4K`). |
+| `Targets` | The paths on the Compress list. |
+| `Excluded` | The paths added to Protected. |
+| `History` | One row for every target of every run: time, operation, path, method, before and after (bytes), file counts, duration, whether it was cut short, and the run's name (`Run`). |
+| `ScanDate`, `Suggestions` | The date of the last scan and the candidates it found. |
+| `Language` | The window's language (`tr`, `en`, …); empty follows the system. |
 
-Okunamayan bir hafıza dosyası silinmez: `memory.json.bad` olarak saklanır ve boş bir hafızayla başlanır.
+A memory file that can't be read is not deleted: it is kept as `memory.json.bad` and the app starts with an empty memory.
 
-`app\reports\<işlem>.txt`, işlem adı `yyyyMMdd-HHmmss-compress` ya da `-decompress`. Sekmeyle ayrılmış,
-satır başına bir bilgi:
+`app\reports\<run>.txt`, run name `yyyyMMdd-HHmmss-compress` or `-decompress`. Tab-separated, one fact per line:
 
 ```
 admin   1
-free    C:\    <önceki boş bayt>    <sonraki boş bayt>
-target  <hedef klasör>
-fail    <sebep>    <dosya yolu>
+free    C:\    <free bytes before>    <free bytes after>
+target  <target folder>
+fail    <reason>    <file path>
 ```
 
-Uygulama açıkken `memory.json` elle değiştirilmez: uygulama durumu bellekte tutar ve dosyanın üstüne yazar.
+Don't edit `memory.json` while the app is open: the app keeps its state in memory and writes over the file.
 
-## Derleme
+## Build
 
-.NET 10 SDK ister. Uygulama kapalıyken, depo klasöründe:
+Needs the .NET 10 SDK. With the app closed, in the repository folder:
 
 ```
 dotnet publish src\RomRedux.csproj -c Release -o app
 pwsh -File tests\Test-Engine.ps1
 ```
 
-Uygulama açıksa önce başka bir klasöre derlenir, test o derlemeyle çalıştırılır ve dosyalar uygulama
-kapanınca `app\` içine kopyalanır:
+If the app is open, build into another folder first, run the test against that build, and copy the files into
+`app\` once the app is closed:
 
 ```
 dotnet publish src\RomRedux.csproj -c Release -o $env:TEMP\romredux-stage
 pwsh -File tests\Test-Engine.ps1 -Dll $env:TEMP\romredux-stage\RomRedux.dll
 ```
 
-Sürümdeki tek dosyalık exe (.NET içinde):
+The release's single-file exe (with .NET inside):
 
 ```
-dotnet publish src\RomRedux.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o <klasör>
+dotnet publish src\RomRedux.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o <folder>
 ```
 
-Simge değişecekse: `pwsh -File tools\Make-Icon.ps1`, ardından yeniden derle; Mac ve Linux simgesi için
+If the icon changes: `pwsh -File tools\Make-Icon.ps1`, then rebuild; for the Mac and Linux icon
 `pwsh -File tools\Make-Icon.ps1 -Preview cross\RomRedux.png`.
 
 ## Test
 
-`pwsh -File tests\Test-Engine.ps1` — ayrıntısı `TEST.md` içinde. Yalnızca `%TEMP%\romredux-test`
-klasörüne dokunur ve "All checks passed." ile biter. Mac ve Linux'ta `RomRedux --selftest`.
+`pwsh -File tests\Test-Engine.ps1` — details in `TEST.md`. It touches only the `%TEMP%\romredux-test` folder and
+ends with "All checks passed." On Mac and Linux `RomRedux --selftest`.
 
-## Gizlilik
+## Privacy
 
-Depoda bu bilgisayara ait hiçbir şey yoktur: `app\RomRedux-Data\` (eski `app\memory.json`, `app\reports\`) ve derleme artıkları
-(`src\bin`, `src\obj`) `.gitignore` ile dışarıda tutulur. Uygulama yalnızca GitHub'daki son sürüme
-bakmak ve onayla güncellemeyi indirmek için internete çıkar, hiçbir yere veri göndermez; yazdığı tek yer
-kendi hafıza ve rapor dosyalarıdır (güncellemede kendi program dosyaları).
+Nothing in the repository belongs to this computer: `app\RomRedux-Data\` (formerly `app\memory.json`,
+`app\reports\`) and build leftovers (`src\bin`, `src\obj`) are kept out by `.gitignore`. The app goes online only to
+look at the latest release on GitHub and, after you confirm, to download the update; it sends no data anywhere.
+The only places it writes are its own memory and report files (and, when updating, its own program files).

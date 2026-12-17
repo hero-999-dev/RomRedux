@@ -1,186 +1,188 @@
-# MAC — macOS ve Linux sürümü
+# MAC — the macOS and Linux version
 
-macOS'un dosya sıkıştırmasının nasıl çalıştığı, nerede dosya bozulabileceği ve RomRedux'un buna karşı
-ne yaptığı; sonda Linux (Btrfs). Kaynaklar: Apple'ın açık kaynak çekirdeğindeki `decmpfs.h`,
-`afsctool` aracının kaynak kodu, `getattrlist(2)` kılavuz sayfası, .NET 10 destek listesi.
+How macOS file compression works, where a file could get damaged and what RomRedux does about it; Linux (Btrfs)
+at the end. Sources: `decmpfs.h` in Apple's open-source kernel, the source code of the `afsctool` tool, the
+`getattrlist(2)` man page, the .NET 10 support list.
 
-## 1. macOS'ta şeffaf sıkıştırma nasıl çalışır
+Türkçe: [MAC.tr.md](MAC.tr.md)
 
-Windows'taki WOF'un karşılığı APFS'teki **decmpfs**. Apple sistem dosyalarını zaten böyle sıkıştırıyor;
-biçim yıllardır aynı. Windows'tan farkı: **sıkıştırmayı yapan bir sistem çağrısı yok.** Dosyanın
-sıkıştırılmış halini uygulamanın kendisi yazar; çekirdek yalnızca okurken açar.
+## 1. How transparent compression works on macOS
 
-Sıkıştırılmış bir dosya şöyle durur:
+The counterpart of Windows' WOF is **decmpfs** on APFS. Apple already compresses system files this way; the format
+has been the same for years. The difference from Windows: **there is no system call that does the compressing.**
+The app writes the compressed form of the file itself; the kernel only decompresses it when reading.
 
-| Parça | İçerik |
+A compressed file looks like this:
+
+| Part | Content |
 |---|---|
-| Veri bölümü | Boş (0 bayt) |
-| `com.apple.decmpfs` ek bilgisi | 16 baytlık başlık: `cmpf` imzası (0x636d7066), sıkıştırma türü, asıl boyut (64 bit). Hepsi little-endian |
-| `com.apple.ResourceFork` ek bilgisi | Sıkıştırılmış veri: 64 KB'lık parçalar, başta bir konum tablosu |
-| Dosya bayrağı | `UF_COMPRESSED` (0x20) |
+| Data fork | Empty (0 bytes) |
+| `com.apple.decmpfs` extended attribute | 16-byte header: `cmpf` magic (0x636d7066), compression type, original size (64-bit). All little-endian |
+| `com.apple.ResourceFork` extended attribute | The compressed data: 64 KB chunks, an offset table at the start |
+| File flag | `UF_COMPRESSED` (0x20) |
 
-Türler: zlib 3/4, LZVN 7/8, **LZFSE 11/12** (tek sayı: veri başlığın içinde, çift sayı: resource fork'ta).
-RomRedux **LZFSE** kullanır (Windows'taki LZX'e en yakın oran, macOS 10.11'den beri var).
+Types: zlib 3/4, LZVN 7/8, **LZFSE 11/12** (odd: data inside the header, even: in the resource fork).
+RomRedux uses **LZFSE** (the closest ratio to Windows' LZX, available since macOS 10.11).
 
-LZFSE resource fork'u: `n` parça için `n+1` tane 32 bitlik konum; ilki `(n+1)*4` (tablonun hemen
-arkası), sonuncusu verinin sonu. Her parça 64 KB'lık bloğun LZFSE çıktısı. Tek parçalı ve sıkışmış hali
-3786 baytı geçmeyen dosyalar resource fork'suz, doğrudan başlığın arkasına yazılır (tür 11).
+The LZFSE resource fork: for `n` chunks, `n+1` 32-bit offsets; the first is `(n+1)*4` (right after the table), the
+last is the end of the data. Each chunk is the LZFSE output of a 64 KB block. Files with a single chunk whose
+compressed form is no more than 3786 bytes are written without a resource fork, straight after the header (type 11).
 
-Sınırlar: 2 GB'tan büyük dosya bu biçimle sıkıştırılamaz; sıkışınca küçülmeyen dosya bırakılır.
+Limits: a file over 2 GB can't be compressed in this format; a file that doesn't get smaller is left alone.
 
-## 2. Dosya nerede bozulabilir — ve önlemi
+## 2. Where a file could get damaged — and the safeguard
 
-`afsctool` dosyayı yerinde değiştiriyor: önce veriyi siliyor, sonra sıkıştırılmış halini yazıyor.
-Arada bir şey ters giderse dosyanın tek kopyası bellekte kalıyor; geri okuma denetimi de isteğe bağlı.
-RomRedux bunu yapmaz.
+`afsctool` changes the file in place: it first deletes the data, then writes the compressed form. If something
+goes wrong in between, the only copy of the file is in memory; checking it by reading back is optional too.
+RomRedux doesn't do that.
 
-**RomRedux'un yolu (her dosya için):**
+**RomRedux's way (for every file):**
 
-1. Dosyanın kimliği, boyutu, değişme tarihi not edilir; dosya okunur.
-2. Aynı klasörde gizli bir geçici dosya açılır, sıkıştırılmış hali **ona** yazılır. Asıl dosyaya
-   dokunulmaz.
-3. Geçici dosya çekirdeğin kendisi tarafından açılarak geri okunur, asıl dosyayla **bayt bayt**
-   karşılaştırılır. Tek bayt farkta geçici dosya silinir, asıl dosya olduğu gibi kalır, raporda
-   "doğrulanamadı" yazar. Biçimde benim yapacağım her hata burada yakalanır.
-4. Sahip, izinler, ACL, bütün ek bilgiler (karantina, etiketler, imza bilgisi), tarihler geçici dosyaya
-   kopyalanır.
-5. Asıl dosyanın boyutuna, değişme tarihine ve durum tarihine (ctime: izin, sahip ya da ek bilgi
-   değişince de değişir) yeniden bakılır; biri değişmişse iş bırakılır.
-   Bu andan sonra RomRedux iki dosyayı da bir daha açmaz; çekirdeğin bildirimi (`kqueue`, yalnızca-olay
-   tutamağıyla) iki dosyaya yazılan her şeyi haber verir ve bu haber hep başka bir programındır. Dosyayı
-   açık tutan program var mı diye de bakılır (`proc_listpidspath`).
-6. İki dosya **tek adımda** yer değiştirir (`renamex_np`, `RENAME_SWAP`). Elektrik kesilirse ya eski ya
-   yeni dosya vardır, yarım dosya olmaz.
-7. Yer değiştikten sonra: eski dosyaya yazıldıysa, boyutu ya da tarihi değiştiyse ya da onu hâlâ açık
-   tutan bir program varsa geri değiştirilir ve dosya "kullanımda" diye atlanır. Yeni dosya da bir
-   programın elindeyse ikisinden de vazgeçilmez: asıl dosya yanında saklanır, raporda yazar; yarım iş
-   kaydı onu, onu tutan program kalmayınca yerine koyar. Bunların hiçbiri yoksa eski dosya silinir.
+1. The file's identity, size and modification date are noted; the file is read.
+2. A hidden temporary file is opened in the same folder and the compressed form is written **to it**. The original
+   file is not touched.
+3. The temporary file is read back, opened by the kernel itself, and compared **byte for byte** with the original.
+   On a single byte of difference the temporary file is deleted, the original stays as it is, and the report says
+   "could not be verified". Any mistake of mine in the format is caught here.
+4. Owner, permissions, ACL, every extended attribute (quarantine, tags, signature info) and dates are copied to
+   the temporary file.
+5. The original's size, modification date and status-change date (ctime: it also changes when permissions, owner
+   or extended attributes change) are checked again; if any changed, the work is dropped.
+   From this moment RomRedux never opens either file again; the kernel's notification (`kqueue`, with an
+   event-only handle) reports anything written to either file, and such a report is always another program's.
+   It also checks whether any program holds the file open (`proc_listpidspath`).
+6. The two files swap **in one step** (`renamex_np`, `RENAME_SWAP`). If the power goes, there is either the old
+   or the new file, never half a file.
+7. After the swap: if the old file was written to, its size or date changed, or a program still holds it open,
+   it is swapped back and the file is skipped as "in use". If the new file is also in a program's hands, neither is
+   given up: the original is kept beside it and the report says so; the unfinished-work record puts it back once no
+   program holds it. If none of this happened, the old file is deleted.
 
-Her geçici dosya, oluşmadan önce bir yarım iş kaydına yazılır. Açılışta ve her işten sonra bu kayıt
-okunur: hâlâ bir programın açık tuttuğu kopyaya dokunulmaz, sonraki açılışa kalır; önceki bir
-çökmeden kalan geçici dosyalar silinir; yer değiştirmenin hemen önünde asıl dosyaya
-yazılmışsa daha yeni olan kopya adına geri konur. Ne yapıldığı pencerede yazar.
+Every temporary file is written to an unfinished-work record before it is created. On launch and after every run
+this record is read: a copy a program still holds open is not touched and waits for the next launch; temporary files
+left by an earlier crash are deleted; if the original was written to just before the swap, the newer copy is put
+back under its name. The window says what was done.
 
-**Geri açma** aynı yolla: dosya çekirdekten açık haliyle okunur, düz bir geçici dosyaya yazılır,
-karşılaştırılır, yer değiştirir.
+**Decompressing** works the same way: the file is read decompressed from the kernel, written to a plain temporary
+file, compared and swapped.
 
-**Sıkıştırılmış dosyaya sonradan yazmak güvenli:** macOS dosyayı yazmadan önce kendisi açar (Windows
-gibi).
+**Writing to a compressed file later is safe:** macOS decompresses the file itself before writing (like Windows).
 
-## 3. Hiç dokunulmayacak dosyalar
+## 3. Files never touched
 
-| Durum | Neden |
+| Case | Why |
 |---|---|
-| Sabit bağlantılı (hard link) dosyalar | Yer değiştirme bağlantıyı koparır, iki ayrı kopya olur |
-| **APFS klonları** (Finder'da çoğaltılmış, ortak blokları olan dosyalar) | Klonu yeniden yazmak yer **kaplar**. `getattrlist` ile "özel boyut" okunur; dosyanın blokları paylaşılıyorsa atlanır |
-| iCloud'da duran dosyalar (`SF_DATALESS`), `~/Library/Mobile Documents`, `~/Library/CloudStorage` | Okumak dosyayı indirir |
-| Zaten sıkıştırılmış (`UF_COMPRESSED`) | İş yok |
-| Kilitli (`uchg`), değiştirilemez bayraklı dosyalar | Kullanıcı kilitlemiş |
-| Kendi resource fork'u olan eski Mac dosyaları | Üzerine yazılırdı |
-| Başka bir kullanıcıya ait dosyalar (yönetici değilken) | Sahiplik geri verilemez |
-| 2 GB üstü, 4 KB altı dosyalar | Biçim sınırı / kazanç yok |
-| Video, müzik, resim, arşivler | Windows'taki liste aynen |
-| `/System`, `/Library/Apple`, `/private/var/vm`, `/Volumes`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, Time Machine yedekleri | Sistemin ya da başka disklerin |
+| Hard-linked files | The swap would break the link and leave two separate copies |
+| **APFS clones** (files duplicated in Finder that share blocks) | Rewriting a clone **takes** space. The "private size" is read with `getattrlist`; if the file's blocks are shared it is skipped |
+| Files that live in iCloud (`SF_DATALESS`), `~/Library/Mobile Documents`, `~/Library/CloudStorage` | Reading would download the file |
+| Already compressed (`UF_COMPRESSED`) | Nothing to do |
+| Locked (`uchg`), immutable-flagged files | The user locked them |
+| Old Mac files with their own resource fork | It would be overwritten |
+| Files owned by another user (when not administrator) | Ownership could not be given back |
+| Files over 2 GB or under 4 KB | Format limit / no saving |
+| Video, music, images, archives | The same list as on Windows |
+| `/System`, `/Library/Apple`, `/private/var/vm`, `/Volumes`, `.Trashes`, `.Spotlight-V100`, `.fseventsd`, Time Machine backups | The system's or other disks' |
 
-## 4. macOS'a özgü durumlar
+## 4. macOS specifics
 
-- **Sistem diski salt okunur:** macOS 11'den beri `/System` mühürlü; zaten yazılamaz. Kullanıcı verisi
-  `/System/Volumes/Data` üzerinde, `/Applications`, `/Users` oraya bağlı. Tarama `/Applications`,
-  `/Users`, `/Library`, `/opt` (Homebrew), `/usr/local`'dan başlar; `/System/Volumes/Data` ayrıca
-  gezilmez (aynı dosyalar iki kez sayılmasın).
-- **Gizlilik izinleri (TCC):** `Mail`, `Messages`, `Safari` gibi klasörler "Tam Disk Erişimi" olmadan
-  okunamaz; okunamayan dosya atlanır, raporda görünür. `/Applications` içindeki programları değiştirmek
-  için macOS 13'ten beri **"Uygulama Yönetimi"** izni gerekir; verilmezse o dosyalar "erişim reddedildi"
-  olur. İzinler imzaya bağlı: imzasız (ad-hoc) her yeni sürümde izin yeniden istenebilir.
-- **App Store uygulamaları** `root`'a ait; yalnızca yönetici olarak çalışınca sıkışır (Windows'taki
-  Program Files gibi).
-- **Uygulama imzaları bozulmaz:** imza dosyanın içeriğine bakar, içerik aynı kalıyor. Çalışan bir
-  programın dosyasını değiştirmek de güvenli; çalışan kopya eski dosyayı kullanmaya devam eder.
-- **Boşalan yer hemen görünmeyebilir:** Time Machine'in yerel anlık görüntüleri eski blokları tutar.
-  Yer, anlık görüntüler silinince açılır (macOS bunları kendisi siler; elle `tmutil`). Rapor bunu söyler.
-- **Time Machine sonraki yedekte** sıkıştırılan dosyaları yeniden yedekler (dosyalar yeni sayılır);
-  ilk yedek uzun sürebilir.
-- **Spotlight** değişen dosyaları yeniden dizinler; işten sonra kısa bir süre işlemci kullanımı artar.
-- **Disk boyutu ölçümü:** `getattrlist` ile tek çağrıda ayrılan boyut, bayraklar, bağlantı sayısı,
-  özel boyut. (`stat`'ın Intel ve Apple Silicon'da sembol adı farklı; `getattrlist`'te bu sorun yok.)
-- **Sıkıştırma kütüphanesi:** macOS'un kendi `libcompression`'ı (`COMPRESSION_LZFSE`), kurulum gerekmez.
-- **Tahmin:** Windows'ta 32 KB'lık parçalar, macOS'ta 64 KB; tarama tahmini buna göre hesaplanır.
-- **Yönetici:** Windows'taki "Yönetici olarak yeniden başlat" düğmesi yok; `sudo` ile açılan uygulama
-  pencerede yönetici olduğunu söyler.
+- **The system disk is read-only:** since macOS 11 `/System` is sealed; it can't be written anyway. User data is on
+  `/System/Volumes/Data`, and `/Applications` and `/Users` are mounted from there. The scan starts from
+  `/Applications`, `/Users`, `/Library`, `/opt` (Homebrew) and `/usr/local`; `/System/Volumes/Data` is not walked
+  separately (so the same files aren't counted twice).
+- **Privacy permissions (TCC):** folders like `Mail`, `Messages` and `Safari` can't be read without "Full Disk
+  Access"; an unreadable file is skipped and shows up in the report. Changing programs in `/Applications` needs the
+  **"App Management"** permission since macOS 13; without it those files are "access denied". Permissions are tied
+  to the signature: unsigned (ad-hoc), the permission may be asked again on every new version.
+- **App Store apps** are owned by `root`; they are compressed only when running as administrator (like Program
+  Files on Windows).
+- **App signatures don't break:** a signature looks at the file's content, and the content stays the same.
+  Changing a running program's file is safe too; the running copy keeps using the old file.
+- **Freed space may not show at once:** Time Machine's local snapshots hold the old blocks. The space frees up when
+  the snapshots are deleted (macOS deletes them itself; by hand `tmutil`). The report says so.
+- **Time Machine backs up** the compressed files again on the next backup (they count as new); the first backup may
+  take long.
+- **Spotlight** re-indexes changed files; CPU use goes up for a short while after a run.
+- **On-disk size:** `getattrlist` returns allocated size, flags, link count and private size in one call. (`stat`
+  has a different symbol name on Intel and Apple Silicon; `getattrlist` doesn't have that problem.)
+- **Compression library:** macOS's own `libcompression` (`COMPRESSION_LZFSE`), nothing to install.
+- **Estimate:** 32 KB chunks on Windows, 64 KB on macOS; the scan estimate is calculated accordingly.
+- **Administrator:** there is no "Restart as administrator" button like on Windows; an app started with `sudo` says
+  in the window that it is administrator.
 
-## 5. Sürüm ve paketleme
+## 5. Version and packaging
 
-- **.NET 10** (uzun destekli) ile derlenir ve uygulamanın içine gömülür; Mac'e ayrıca .NET kurulmaz.
-  Microsoft'un .NET 10 listesinde macOS **15, 26, 27** var (arm64 ve x64); 14'ün desteği 2026-09-14'te
-  bitti. Paketteki dosyalar en az macOS 12 ister; 12–14'te açılabilir ama denenmedi.
-- **Arayüz:** Avalonia 12, kodla kurulu (XAML yok); dört sekme ve metinler Windows'takiyle aynı.
-- **İki paket:** `RomRedux-macOS-AppleSilicon.tar.gz` (arm64) ve `RomRedux-macOS-Intel.tar.gz` (x64);
-  içlerinde `RomRedux.app` ve `OKU-BENI.txt`. Windows'ta yapılan zip çalıştırılabilir dosyaları
-  unutur; tar unutmaz. `python tools/package_cross.py <klasör>` dört paketi (Linux dahil) birden üretir.
-- **İmza:** .NET'in başlatıcısı ad-hoc imzalı gelir; paketin tamamı imzalı değil, Apple geliştirici
-  hesabı yok. İlk açılıştan önce Terminal'de:
-  `xattr -dr com.apple.quarantine /Applications/RomRedux.app` ve
+- Built with **.NET 10** (long-term support) and bundled into the app; nothing extra is installed on the Mac.
+  Microsoft's .NET 10 list has macOS **15, 26, 27** (arm64 and x64); support for 14 ended on 2026-09-14. The files
+  in the package need at least macOS 12; they may open on 12–14 but were not tried there.
+- **Interface:** Avalonia 12, built in code (no XAML); the four tabs and texts are the same as on Windows.
+- **Two packages:** `RomRedux-macOS-AppleSilicon.tar.gz` (arm64) and `RomRedux-macOS-Intel.tar.gz` (x64);
+  inside, `RomRedux.app`, `README.txt` (English) and `OKU-BENI.txt` (Turkish). A zip made on Windows forgets which
+  files are executable; tar doesn't. `python tools/package_cross.py <folder>` makes all four packages (Linux
+  included) at once.
+- **Signature:** .NET's launcher comes ad-hoc signed; the package as a whole is not signed, there is no Apple
+  developer account. macOS may therefore say the app "is damaged and can't be opened". Before the first launch, in
+  Terminal:
+  `xattr -dr com.apple.quarantine /Applications/RomRedux.app` and
   `codesign --force --deep -s - /Applications/RomRedux.app`.
-- **Hafıza dosyası:** `~/Library/Application Support/RomRedux/memory.json` (paketin içine yazmak imzayı
-  bozardı); raporlar yanındaki `reports/` içinde, yarım iş kaydı `pending.txt`.
+- **Memory file:** `~/Library/Application Support/RomRedux/memory.json` (writing inside the package would break the
+  signature); reports in `reports/` beside it, the unfinished-work record `pending.txt`.
 
-## 6. Proje düzeni
+## 6. Project layout
 
-| Yol | İçerik |
+| Path | Content |
 |---|---|
-| `src\Update.cs` | Güncelleme; Mac'te `RomRedux.app`, Linux'ta `romredux.desktop` bulunan klasör yerinde güncellenir, `open -n` / doğrudan yeniden açılır |
-| `src\Lang.cs`, `lang\*.json`, `src\Recompress.cs` | Pencerenin dili ve gevşeyen hedefler; **ortak**. Haftalık görev Mac'te `~/Library/LaunchAgents/io.github.hero-999-dev.romredux.recompress.plist`, Linux'ta crontab satırı (`# RomRedux recompress`) |
-| `src\Engine.cs`, `src\Store.cs` | Motor ve hafıza; Windows uygulamasıyla **ortak**, `cross` projesine bağlantıyla girer (kopya yok) |
-| `src\Native.cs` | Windows (WOF); Windows uygulamasının davranışı değişmedi |
-| `cross\MacNative.cs` | decmpfs: LZFSE yazma, doğrulama, `renamex_np` ile yer değiştirme |
-| `cross\LinuxNative.cs` | Btrfs (8. bölüm) |
-| `cross\Unix.cs` | İki sistemin ortak çağrıları: dosya bilgisi, izin, sahip, geçici dosya, yarım iş kaydı |
-| `cross\Mounts.cs` | Bağlı diskler ve dosya sistemi türü |
-| `cross\Platform.cs` | Sisteme göre değişen metinler, yöntemler, retler, diskler |
-| `cross\MainWindow.cs`, `cross\Controls.cs` | Avalonia penceresi, tablo, disk çubukları, iletiler |
+| `src\Update.cs` | Updates; on the Mac the `RomRedux.app`, on Linux the folder holding `romredux.desktop`, is updated in place and reopened with `open -n` / directly |
+| `src\Lang.cs`, `lang\*.json`, `src\Recompress.cs` | The window's language and loosened targets; **shared**. The weekly task is `~/Library/LaunchAgents/io.github.hero-999-dev.romredux.recompress.plist` on the Mac and a crontab line (`# RomRedux recompress`) on Linux |
+| `src\Engine.cs`, `src\Store.cs` | Engine and memory; **shared** with the Windows app, linked into the `cross` project (no copy) |
+| `src\Native.cs` | Windows (WOF); the Windows app's behaviour is unchanged |
+| `cross\MacNative.cs` | decmpfs: writing LZFSE, verifying, swapping with `renamex_np` |
+| `cross\LinuxNative.cs` | Btrfs (section 8) |
+| `cross\Unix.cs` | Calls shared by the two systems: file info, permissions, owner, temporary file, unfinished-work record |
+| `cross\Mounts.cs` | Mounted disks and file system type |
+| `cross\Platform.cs` | Texts, methods, refusals and disks that differ per system |
+| `cross\MainWindow.cs`, `cross\Controls.cs` | Avalonia window, table, disk bars, messages |
 | `cross\SelfTest.cs` | `--selftest` |
-| `cross\RomRedux.Cross.csproj` | Çalışma zamanı kimliği sistemi seçer: `osx-*` → MAC, `linux-*` → LINUX, yoksa Windows (yalnızca pencereyi burada denemek için) |
-| `tools\package_cross.py` | Dört paketi Windows'ta üretir |
+| `cross\RomRedux.Cross.csproj` | The runtime identifier picks the system: `osx-*` → MAC, `linux-*` → LINUX, otherwise Windows (only to try the window here) |
+| `tools\package_cross.py` | Makes the four packages on Windows |
 
-Her sistem aynı `Native` yüzünü sağlar: sıkıştır, geri aç, diskteki boyut, inceleme, korunan klasörler,
-tarama başlangıçları, "konteyner" klasörler, parça boyutu.
+Every system provides the same `Native` face: compress, decompress, on-disk size, inspection, protected folders,
+scan starting points, "container" folders, chunk size.
 
 ## 7. Test
 
-- Windows'ta: `tests\Test-Engine.ps1` bölünmeden sonra da geçiyor; `cross` projesinin Windows derlemesi
-  `--selftest` ile WOF üzerinde geçti.
-- Mac'te ve Linux'ta: **öz-test** `RomRedux --selftest [klasör]` (klasör verilmezse ana klasörde
-  `romredux-selftest`). Altında bir `run-…` klasörü açar; büyük ve küçük metin, rastgele veri, çok
-  küçük, boş ve Türkçe adlı alt klasörde bir dosya yazar (izinler 0640, değişme tarihi bir gün önce).
-  Sıkıştırır; içerik özetini, değişme zamanını, izinleri ve sıkışmış görünmeyi denetler; geri açar,
-  yine denetler; yanında geçici kopya ve yarım iş kaydı kalmadığına bakar. Hepsi tutarsa
-  `SONUÇ: hepsi tuttu.` yazar, klasörünü siler, çıkış kodu 0. Tutmazsa klasörü inceleme için bırakır
-  (1); klasör o sistemde kabul edilmiyorsa 2.
-- Pencere ve öz-test 14.12.2026'da GitHub'ın macOS (Apple Silicon, Intel; APFS) ve Ubuntu (Btrfs
-  disk görüntüsü) makinelerinde çalıştı ve geçti; ext4 doğru reddedildi. Arm64 Linux ve gerçek bir
-  kullanıcının klasörleri denenmedi. Gerçek klasörlerden önce: öz-test, sonra tek bir küçük
-  klasör, sonra Hafıza raporu.
+- On Windows: `tests\Test-Engine.ps1` still passes after the split; the Windows build of the `cross` project passed
+  `--selftest` on WOF.
+- On Mac and Linux: the **self-test** `RomRedux --selftest [folder]` (without a folder, `romredux-selftest` in the
+  home folder). It opens a `run-…` folder under it and writes a big and a small text file, random data, a very small
+  and an empty file, and a file in a subfolder with a Turkish name (permissions 0640, modified one day earlier).
+  It compresses; checks the content digest, modification time, permissions and that the file looks compressed;
+  decompresses and checks again; and checks that no temporary copy or unfinished-work record is left. If everything
+  holds it prints `SONUÇ: hepsi tuttu.` ("all checks held"), deletes its folder and exits with 0. If not, it leaves
+  the folder for inspection (1); if the folder is not accepted on that system, 2.
+- The window and the self-test ran and passed on GitHub's macOS (Apple Silicon, Intel; APFS) and Ubuntu (Btrfs disk
+  image) machines on 2026-12-14; ext4 was correctly refused. Later runs added Linux arm64 and real updates from
+  0.4.0 to 0.5.0. A real user's folders have not been tried. Before real folders: the self-test, then one small
+  folder, then the History report.
 
 ## 8. Linux: Btrfs
 
-ext4 ve xfs dosya sıkıştırması bilmez; Linux sürümü yalnızca **Btrfs** diskleri kabul eder.
+ext4 and xfs have no file compression; the Linux version accepts only **Btrfs** disks.
 
-- **Sıkıştırma yerinde ve çekirdeğin işi:** `BTRFS_IOC_DEFRAG_RANGE` sıkıştırma bayrağıyla; çekirdek
-  veriyi kendisi yeniden yazar, içerik uygulamadan geçmez. Ardından `fdatasync` ve `FIEMAP` ile
-  kapsamların gerçekten sıkışık olduğuna bakılır. Yöntemler: Zstd, Zlib, LZO.
-- **Geri açma** Mac'teki gibi: düz bir geçici dosyaya (`FS_NOCOMP_FL` bayraklı) yazılır, karşılaştırılır;
-  sahip, izin, ek bilgiler (veri ve sahipten sonra, yoksa çekirdek yetenek bilgisini siler) ve tarihler
-  kopyalanır; açık tutan program yoksa `renameat2(RENAME_EXCHANGE)` ile tek adımda yer değiştirir.
-  Doğrulamadan sonra `inotify` iki dosyayı izler (açma, yazma); `/proc` yer değiştirmeden hemen önce
-  bir kez daha, önbelleksiz taranır. Yer değiştikten sonraki kural Mac'teki gibi (2. bölüm, 7. adım).
-- **Atlananlar:** anlık görüntüyle (snapshot) ya da `cp --reflink` ile blok paylaşan dosyalar (yeniden
-  yazmak yer kaplar), `NOCOW` dosyalar (sanal diskler, veritabanları), değiştirilemez ya da
-  yalnızca-eklenir bayraklılar, açık tutulan dosyalar (`/proc/*/fd`).
-- **Boyutlar yaklaşık:** Btrfs dosya başına sıkışık boyutu söylemez; kazanç boş alanın değişiminden
-  dosyalara paylaştırılır, rakamların önünde `≈` durur. `Ölç` "N / M dosya sıkıştırılmış" yazar.
-- **Korunanlar:** `/proc`, `/sys`, `/dev`, `/run`, `/boot`, `/etc`, `/bin`, `/usr/bin`, `/tmp`,
-  `/var/log`, `/var/cache`, `/.snapshots`, takas dosyaları, çöp kutusu ve benzerleri.
-- **Paketler:** `RomRedux-Linux-x64.tar.gz`, `RomRedux-Linux-arm64.tar.gz`; içlerinde `RomRedux`
-  klasörü, `romredux.desktop`, simge, `OKU-BENI.txt`. .NET 10'un listesindeki dağıtımlar (Fedora 43/44,
-  openSUSE Leap 16, Ubuntu 22.04+, Debian 13, RHEL 8+…), glibc 2.27 ya da yenisi.
-- **Hafıza dosyası:** `~/.local/share/RomRedux/memory.json`. Sistem klasörleri için `sudo -E ./RomRedux`.
+- **Compression is in place and the kernel's job:** `BTRFS_IOC_DEFRAG_RANGE` with the compression flag; the kernel
+  rewrites the data itself, the content doesn't pass through the app. Then `fdatasync` and `FIEMAP` check that the
+  extents are really compressed. Methods: Zstd, Zlib, LZO.
+- **Decompressing** is as on the Mac: written to a plain temporary file (with the `FS_NOCOMP_FL` flag) and compared;
+  owner, permissions, extended attributes (after the data and owner, otherwise the kernel deletes the capability
+  info) and dates are copied; if no program holds it open it swaps in one step with `renameat2(RENAME_EXCHANGE)`.
+  After verifying, `inotify` watches both files (open, write); `/proc` is scanned once more, uncached, right before
+  the swap. The rule after the swap is as on the Mac (section 2, step 7).
+- **Skipped:** files that share blocks through a snapshot or `cp --reflink` (rewriting takes space), `NOCOW` files
+  (virtual disks, databases), immutable or append-only files, files held open (`/proc/*/fd`).
+- **Sizes are approximate:** Btrfs doesn't report a compressed size per file; the saving is shared out from the
+  change in free space, and the figures carry a `≈`. `Measure` shows "N / M files compressed".
+- **Protected:** `/proc`, `/sys`, `/dev`, `/run`, `/boot`, `/etc`, `/bin`, `/usr/bin`, `/tmp`, `/var/log`,
+  `/var/cache`, `/.snapshots`, swap files, the trash and the like.
+- **Packages:** `RomRedux-Linux-x64.tar.gz`, `RomRedux-Linux-arm64.tar.gz`; inside, the `RomRedux` folder,
+  `romredux.desktop`, an icon, `README.txt` (English) and `OKU-BENI.txt` (Turkish). The distributions on .NET 10's
+  list (Fedora 43/44, openSUSE Leap 16, Ubuntu 22.04+, Debian 13, RHEL 8+…), glibc 2.27 or newer.
+- **Memory file:** `~/.local/share/RomRedux/memory.json`. For system folders `sudo -E ./RomRedux`.
