@@ -119,6 +119,14 @@ public sealed class Memory
 
     string file = "";
 
+    /// <summary>
+    /// Set by the Mac and Linux app when it was started with sudo: the memory folder of the user who ran sudo, so the
+    /// administrator copy and the normal one keep one list and one history, and how to give a file written there back
+    /// to that user, who must still be able to change it afterwards.
+    /// </summary>
+    public static string? SharedFolder;
+    public static Action<string>? HandBack;
+
     public static Memory Load(string? file = null)
     {
         string path = file ?? Locate();
@@ -137,6 +145,7 @@ public sealed class Memory
             {
                 // Keep the unreadable file for the owner instead of overwriting it at the next save.
                 File.Copy(path, path + ".bad", true);
+                HandBack?.Invoke(path + ".bad");
             }
         }
         memory.Targets ??= [];
@@ -155,6 +164,7 @@ public sealed class Memory
             string temp = file + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(this, Options));
             File.Move(temp, file, true);
+            HandBack?.Invoke(file);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -189,7 +199,11 @@ public sealed class Memory
     {
         string name = $"{when:yyyyMMdd-HHmmss}-{action}", run = name;
         for (int n = 2; File.Exists(ReportFile(run)); n++) run = $"{name}-{n}";
-        report.Write(ReportFile(run));
+        if (report.Write(ReportFile(run)))
+        {
+            HandBack?.Invoke(System.IO.Path.GetDirectoryName(ReportFile(run))!);
+            HandBack?.Invoke(ReportFile(run));
+        }
         return run;
     }
 
@@ -227,6 +241,7 @@ public sealed class Memory
     /// </summary>
     static string Locate()
     {
+        if (SharedFolder != null) return System.IO.Path.Combine(SharedFolder, "memory.json");
         // On a Mac the program folder is inside the signed app, and on Linux it belongs to the system.
         string home = AppContext.BaseDirectory;
         string mine = System.IO.Path.Combine(home, DataFolder, Environment.MachineName);

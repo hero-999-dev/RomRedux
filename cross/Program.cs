@@ -18,6 +18,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        SudoUser.Share();
         args = Updater.AfterStart(args);
         if (args.Length >= 1 && args[0] == "--recompress")
         {
