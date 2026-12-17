@@ -36,12 +36,13 @@ sealed class App : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
-        RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        RequestedThemeVariant = Look.Variant(Memory.Load(null).Theme);
         Name = "RomRedux";
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
+        Look.Dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new MainWindow();
         base.OnFrameworkInitializationCompleted();
     }

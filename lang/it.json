@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Selezionate: {0} cartelle · {1} · risparmio stimato ≈ {2}",
  "İşaretlileri korunanlara al": "Aggiungi selezionate a Protetti",
  "İşaretlileri listeye ekle": "Aggiungi selezionate all'elenco",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Operazione in corso. Fermarla e chiudere?\n\nI file completati restano come sono; non resteranno file a metà."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Operazione in corso. Fermarla e chiudere?\n\nI file completati restano come sono; non resteranno file a metà.",
+ "geri konuldu: {0}": "ripristinato: {0}",
+ "silindi: {0}": "eliminato: {0}",
+ "disk dolu": "disco pieno",
+ "disk salt okunur": "disco di sola lettura",
+ "kilitli": "bloccato",
+ "silinebilir ya da seyrek": "eliminabile o sparse",
+ "Duraklat": "Pausa",
+ "Devam et": "Riprendi",
+ "Duraklatıldı": "In pausa",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Premi Riprendi per continuare da dove si è fermato.",
+ "Tema:": "Tema:",
+ "Sistem": "Sistema",
+ "Açık": "Chiaro",
+ "Koyu": "Scuro",
+ "Yeni tema bir sonraki açılışta gelir.": "Il nuovo tema sarà applicato al prossimo avvio.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "Il nuovo tema si applica alla riapertura di RomRedux. Riaprire ora?"
 }

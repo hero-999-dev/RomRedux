@@ -162,6 +162,8 @@ machines on 2026-12-14; they have not been used on real user folders yet.
   name it and ask before starting; the most space is freed with the program closed.
 - For protected folders like Program Files the app has a `Restart as administrator` button.
 - `Stop` is safe: every file is either finished or not touched at all.
+- `Pause` holds a run after the files already in hand; `Resume` goes on from there. Paused time is not counted.
+- `Theme:` at the bottom picks System, Light or Dark; it applies when the app reopens.
 - `Decompress` checks there is room on the drive first (space needed + 512 MB); if not, it doesn't start.
 - While a run is going the app runs at low priority and leaves two cores free; the computer stays usable.
 

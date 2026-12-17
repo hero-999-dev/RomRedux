@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Markiert: {0} Ordner · {1} · geschätzter Gewinn ≈ {2}",
  "İşaretlileri korunanlara al": "Markierte schützen",
  "İşaretlileri listeye ekle": "Markierte zur Liste hinzufügen",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Ein Vorgang läuft. Anhalten und schließen?\n\nBereits fertige Dateien bleiben unverändert, es gibt keine halben Dateien."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Ein Vorgang läuft. Anhalten und schließen?\n\nBereits fertige Dateien bleiben unverändert, es gibt keine halben Dateien.",
+ "geri konuldu: {0}": "zurückgelegt: {0}",
+ "silindi: {0}": "gelöscht: {0}",
+ "disk dolu": "Datenträger voll",
+ "disk salt okunur": "Datenträger schreibgeschützt",
+ "kilitli": "gesperrt",
+ "silinebilir ya da seyrek": "entfernbar oder sparse",
+ "Duraklat": "Pausieren",
+ "Devam et": "Fortsetzen",
+ "Duraklatıldı": "Pausiert",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Mit „Fortsetzen“ geht es dort weiter, wo es aufgehört hat.",
+ "Tema:": "Design:",
+ "Sistem": "System",
+ "Açık": "Hell",
+ "Koyu": "Dunkel",
+ "Yeni tema bir sonraki açılışta gelir.": "Das neue Design gilt beim nächsten Start.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "Das neue Design gilt nach einem Neustart von RomRedux. Jetzt neu starten?"
 }

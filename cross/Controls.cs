@@ -73,12 +73,12 @@ sealed class Table : Grid
         var top = new Border
         {
             Child = header,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xD9, 0xDE)),
+            BorderBrush = Look.Line,
             BorderThickness = new Thickness(0, 0, 0, 1),
         };
         inner.Children.Add(top);
         SetRow(List, 1);
-        List.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD5, 0xD9, 0xDE));
+        List.BorderBrush = Look.Line;
         List.BorderThickness = new Thickness(1, 0, 1, 1);
         inner.Children.Add(List);
     }
@@ -178,11 +178,11 @@ sealed class TableRow(object tag, Grid view, TextBlock[] cells, CheckBox? check)
 /// <summary>One row per disk: name, a bar of how full it is, free and total space.</summary>
 sealed class DiskPanel : StackPanel
 {
-    static readonly IBrush Back = new SolidColorBrush(Color.FromRgb(0xE3, 0xE6, 0xEA));
+    static IBrush Back => Look.BarBack;
     static readonly IBrush Blue = new SolidColorBrush(Color.FromRgb(0x2F, 0x7D, 0xE1));
     static readonly IBrush Amber = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E));
     static readonly IBrush Red = new SolidColorBrush(Color.FromRgb(0xD6, 0x45, 0x45));
-    static readonly IBrush Dark = new SolidColorBrush(Color.FromRgb(0x30, 0x36, 0x3D));
+    static IBrush Dark => Look.BarText;
 
     public void Reload()
     {

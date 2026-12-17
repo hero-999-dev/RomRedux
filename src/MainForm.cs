@@ -19,7 +19,7 @@ public sealed class MainForm : Form
     readonly Memory memory;
     readonly bool elevated;
     readonly DiskPanel disks = new() { Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 0, 3, 6) };
-    readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    readonly TabControl tabs = new ThemedTabs { Dock = DockStyle.Fill };
     readonly ListView targets = new() { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false, AllowDrop = true };
     readonly TreeView history = new() { Dock = DockStyle.Fill, HideSelection = false };
     readonly ListView suggestions = new() { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false };
@@ -35,7 +35,7 @@ public sealed class MainForm : Form
     readonly TextBox result = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = SystemColors.Window };
     readonly System.Windows.Forms.Timer tick = new() { Interval = 200 };
     readonly List<Button> idleButtons = [];
-    readonly Button stop, stopScan;
+    readonly Button stop, stopScan, pause;
 
     Engine? engine;
     CancellationTokenSource? cts;
@@ -67,7 +67,8 @@ public sealed class MainForm : Form
 
         stop = Btn(L.T("Durdur"), StopRun, idleOnly: false);
         stopScan = Btn(L.T("Durdur"), StopRun, idleOnly: false);
-        stop.Enabled = stopScan.Enabled = false;
+        pause = Btn(L.T("Duraklat"), TogglePause, idleOnly: false);
+        stop.Enabled = stopScan.Enabled = pause.Enabled = false;
         scanStatus.ForeColor = SystemColors.GrayText;
         currentFile.ForeColor = SystemColors.GrayText;
 
@@ -160,7 +161,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             MaximumSize = new Size(520, 0),   // long languages wrap here, so the button keeps its place
             Margin = new Padding(0, 8, 10, 0),
-            ForeColor = Color.FromArgb(0x8A, 0x5A, 0x00),
+            ForeColor = Theme.Warn,
         });
         strip.Controls.Add(Btn(L.T("Yönetici olarak yeniden başlat"), RestartAsAdmin));
         return strip;
@@ -169,7 +170,7 @@ public sealed class MainForm : Form
     // ---------------------------------------------------------------- update
 
     readonly FlowLayoutPanel updateStrip = Bar();
-    readonly Label updateText = new() { AutoSize = true, Margin = new Padding(0, 8, 10, 0), ForeColor = Color.FromArgb(0x1F, 0x5F, 0x9E) };
+    readonly Label updateText = new() { AutoSize = true, Margin = new Padding(0, 8, 10, 0), ForeColor = Theme.Link };
     Release? offered;
     bool updating;
 
@@ -206,10 +207,46 @@ public sealed class MainForm : Form
         language.SelectedIndex = Array.FindIndex(L.Languages, l => l.Code == L.Code);
         language.SelectedIndexChanged += (_, _) => ChangeLanguage(language);
         bar.Controls.Add(language);
+        bar.Controls.Add(new Label { Text = L.T("Tema:"), AutoSize = true, Margin = new Padding(12, 8, 4, 0) });
+        var theme = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Margin = new Padding(0, 4, 0, 0) };
+        foreach (var (_, name) in Theme.Choices) theme.Items.Add(L.T(name));
+        theme.Width = Theme.Choices.Max(c => TextRenderer.MeasureText(L.T(c.Name), Font).Width) + SystemInformation.VerticalScrollBarWidth + 16;
+        theme.SelectedIndex = Math.Max(0, Array.FindIndex(Theme.Choices, c => c.Code == memory.Theme));
+        theme.SelectedIndexChanged += (_, _) => ChangeTheme(theme);
+        bar.Controls.Add(theme);
         return bar;
     }
 
     readonly Label checkNote = new() { AutoSize = true, Margin = new Padding(4, 8, 0, 0), ForeColor = SystemColors.GrayText };
+
+    /// <summary>Like the language: kept at once, shown from the next start, which the window offers now.</summary>
+    void ChangeTheme(ComboBox box)
+    {
+        string code = Theme.Choices[box.SelectedIndex].Code;
+        if (code == memory.Theme) return;
+        memory.Theme = code;
+        memory.Save();
+        OfferRestart(L.T("Yeni tema bir sonraki açılışta gelir."), L.T("Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?"));
+    }
+
+    void OfferRestart(string later, string question)
+    {
+        if (busy)
+        {
+            Tell(later);
+            return;
+        }
+        if (!Ask(question)) return;
+        try
+        {
+            Updater.Restart(updated: false);
+            Close();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Tell(later);
+        }
+    }
 
     /// <summary>The new language is kept at once and shown from the next start; the window offers that start now.</summary>
     void ChangeLanguage(ComboBox box)
@@ -356,6 +393,7 @@ public sealed class MainForm : Form
         compress.Font = new Font(Font, FontStyle.Bold);
         bar.Controls.Add(compress);
         bar.Controls.Add(Btn(L.T("Geri aç"), () => Decompress(CheckedPaths())));
+        bar.Controls.Add(pause);
         bar.Controls.Add(stop);
 
         targets.Columns.Add(L.T("Klasör / dosya"), 340);
@@ -470,6 +508,7 @@ public sealed class MainForm : Form
 
     protected override void OnLoad(EventArgs e)
     {
+        Theme.Apply(this);
         base.OnLoad(e);
         disks.Reload();
         tick.Start();
@@ -511,6 +550,7 @@ public sealed class MainForm : Form
     {
         if (++ticks % 25 == 0) disks.Reload();
         if (!busy || engine is not { } eng) return;
+        pause.Enabled = eng.Working && stop.Enabled;
         if (!eng.Working)
         {
             progressText.Text = L.F("{0} · {1:N0} dosya", L.T(eng.Phase), eng.ScannedFiles);
@@ -524,8 +564,9 @@ public sealed class MainForm : Form
         string left = done > 0 && done < total && spent.TotalSeconds >= 3
             ? L.T(" · kalan ~") + Fmt.Duration(TimeSpan.FromSeconds(spent.TotalSeconds * (total - done) / done))
             : "";
-        progressText.Text = L.F("{0} · {1} · {2} / {3} · {4:N0} / {5:N0} dosya · geçen {6}{7}", L.T(eng.Phase), Fmt.Percent(done, total), Fmt.Bytes(done), Fmt.Bytes(total), eng.DoneFiles, eng.TotalFiles, Fmt.Duration(spent), left);
-        currentFile.Text = eng.CurrentFile;
+        if (eng.Paused) left = "";
+        progressText.Text = L.F("{0} · {1} · {2} / {3} · {4:N0} / {5:N0} dosya · geçen {6}{7}", eng.Paused ? L.T("Duraklatıldı") : L.T(eng.Phase), Fmt.Percent(done, total), Fmt.Bytes(done), Fmt.Bytes(total), eng.DoneFiles, eng.TotalFiles, Fmt.Duration(spent), left);
+        currentFile.Text = eng.Paused ? L.T("Kaldığı dosyadan devam etmek için Devam et'e bas.") : eng.CurrentFile;
     }
 
     // ---------------------------------------------------------------- the list
@@ -641,7 +682,16 @@ public sealed class MainForm : Form
     void StopRun()
     {
         cts?.Cancel();
-        stop.Enabled = stopScan.Enabled = false;
+        stop.Enabled = stopScan.Enabled = pause.Enabled = false;
+    }
+
+    /// <summary>Pauses a compress or decompress run after the files in hand, or lets it go on.</summary>
+    void TogglePause()
+    {
+        if (engine is not { } eng || !busy) return;
+        if (eng.Paused) eng.Resume(); else eng.Pause();
+        pause.Text = eng.Paused ? L.T("Devam et") : L.T("Duraklat");
+        OnTick(null, EventArgs.Empty);
     }
 
     void SetBusy(bool on)
@@ -650,6 +700,8 @@ public sealed class MainForm : Form
         foreach (Button button in idleButtons) button.Enabled = !on;
         algorithm.Enabled = !on;
         stop.Enabled = stopScan.Enabled = on;
+        pause.Enabled = false;
+        pause.Text = L.T("Duraklat");
         progress.Style = on ? ProgressBarStyle.Marquee : ProgressBarStyle.Blocks;
         if (on) progress.Value = 0; else currentFile.Text = "";
     }
@@ -700,6 +752,7 @@ public sealed class MainForm : Form
             problem = e.Message;
         }
         watch.Stop();
+        TimeSpan took = watch.Elapsed - eng.PausedTime;
 
         if (results != null)
         {
@@ -730,7 +783,7 @@ public sealed class MainForm : Form
                         Changed = r.Changed,
                         Skipped = r.Skipped,
                         Failed = r.Failed,
-                        Seconds = Math.Round(watch.Elapsed.TotalSeconds / results.Count, 1),
+                        Seconds = Math.Round(took.TotalSeconds / results.Count, 1),
                         Cancelled = eng.Cancelled,
                     });
                 }
@@ -740,7 +793,7 @@ public sealed class MainForm : Form
                 memory.Save();
                 FillHistory();
                 FillSuggestions();
-                result.Text = Summary(action, results, eng, watch.Elapsed, report);
+                result.Text = Summary(action, results, eng, took, report);
             }
         }
         else
@@ -927,8 +980,8 @@ public sealed class MainForm : Form
             : changed < 50 ? L.F("Kısmen: 14 günde %{0}'i değişti, o kısım geri açılır", changed)
             : L.F("Önerilmez: 14 günde %{0}'i değişti, kazanç kalmaz", changed);
         Color color = changed < 20 ? SystemColors.WindowText
-            : changed < 50 ? Color.FromArgb(0x8A, 0x5A, 0x00)
-            : Color.FromArgb(0xB0, 0x3A, 0x1E);
+            : changed < 50 ? Theme.Warn
+            : Theme.Bad;
         if (changed < 50 && !elevated && AdminFolders.Any(f => s.Path.StartsWith(f + '\\', StringComparison.OrdinalIgnoreCase)))
             text += L.T(", yönetici olarak açınca");
         if (changed < 20 && s.OnDisk < s.Logical - s.Logical / 50) text += L.T(", bir kısmı zaten sıkıştırılmış");
@@ -1069,7 +1122,7 @@ public sealed class MainForm : Form
 
     // Stands in for a node's children until the node is opened: a report is read only when someone looks at it.
     static readonly object Pending = new();
-    static readonly Color FailedColor = Color.FromArgb(0xB0, 0x3A, 0x1E);
+    static Color FailedColor => Theme.Bad;
 
     /// <summary>One line per run, newest first; a run opens into its report. Runs that were open stay open.</summary>
     void FillHistory()

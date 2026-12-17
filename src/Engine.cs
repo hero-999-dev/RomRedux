@@ -98,6 +98,39 @@ public sealed class Engine
     public readonly ConcurrentQueue<string> Errors = new();
     public readonly Stopwatch Work = new();
 
+    // Pause: the threads finish the file in hand and wait before the next one; Stop still works while paused.
+    readonly ManualResetEventSlim go = new(true);
+    readonly Stopwatch pausedFor = new();
+    readonly object pauseLock = new();
+    bool inRun;
+
+    public bool Paused => !go.IsSet;
+
+    /// <summary>How long the run stood paused, to leave out of its duration.</summary>
+    public TimeSpan PausedTime => pausedFor.Elapsed;
+
+    public void Pause()
+    {
+        lock (pauseLock)
+        {
+            if (!go.IsSet || !inRun) return;
+            go.Reset();
+            Work.Stop();
+            pausedFor.Start();
+        }
+    }
+
+    public void Resume()
+    {
+        lock (pauseLock)
+        {
+            if (go.IsSet) return;
+            pausedFor.Stop();
+            if (inRun) Work.Start();
+            go.Set();
+        }
+    }
+
     /// <summary>A scanned folder is offered only when its estimated gain reaches this many bytes.</summary>
     public long MinGain = 200L << 20;
 
@@ -395,6 +428,7 @@ public sealed class Engine
         TotalFiles = work.Count;
         Phase = phase;
         Working = true;
+        lock (pauseLock) inRun = true;
         Work.Restart();
 
         // Where the system cannot tell a file's own new size (Linux), the gain is what the disks gained.
@@ -411,6 +445,7 @@ public sealed class Engine
         {
             Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = ct }, item =>
             {
+                go.Wait(ct);
                 CurrentFile = item.Path;
                 TargetResult r = results[item.Target];
                 Outcome outcome;
@@ -452,6 +487,12 @@ public sealed class Engine
         finally
         {
             try { me.PriorityClass = before; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            lock (pauseLock)
+            {
+                inRun = false;
+                pausedFor.Stop();
+                go.Set();
+            }
             Work.Stop();
             if (freeBefore != null) ShareFreed(freeBefore, results);
             foreach (TargetResult r in results) r.DiskAfter = r.DiskBefore + r.Delta;

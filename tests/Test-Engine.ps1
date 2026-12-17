@@ -109,6 +109,36 @@ $threw = $false
 try { [RomRedux.Engine]::new($null).Suggest($c.Token, $scratch) | Out-Null } catch { $threw = $_.Exception.InnerException -is [OperationCanceledException] }
 Check 'a stopped scan is reported' $threw
 
+'--- pause'
+$pd = "$t\pause"; New-Item -ItemType Directory -Force $pd | Out-Null
+1..60 | ForEach-Object { Set-Content "$pd\f$_.txt" (('pause test line ' * 4000)) }
+Add-Type -ReferencedAssemblies "$t\bin\RomRedux.dll", System.Collections, System.Runtime -TypeDefinition 'public static class PauseRun { public static System.Threading.Tasks.Task<object> Start(RomRedux.Engine e, string[] t, System.Threading.CancellationToken ct) => System.Threading.Tasks.Task.Run<object>(() => e.Compress(t, RomRedux.Algorithm.Lzx, ct)); }'
+$pe = [RomRedux.Engine]::new($null)
+$pe.Pause()
+Check 'pause before a run does nothing' (-not $pe.Paused)
+$job = [PauseRun]::Start($pe, [string[]]@($pd), $none)
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while (-not $pe.Working -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 5 }
+$pe.Pause()
+Start-Sleep -Milliseconds 300
+$held = $pe.DoneFiles; Start-Sleep -Milliseconds 700
+Check "a paused run stops taking files ($held of 60 done while paused)" ($pe.Paused -and $pe.DoneFiles -eq $held -and -not $job.IsCompleted)
+$pe.Resume()
+$null = $job.Wait(60000)
+$pr = $job.Result
+Check 'a resumed run finishes every file' ($job.IsCompleted -and $pr[0].Files -eq 60 -and $pr[0].Failed -eq 0)
+Check 'paused time is counted apart' ($pe.PausedTime.TotalMilliseconds -ge 900 -and -not $pe.Paused)
+$pc = [Threading.CancellationTokenSource]::new()
+$pe2 = [RomRedux.Engine]::new($null)
+[RomRedux.Engine]::new($null).Decompress([string[]]@($pd), $none) | Out-Null
+$job2 = [PauseRun]::Start($pe2, [string[]]@($pd), $pc.Token)
+$sw.Restart(); while (-not $pe2.Working -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 5 }
+$pe2.Pause(); Start-Sleep -Milliseconds 200; $pc.Cancel()
+$stopped = $false; try { $null = $job2.Wait(20000) } catch { $stopped = $true }
+Check 'stop works while paused' ($stopped -or $job2.IsCompleted)
+Check 'a stopped paused run is no longer paused' (-not $pe2.Paused)
+[RomRedux.Engine]::new($null).Decompress([string[]]@($pd), $none) | Out-Null
+
 '--- stopped before the start'
 $c = [Threading.CancellationTokenSource]::new(); $c.Cancel()
 $threw = $false

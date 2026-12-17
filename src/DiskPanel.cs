@@ -74,14 +74,14 @@ public sealed class DiskPanel : Control
                     : used >= 0.85 ? Color.FromArgb(0xE0, 0x8A, 0x1E)
                     : Color.FromArgb(0x2F, 0x7D, 0xE1);
                 using (GraphicsPath back = Rounded(bar, bar.Height / 2))
-                using (var backBrush = new SolidBrush(Color.FromArgb(0xE3, 0xE6, 0xEA)))
+                using (var backBrush = new SolidBrush(Theme.BarBack))
                     g.FillPath(backBrush, back);
                 var usedRect = new Rectangle(bar.X, bar.Y, Math.Max(bar.Height, (int)(bar.Width * used)), bar.Height);
                 using (GraphicsPath front = Rounded(usedRect, bar.Height / 2))
                 using (var frontBrush = new SolidBrush(fill))
                     g.FillPath(frontBrush, front);
                 TextRenderer.DrawText(g, L.F("{0} dolu", Fmt.Pct(used * 100)), Font, bar,
-                    used > 0.55 ? Color.White : Color.FromArgb(0x30, 0x36, 0x3D),
+                    used > 0.55 ? Color.White : Theme.BarText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
