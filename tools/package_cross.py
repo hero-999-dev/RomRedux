@@ -182,6 +182,56 @@ Microsoft'un .NET 10 için desteklediği sürümler macOS 15, 26 ve 27; dosyalar
 12–14'te açılabilir ama orada denenmedi.
 """
 
+MAC_README_EN = """RomRedux {ver} · macOS ({chip})
+
+1. Drag RomRedux.app from this folder into your Applications folder.
+2. RomRedux has no Apple developer signature, so on first launch macOS may say the app "is damaged and
+   can't be opened" or "cannot be verified". The app is not damaged.
+   Open Terminal and run these two lines:
+
+       xattr -dr com.apple.quarantine /Applications/RomRedux.app
+       codesign --force --deep -s - /Applications/RomRedux.app
+
+   The first removes the "downloaded from the internet" mark; the second signs the app locally on this Mac.
+   RomRedux then opens normally. Later updates come from inside the app; these steps are needed only once.
+3. Run the self-test first; it touches only files it writes itself (romredux-selftest in your home folder):
+
+       /Applications/RomRedux.app/Contents/MacOS/RomRedux --selftest
+
+   It must end with "SONUÇ: hepsi tuttu." (Turkish for "all checks held"). If it does not, do not use it on
+   real folders, and keep the output.
+4. For programs in the Applications folder: in System Settings > Privacy & Security, allow RomRedux under
+   App Management and Full Disk Access.
+
+Works only on APFS disks. Skips files in iCloud, locked and cloned files, and files over 2 GB.
+Microsoft supports .NET 10 on macOS 15, 26 and 27; the files need at least macOS {minos} and may open on
+12–14, but were not tried there.
+"""
+
+LINUX_README_EN = """RomRedux {ver} · Linux ({chip})
+
+Works only on Btrfs disks (Fedora, openSUSE, and distributions installed with Btrfs). ext4 and xfs have no
+file compression; RomRedux does not accept folders on them.
+
+To run:
+
+    tar xzf RomRedux-Linux-{chip}.tar.gz
+    cd RomRedux
+    ./RomRedux
+
+Run the self-test first; it touches only files it writes itself (romredux-selftest in your home folder):
+
+    ./RomRedux --selftest
+
+It must end with "SONUÇ: hepsi tuttu." (Turkish for "all checks held"). If it does not, do not use it on
+real folders, and keep the output.
+
+To add it to the menu: replace the two paths in romredux.desktop with this folder's location and copy the
+file into ~/.local/share/applications/.
+
+For system folders such as /usr and /opt: sudo -E ./RomRedux
+"""
+
 LINUX_README = """RomRedux {ver} · Linux ({chip})
 
 Yalnızca Btrfs disklerde çalışır (Fedora, openSUSE ve kurulumda Btrfs seçilmiş dağıtımlar). ext4 ve xfs dosya
@@ -247,11 +297,13 @@ def main():
                 add_bytes(tar, app + "/PkgInfo", b"APPL????")
                 add_bytes(tar, app + "/Resources/RomRedux.icns", icon)
                 add_bytes(tar, "OKU-BENI.txt", MAC_README.format(ver=ver, chip=chip, minos=minos).encode("utf-8"))
+                add_bytes(tar, "README.txt", MAC_README_EN.format(ver=ver, chip=chip, minos=minos).encode("utf-8"))
             else:
                 add_tree(tar, folder, "RomRedux", {"RomRedux", "createdump"})
                 add_bytes(tar, "RomRedux/RomRedux.png", png)
                 add_bytes(tar, "RomRedux/romredux.desktop", DESKTOP.encode("utf-8"))
                 add_bytes(tar, "RomRedux/OKU-BENI.txt", LINUX_README.format(ver=ver, chip=rid.split("-")[1]).encode("utf-8"))
+                add_bytes(tar, "RomRedux/README.txt", LINUX_README_EN.format(ver=ver, chip=rid.split("-")[1]).encode("utf-8"))
         shutil.rmtree(folder)
         print(f"   {os.path.basename(archive)} · {os.path.getsize(archive) / 1e6:.1f} MB")
     return 0
