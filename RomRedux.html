@@ -52,6 +52,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .hero .get a { display: inline-block; background: #fff; color: #16324f; font-weight: 700; text-decoration: none; border-radius: 8px; padding: 9px 20px; }
 .hero .get a:hover, .hero .get a:focus-visible { background: #dbe8f8; }
 .hero .get span { font-size: 14px; color: #dbe8f8; }
+.hero .macnote { margin-top: 12px; font-size: 13px; color: #dbe8f8; line-height: 1.7; }
+.hero .macnote code { word-break: break-all; }
 
 /* nav */
 nav { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -215,6 +217,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
         yerde kalır ve programlar onları eskisi gibi açar; yalnızca diskte kapladıkları yer azalır.</p>
       <div class="tags"><span>Windows 10 / 11</span><span>NTFS</span><span>C# WinForms · .NET 10</span><span>macOS · Linux</span><span>çevrimdışı çalışır</span></div>
       <div class="get"><a href="https://github.com/hero-999-dev/RomRedux/releases/latest">İndir</a><span>Windows, macOS ve Linux paketleri GitHub'daki son sürümde. Uygulama sonraki sürümleri kendisi bulur.</span></div>
+      <p class="macnote">macOS "hasarlı" derse uygulama bozuk değildir, yalnızca Apple imzası yoktur. <code>RomRedux.app</code>'i Uygulamalar'a sürükle, Terminal'de bir kez çalıştır:<br><code>xattr -dr com.apple.quarantine /Applications/RomRedux.app</code><br><code>codesign --force --deep -s - /Applications/RomRedux.app</code></p>
     </div>
   </div>
 </header>
