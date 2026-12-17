@@ -109,6 +109,8 @@ public sealed class Memory
     public string Algorithm { get; set; } = nameof(RomRedux.Algorithm.Lzx);
     /// <summary>The window's language, a code from L.Languages; empty follows the system.</summary>
     public string Language { get; set; } = "";
+    /// <summary>Light or dark: "" follows the system, "light", "dark".</summary>
+    public string Theme { get; set; } = "";
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];

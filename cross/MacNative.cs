@@ -82,9 +82,9 @@ static class Native
         if (!st.Regular) return L.N("dosya değil");
         if (st.Links > 1) return L.N("sabit bağlantılı");
         if ((st.Flags & SF_DATALESS) != 0) return L.N("iCloud'da, diskte değil");
-        if ((st.Flags & Locked) != 0) return "kilitli";
+        if ((st.Flags & Locked) != 0) return L.N("kilitli");
         if ((ext & EF_MAY_SHARE_BLOCKS) != 0) return L.N("klon, blokları paylaşılıyor");
-        if ((ext & (EF_IS_PURGEABLE | EF_IS_SPARSE)) != 0) return "silinebilir ya da seyrek";
+        if ((ext & (EF_IS_PURGEABLE | EF_IS_SPARSE)) != 0) return L.N("silinebilir ya da seyrek");
         if (st.Size > MaxSize) return L.N("2 GB'tan büyük");
         return null;
     }

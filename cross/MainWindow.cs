@@ -15,9 +15,9 @@ sealed class MainWindow : Window
 {
     const string AppTitle = "RomRedux";
 
-    static readonly IBrush Gray = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x7A));
-    static readonly IBrush Amber = new SolidColorBrush(Color.FromRgb(0x8A, 0x5A, 0x00));
-    static readonly IBrush FailedColor = new SolidColorBrush(Color.FromRgb(0xB0, 0x3A, 0x1E));
+    static IBrush Gray => Look.Gray;
+    static IBrush Amber => Look.Warn;
+    static IBrush FailedColor => Look.Bad;
 
     readonly Memory memory;
     readonly bool elevated = Platform.Elevated;
@@ -41,7 +41,7 @@ sealed class MainWindow : Window
     readonly TextBox result = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 124 };
     readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
     readonly List<Button> idleButtons = [];
-    readonly Button stop, stopScan;
+    readonly Button stop, stopScan, pause;
 
     Engine? engine;
     CancellationTokenSource? cts;
@@ -69,7 +69,8 @@ sealed class MainWindow : Window
 
         stop = Btn(L.T("Durdur"), StopRun, idleOnly: false);
         stopScan = Btn(L.T("Durdur"), StopRun, idleOnly: false);
-        stop.IsEnabled = stopScan.IsEnabled = false;
+        pause = Btn(L.T("Duraklat"), TogglePause, idleOnly: false);
+        stop.IsEnabled = stopScan.IsEnabled = pause.IsEnabled = false;
         scanStatus.Foreground = Gray;
         currentFile.Foreground = Gray;
 
@@ -165,7 +166,7 @@ sealed class MainWindow : Window
 
     // ---------------------------------------------------------------- update
 
-    static readonly IBrush Blue = new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0x9E));
+    static IBrush Blue => Look.Link;
     readonly WrapPanel updateStrip = Bar();
     readonly TextBlock updateText = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 6), FontWeight = FontWeight.Bold, Foreground = Blue, TextWrapping = TextWrapping.Wrap, MaxWidth = 560 };
     Release? offered;
@@ -206,10 +207,46 @@ sealed class MainWindow : Window
         };
         language.SelectionChanged += (_, _) => _ = ChangeLanguage(language);
         bar.Children.Add(language);
+        bar.Children.Add(new TextBlock { Text = L.T("Tema:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 6) });
+        var theme = new ComboBox
+        {
+            ItemsSource = Look.Choices.Select(c => L.T(c.Name)).ToArray(),
+            SelectedIndex = Math.Max(0, Array.FindIndex(Look.Choices, c => c.Code == memory.Theme)),
+            MinWidth = 110,
+            Margin = new Thickness(0, 0, 0, 6),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        theme.SelectionChanged += (_, _) => _ = ChangeTheme(theme);
+        bar.Children.Add(theme);
         return bar;
     }
 
     readonly TextBlock checkNote = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6), Foreground = Gray, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
+
+    /// <summary>Like the language: kept at once, shown from the next start, which the window offers now.</summary>
+    async Task ChangeTheme(ComboBox box)
+    {
+        if (box.SelectedIndex < 0) return;
+        string code = Look.Choices[box.SelectedIndex].Code;
+        if (code == memory.Theme) return;
+        memory.Theme = code;
+        memory.Save();
+        if (busy)
+        {
+            await Tell(L.T("Yeni tema bir sonraki açılışta gelir."));
+            return;
+        }
+        if (!await Ask(L.T("Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?"))) return;
+        try
+        {
+            Updater.Restart(updated: false);
+            Close();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            await Tell(L.T("Yeni tema bir sonraki açılışta gelir."));
+        }
+    }
 
     /// <summary>The new language is kept at once and shown from the next start; the window offers that start now.</summary>
     async Task ChangeLanguage(ComboBox box)
@@ -353,6 +390,7 @@ sealed class MainWindow : Window
         bar.Children.Add(algorithm);
         bar.Children.Add(Btn(L.T("Sıkıştır"), () => _ = Start("compress"), bold: true));
         bar.Children.Add(Btn(L.T("Geri aç"), () => _ = Decompress(CheckedPaths())));
+        bar.Children.Add(pause);
         bar.Children.Add(stop);
 
         DragDrop.SetAllowDrop(targets, true);
@@ -451,6 +489,7 @@ sealed class MainWindow : Window
     {
         if (++ticks % 25 == 0) disks.Reload();
         if (!busy || engine is not { } eng) return;
+        pause.IsEnabled = eng.Working && stop.IsEnabled;
         if (!eng.Working)
         {
             progressText.Text = L.F("{0} · {1:N0} dosya", L.T(eng.Phase), eng.ScannedFiles);
@@ -464,8 +503,9 @@ sealed class MainWindow : Window
         string left = done > 0 && done < total && spent.TotalSeconds >= 3
             ? L.T(" · kalan ~") + Fmt.Duration(TimeSpan.FromSeconds(spent.TotalSeconds * (total - done) / done))
             : "";
-        progressText.Text = L.F("{0} · {1} · {2} / {3} · {4:N0} / {5:N0} dosya · geçen {6}{7}", L.T(eng.Phase), Fmt.Percent(done, total), Fmt.Bytes(done), Fmt.Bytes(total), eng.DoneFiles, eng.TotalFiles, Fmt.Duration(spent), left);
-        currentFile.Text = eng.CurrentFile;
+        if (eng.Paused) left = "";
+        progressText.Text = L.F("{0} · {1} · {2} / {3} · {4:N0} / {5:N0} dosya · geçen {6}{7}", eng.Paused ? L.T("Duraklatıldı") : L.T(eng.Phase), Fmt.Percent(done, total), Fmt.Bytes(done), Fmt.Bytes(total), eng.DoneFiles, eng.TotalFiles, Fmt.Duration(spent), left);
+        currentFile.Text = eng.Paused ? L.T("Kaldığı dosyadan devam etmek için Devam et'e bas.") : eng.CurrentFile;
     }
 
     // ---------------------------------------------------------------- the list
@@ -567,7 +607,16 @@ sealed class MainWindow : Window
     void StopRun()
     {
         cts?.Cancel();
-        stop.IsEnabled = stopScan.IsEnabled = false;
+        stop.IsEnabled = stopScan.IsEnabled = pause.IsEnabled = false;
+    }
+
+    /// <summary>Pauses a compress or decompress run after the files in hand, or lets it go on.</summary>
+    void TogglePause()
+    {
+        if (engine is not { } eng || !busy) return;
+        if (eng.Paused) eng.Resume(); else eng.Pause();
+        pause.Content = eng.Paused ? L.T("Devam et") : L.T("Duraklat");
+        OnTick(null, EventArgs.Empty);
     }
 
     void SetBusy(bool on)
@@ -576,6 +625,8 @@ sealed class MainWindow : Window
         foreach (Button button in idleButtons) button.IsEnabled = !on;
         algorithm.IsEnabled = !on;
         stop.IsEnabled = stopScan.IsEnabled = on;
+        pause.IsEnabled = false;
+        pause.Content = L.T("Duraklat");
         progress.IsIndeterminate = on;
         if (on) progress.Value = 0; else currentFile.Text = "";
     }
@@ -625,6 +676,7 @@ sealed class MainWindow : Window
             problem = e.Message;
         }
         watch.Stop();
+        TimeSpan took = watch.Elapsed - eng.PausedTime;
         // A copy a crash of the window would have left is cleared now, not at the next start.
         List<string> recovered = action == "measure" ? [] : Platform.Recover();
 
@@ -657,7 +709,7 @@ sealed class MainWindow : Window
                         Changed = r.Changed,
                         Skipped = r.Skipped,
                         Failed = r.Failed,
-                        Seconds = Math.Round(watch.Elapsed.TotalSeconds / results.Count, 1),
+                        Seconds = Math.Round(took.TotalSeconds / results.Count, 1),
                         Cancelled = eng.Cancelled,
                     });
                 }
@@ -667,7 +719,7 @@ sealed class MainWindow : Window
                 memory.Save();
                 FillHistory();
                 FillSuggestions();
-                result.Text = Summary(action, results, eng, watch.Elapsed, report);
+                result.Text = Summary(action, results, eng, took, report);
             }
         }
         else

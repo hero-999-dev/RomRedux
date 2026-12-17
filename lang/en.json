@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Checked: {0} folders · {1} · estimated saving ≈ {2}",
  "İşaretlileri korunanlara al": "Add checked to Protected",
  "İşaretlileri listeye ekle": "Add checked to list",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "An operation is running. Stop it and close?\n\nFinished files stay as they are; no file is left half-done."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "An operation is running. Stop it and close?\n\nFinished files stay as they are; no file is left half-done.",
+ "geri konuldu: {0}": "put back: {0}",
+ "silindi: {0}": "deleted: {0}",
+ "disk dolu": "disk full",
+ "disk salt okunur": "disk is read-only",
+ "kilitli": "locked",
+ "silinebilir ya da seyrek": "purgeable or sparse",
+ "Duraklat": "Pause",
+ "Devam et": "Resume",
+ "Duraklatıldı": "Paused",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Press Resume to go on from where it stopped.",
+ "Tema:": "Theme:",
+ "Sistem": "System",
+ "Açık": "Light",
+ "Koyu": "Dark",
+ "Yeni tema bir sonraki açılışta gelir.": "The new theme will apply the next time RomRedux opens.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "The new theme applies when RomRedux reopens. Reopen it now?"
 }

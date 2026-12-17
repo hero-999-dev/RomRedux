@@ -20,6 +20,7 @@ static class Program
             if (!Native.Probe(file, new FileInfo(file).Length).Compressed) Native.Compress(file, Algorithm.Lzx);
         };
         ApplicationConfiguration.Initialize();
+        Theme.Use(Memory.Load(null).Theme);
         Application.Run(new MainForm());
     }
 

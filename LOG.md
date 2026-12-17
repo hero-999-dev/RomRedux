@@ -227,3 +227,14 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
   kutusuna ve sürüm notlarına iki Terminal satırı yazıldı.
 - **GitHub İngilizce:** `README.md` ve `MAC.md` İngilizce; Türkçeleri `README.tr.md` ve `MAC.tr.md`. 0.4.0, 0.5.0,
   0.5.1 sürüm notları ve depo açıklaması İngilizce. HANDOVER, PROMPT, TEST, LOG ve sayfa Türkçe kaldı.
+
+## 2026-12-17 — Duraklat, koyu tema, çeviri sızıntıları
+
+- **Duraklat / Devam et:** Windows ve Mac/Linux penceresinde Durdur'un yanında. Motor `go.Wait(ct)` ile her dosyadan
+  önce bekler; duraklatılan süre geçmişe ve özete sayılmaz; duraklatılmışken Durdur çalışır. Testte 6 denetim.
+- **Tema (Sistem / Açık / Koyu):** hafızada `Theme`. Windows: `Application.SetColorMode` + `src/Theme.cs` (düğmeler
+  düz koyu, liste başlıkları kendisi çiziliyor, sekmeler `ThemedTabs`). Mac/Linux: Avalonia `RequestedThemeVariant`,
+  renkler `cross/Look.cs`. Yeniden açılınca gelir.
+- **Çeviri:** Mac/Linux'a özgü hata nedenleri (kilitli, seyrek, disk dolu, salt okunur) ve kurtarma iletileri
+  Türkçe kalıyordu; çevrildi. Windows penceresi 7 dilde tarandı, Türkçe kalan metin yok.
+- **Denenmedi:** Mac/Linux penceresinde koyu tema ve Duraklat düğmesine gerçekten basmak.

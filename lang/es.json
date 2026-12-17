@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Marcadas: {0} carpetas · {1} · ganancia estimada ≈ {2}",
  "İşaretlileri korunanlara al": "Pasar las marcadas a Protegidos",
  "İşaretlileri listeye ekle": "Añadir las marcadas a la lista",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Hay una operación en curso. ¿Detenerla y cerrar?\n\nLos archivos terminados se quedan como están y no queda ningún archivo a medias."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Hay una operación en curso. ¿Detenerla y cerrar?\n\nLos archivos terminados se quedan como están y no queda ningún archivo a medias.",
+ "geri konuldu: {0}": "restaurado: {0}",
+ "silindi: {0}": "eliminado: {0}",
+ "disk dolu": "disco lleno",
+ "disk salt okunur": "disco de solo lectura",
+ "kilitli": "bloqueado",
+ "silinebilir ya da seyrek": "purgable o disperso",
+ "Duraklat": "Pausar",
+ "Devam et": "Reanudar",
+ "Duraklatıldı": "En pausa",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Pulsa Reanudar para seguir desde donde se detuvo.",
+ "Tema:": "Tema:",
+ "Sistem": "Sistema",
+ "Açık": "Claro",
+ "Koyu": "Oscuro",
+ "Yeni tema bir sonraki açılışta gelir.": "El nuevo tema se aplicará la próxima vez que se abra.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "El nuevo tema se aplica al volver a abrir RomRedux. ¿Reabrir ahora?"
 }

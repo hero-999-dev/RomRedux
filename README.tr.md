@@ -165,6 +165,8 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
   `Geri aç` başlamadan önce adını söyleyip sorar; en çok yeri program kapalıyken açar.
 - Program Files gibi korumalı klasörler için uygulamadaki `Yönetici olarak yeniden başlat` düğmesi var.
 - `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
+- `Duraklat` işi elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
+- Alttaki `Tema:` Sistem, Açık ya da Koyu seçer; uygulama yeniden açılınca gelir.
 - `Geri aç` başlamadan önce sürücüde yer olup olmadığına bakar (gereken yer + 512 MB); yoksa hiç başlamaz.
 - İşlem sürerken uygulama düşük öncelikte çalışır ve iki çekirdeği boş bırakır; bilgisayar kullanılabilir kalır.
 

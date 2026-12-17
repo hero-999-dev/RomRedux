@@ -68,8 +68,8 @@ static class Unix
     {
         EPERM or EACCES => (RomRedux.Outcome.Denied, Engine.DeniedReason),
         EBUSY or ETXTBSY => (RomRedux.Outcome.Failed, L.N("kullanımda")),
-        ENOSPC => (RomRedux.Outcome.Failed, "disk dolu"),
-        EROFS => (RomRedux.Outcome.Failed, "disk salt okunur"),
+        ENOSPC => (RomRedux.Outcome.Failed, L.N("disk dolu")),
+        EROFS => (RomRedux.Outcome.Failed, L.N("disk salt okunur")),
         ENOENT => (RomRedux.Outcome.Failed, L.N("dosya artık yok")),
         _ => (RomRedux.Outcome.Failed, L.NF("hata {0}", errno)),
     };
@@ -197,24 +197,24 @@ static class Unix
                         if (Native.HeldOpen(temp))
                         {
                             waiting.Add(temp);
-                            done.Add(L.NF("bekliyor, bir program açık tutuyor: {0}", temp));
+                            done.Add(L.F("bekliyor, bir program açık tutuyor: {0}", temp));
                             continue;
                         }
                         if (swapped.Contains(temp) && Native.Stat(original, out FileStat o) &&
                             (t.ModifySec, t.ModifyNsec).CompareTo((o.ModifySec, o.ModifyNsec)) > 0)
                         {
                             Check(rename(Z(temp), Z(original)), "rename");
-                            done.Add($"geri konuldu: {original}");
+                            done.Add(L.F("geri konuldu: {0}", original));
                         }
                         else
                         {
                             Delete(temp);
-                            done.Add($"silindi: {temp}");
+                            done.Add(L.F("silindi: {0}", temp));
                         }
                     }
                     catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
                     {
-                        done.Add(L.NF("bırakıldı ({0}): {1}", e.Message, temp));
+                        done.Add(L.F("bırakıldı ({0}): {1}", e.Message, temp));
                     }
                 }
                 string[] left = lines.Where(l => l.Split('\t') is var p && p.Length >= 2 && waiting.Contains(p[0] == "swap" ? p[1] : p[0])).ToArray();

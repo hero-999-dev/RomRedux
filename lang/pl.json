@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Zaznaczono folderów: {0} · {1} · szacowana oszczędność ≈ {2}",
  "İşaretlileri korunanlara al": "Dodaj zaznaczone do Chronionych",
  "İşaretlileri listeye ekle": "Dodaj zaznaczone do listy",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Operacja trwa. Zatrzymać ją i zamknąć aplikację?\n\nZakończone pliki pozostaną bez zmian, nie powstaną pliki niepełne."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Operacja trwa. Zatrzymać ją i zamknąć aplikację?\n\nZakończone pliki pozostaną bez zmian, nie powstaną pliki niepełne.",
+ "geri konuldu: {0}": "przywrócono: {0}",
+ "silindi: {0}": "usunięto: {0}",
+ "disk dolu": "dysk pełny",
+ "disk salt okunur": "dysk tylko do odczytu",
+ "kilitli": "zablokowany",
+ "silinebilir ya da seyrek": "do usunięcia lub rozrzedzony",
+ "Duraklat": "Wstrzymaj",
+ "Devam et": "Wznów",
+ "Duraklatıldı": "Wstrzymano",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Naciśnij Wznów, aby kontynuować od miejsca zatrzymania.",
+ "Tema:": "Motyw:",
+ "Sistem": "Systemowy",
+ "Açık": "Jasny",
+ "Koyu": "Ciemny",
+ "Yeni tema bir sonraki açılışta gelir.": "Nowy motyw zostanie zastosowany przy następnym uruchomieniu.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "Nowy motyw zadziała po ponownym otwarciu RomRedux. Otworzyć ponownie teraz?"
 }

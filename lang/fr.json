@@ -219,5 +219,21 @@
  "İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}": "Coché : {0} dossiers · {1} · gain estimé ≈ {2}",
  "İşaretlileri korunanlara al": "Protéger les éléments cochés",
  "İşaretlileri listeye ekle": "Ajouter les éléments cochés à la liste",
- "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Une opération est en cours. L'arrêter et fermer ?\n\nLes fichiers terminés restent tels quels, aucun fichier ne reste à moitié traité."
+ "İşlem sürüyor. Durdurulup kapatılsın mı?\n\nBiten dosyalar olduğu gibi kalır, yarım dosya olmaz.": "Une opération est en cours. L'arrêter et fermer ?\n\nLes fichiers terminés restent tels quels, aucun fichier ne reste à moitié traité.",
+ "geri konuldu: {0}": "remis en place : {0}",
+ "silindi: {0}": "supprimé : {0}",
+ "disk dolu": "disque plein",
+ "disk salt okunur": "disque en lecture seule",
+ "kilitli": "verrouillé",
+ "silinebilir ya da seyrek": "purgeable ou fragmenté (sparse)",
+ "Duraklat": "Pause",
+ "Devam et": "Reprendre",
+ "Duraklatıldı": "En pause",
+ "Kaldığı dosyadan devam etmek için Devam et'e bas.": "Appuyez sur Reprendre pour continuer là où il s'est arrêté.",
+ "Tema:": "Thème :",
+ "Sistem": "Système",
+ "Açık": "Clair",
+ "Koyu": "Sombre",
+ "Yeni tema bir sonraki açılışta gelir.": "Le nouveau thème s'appliquera au prochain démarrage.",
+ "Yeni tema RomRedux yeniden açılınca gelir. Şimdi yeniden açılsın mı?": "Le nouveau thème s'applique au redémarrage de RomRedux. Redémarrer maintenant ?"
 }
