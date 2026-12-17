@@ -238,3 +238,9 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
 - **Çeviri:** Mac/Linux'a özgü hata nedenleri (kilitli, seyrek, disk dolu, salt okunur) ve kurtarma iletileri
   Türkçe kalıyordu; çevrildi. Windows penceresi 7 dilde tarandı, Türkçe kalan metin yok.
 - **Denenmedi:** Mac/Linux penceresinde koyu tema ve Duraklat düğmesine gerçekten basmak.
+
+## 2026-12-17 · 0.6.0
+
+- Duraklat / Devam et; Sistem / Açık / Koyu tema; Mac/Linux'ta Türkçe kalan iletiler çevrildi.
+- Mac/Linux penceresi Windows'taki gibi sıkı: 13 px yazı, Compact görünüm, düğmeler iki sabit satırda (dar pencerede kaymıyor), sütunlar 860 px'e sığıyor, tablo başlıkları seçilen dilde.
+- Denendi: Windows testleri geçti; GitHub'ın macOS Apple Silicon / Intel ve Linux x64 / arm64 makinelerinde 8 dil ve koyu tema 860×580 ile 1040×700'de kesilen ya da taşan yazı yok, Geçmişi temizle ve selftest tuttu (Intel'deki selftest bir kez "kullanımda" dedi, yeniden çalıştırınca geçti).
