@@ -108,7 +108,8 @@ gibi).
 - **Sıkıştırma kütüphanesi:** macOS'un kendi `libcompression`'ı (`COMPRESSION_LZFSE`), kurulum gerekmez.
 - **Tahmin:** Windows'ta 32 KB'lık parçalar, macOS'ta 64 KB; tarama tahmini buna göre hesaplanır.
 - **Yönetici:** Windows'taki "Yönetici olarak yeniden başlat" düğmesi yok; `sudo` ile açılan uygulama
-  pencerede yönetici olduğunu söyler.
+  pencerede yönetici olduğunu söyler. `sudo`'yu çalıştıran kullanıcının listesini ve geçmişini kullanır (ikisi için tek
+  hafıza); oraya yazdığı dosyaları o kullanıcıya geri verir.
 
 ## 5. Sürüm ve paketleme
 

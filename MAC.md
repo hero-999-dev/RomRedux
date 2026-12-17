@@ -107,7 +107,8 @@ file, compared and swapped.
 - **Compression library:** macOS's own `libcompression` (`COMPRESSION_LZFSE`), nothing to install.
 - **Estimate:** 32 KB chunks on Windows, 64 KB on macOS; the scan estimate is calculated accordingly.
 - **Administrator:** there is no "Restart as administrator" button like on Windows; an app started with `sudo` says
-  in the window that it is administrator.
+  in the window that it is administrator. It keeps the list and the history of the user who ran `sudo` (one memory
+  for both), and gives the files it writes there back to that user.
 
 ## 5. Version and packaging
 

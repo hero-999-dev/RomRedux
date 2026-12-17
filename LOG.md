@@ -244,3 +244,9 @@ Gün içindeki sıra yaklaşıktır. Bu dosyaya bilgisayara ait yol, klasör ad�
 - Duraklat / Devam et; Sistem / Açık / Koyu tema; Mac/Linux'ta Türkçe kalan iletiler çevrildi.
 - Mac/Linux penceresi Windows'taki gibi sıkı: 13 px yazı, Compact görünüm, düğmeler iki sabit satırda (dar pencerede kaymıyor), sütunlar 860 px'e sığıyor, tablo başlıkları seçilen dilde.
 - Denendi: Windows testleri geçti; GitHub'ın macOS Apple Silicon / Intel ve Linux x64 / arm64 makinelerinde 8 dil ve koyu tema 860×580 ile 1040×700'de kesilen ya da taşan yazı yok, Geçmişi temizle ve selftest tuttu (Intel'deki selftest bir kez "kullanımda" dedi, yeniden çalıştırınca geçti).
+
+## 2026-12-17 · 0.6.1
+
+- Mac/Linux'ta `sudo` ile açılan kopya artık root'un ayrı hafızasını değil, `sudo`'yu çalıştıran kullanıcınınkini kullanır: liste ve geçmiş ortak; yazdığı hafıza, raporlar ve klasörler o kullanıcıya geri verilir (lchown). Ev klasörü kullanıcı veritabanından (getpwuid) bulunur, Linux'ta HOME root'unkine dönse de.
+- Yeni bir Linux hesabında `~/.local/share` yoksa hafıza yolu boş dönüyor, dosya uygulamanın açıldığı klasöre yazılıyordu; DoNotVerify ile düzeldi.
+- Denendi: GitHub'ın macOS Apple Silicon / Intel ve Linux x64 makinelerinde sudo ile/sudosuz sırayla açılış, ortak dil ve rapor, dosya sahipleri, pencere başlığı, root'a ait klasörde selftest geçti; Windows testleri geçti.
