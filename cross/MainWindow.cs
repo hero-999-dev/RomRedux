@@ -422,13 +422,16 @@ sealed class MainWindow : Window
 
     Control BuildSuggestPage()
     {
-        var bar = new StackPanel { Orientation = Orientation.Horizontal };
-        bar.Children.Add(Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
-        bar.Children.Add(Btn(L.T("Tüm önerilenleri seç"), () => _ = CheckAdvised()));
-        bar.Children.Add(Btn(L.T("Seçimi temizle"), UncheckSuggestions));
-        bar.Children.Add(Btn(L.T("İşaretlileri listeye ekle"), () => _ = AddSuggested()));
-        bar.Children.Add(Btn(L.T("İşaretlileri korunanlara al"), () => _ = ProtectSuggested()));
-        bar.Children.Add(stopScan);
+        // Two fixed rows, the scan and what to do with its answer, so nothing moves as the window narrows.
+        var scan = new StackPanel { Orientation = Orientation.Horizontal };
+        var pick = new StackPanel { Orientation = Orientation.Horizontal };
+        var bar = new StackPanel { Children = { scan, pick } };
+        scan.Children.Add(Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
+        scan.Children.Add(stopScan);
+        pick.Children.Add(Btn(L.T("Tüm önerilenleri seç"), () => _ = CheckAdvised()));
+        pick.Children.Add(Btn(L.T("Seçimi temizle"), UncheckSuggestions));
+        pick.Children.Add(Btn(L.T("İşaretlileri listeye ekle"), () => _ = AddSuggested()));
+        pick.Children.Add(Btn(L.T("İşaretlileri korunanlara al"), () => _ = ProtectSuggested()));
         suggestions.HeadClicked += SortSuggestions;
         suggestions.CheckChanged += ShowPicked;
         return Grid("Auto,Auto,Auto,*,Auto,Auto", Text(Platform.ScanIntro), bar, scanSummary, suggestions, pickSummary, scanStatus);
