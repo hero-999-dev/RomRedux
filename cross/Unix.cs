@@ -91,6 +91,9 @@ static class Unix
         Check(lchown(Z(path), want.Owner, want.Group), "chown");
     }
 
+    /// <summary>Gives a file or a folder to another user; when that cannot be done it stays as it is.</summary>
+    public static void Own(string path, uint owner, uint group) => lchown(Z(path), owner, group);
+
     public static void Delete(string path)
     {
         if (unlink(Z(path)) != 0 && Errno != ENOENT) throw new UnixError(Errno, "unlink");
