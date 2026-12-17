@@ -252,7 +252,8 @@ public sealed class Memory
             if (!File.Exists(file) && File.Exists(old)) MoveOld(old, mine);
             return File.Exists(old) ? old : file;
         }
-        return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RomRedux", "memory.json");
+        // DoNotVerify: on a new Linux account ~/.local/share may not exist yet, and without it the path comes back empty.
+        return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "RomRedux", "memory.json");
     }
 
     public const string DataFolder = "RomRedux-Data";

@@ -148,7 +148,7 @@ static class Unix
     {
         static readonly object Gate = new();
         static readonly string File = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RomRedux", "pending.txt");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "RomRedux", "pending.txt");
 
         public static void Note(string temp, string original)
         {
