@@ -1,6 +1,10 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
 namespace RomRedux;
@@ -35,9 +39,22 @@ sealed class App : Application
 {
     public override void Initialize()
     {
-        Styles.Add(new FluentTheme());
+        // Compact, and the text size of the Windows window: Fluent's own sizes are made for touch.
+        Styles.Add(new FluentTheme { DensityStyle = DensityStyle.Compact });
+        Styles.Add(Set<Window>(TemplatedControl.FontSizeProperty, 13.0));
+        Styles.Add(Set<Button>(Layoutable.MinHeightProperty, 26.0));
+        Styles.Add(Set<ComboBox>(Layoutable.MinHeightProperty, 26.0));
+        Styles.Add(Set<TabItem>(Layoutable.MinHeightProperty, 30.0));
+        Styles.Add(Set<TabItem>(TemplatedControl.PaddingProperty, new Thickness(12, 2)));
         RequestedThemeVariant = Look.Variant(Memory.Load(null).Theme);
         Name = "RomRedux";
+    }
+
+    static Style Set<T>(AvaloniaProperty property, object value) where T : Control
+    {
+        var style = new Style(x => x.OfType<T>());
+        style.Setters.Add(new Setter(property, value));
+        return style;
     }
 
     public override void OnFrameworkInitializationCompleted()

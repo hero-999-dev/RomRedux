@@ -116,7 +116,11 @@ sealed class MainWindow : Window
         return grid;
     }
 
-    static TabItem Page(string title, Control content) => new() { Header = title, FontSize = 16, Content = new Border { Padding = new Thickness(8), Child = content } };
+    static TabItem Page(string title, Control content) => new()
+    {
+        Header = new TextBlock { Text = title, FontSize = 14 },
+        Content = new Border { Padding = new Thickness(6), Child = content },
+    };
 
     static TextBlock Line(bool bold = false) => new()
     {
@@ -137,8 +141,8 @@ sealed class MainWindow : Window
         var button = new Button
         {
             Content = text,
-            Padding = new Thickness(10, 4),
-            Margin = new Thickness(0, 0, 6, 6),
+            Padding = new Thickness(10, 3),
+            Margin = new Thickness(0, 0, 5, 5),
             FontWeight = bold ? FontWeight.Bold : FontWeight.Normal,
         };
         button.Click += (_, _) => click();
