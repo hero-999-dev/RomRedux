@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="RomRedux ile Windows, macOS ve Linux’ta klasörleri sıkıştırma, ölçme ve geri açma kılavuzu.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>RomRedux · Kullanım kılavuzu</title>
+<link rel="icon" href="data:image/png;base64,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">
+<style>
+:root{--bg:#f7f9fd;--card:#fff;--line:#d6dfed;--ink:#112748;--dim:#4a607d;--blue:#174ed3;--soft:#eaf1ff;--green:#066855;--panel:#10254c;--panel-text:#f9fbff;--sky:#9bc6ff;--mint:#8aebc8;--focus:#1160ed;--rule:#ffffff24;--shadow:0 20px 55px #18346c15;--r:24px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1728;--card:#15233a;--line:#2c4362;--ink:#f2f6ff;--dim:#b3c5df;--blue:#a4c7ff;--soft:#20385b;--green:#83e5bb;--panel:#132a52;--focus:#accbff;--shadow:none;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 system-ui,-apple-system,"Segoe UI",sans-serif;text-rendering:optimizeLegibility;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+a{color:inherit;text-underline-offset:.2em}
+button,select,input{font:inherit;cursor:pointer}
+a,button,select,input,summary{touch-action:manipulation}
+button{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+:target{scroll-margin-top:16px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.13;text-wrap:balance;letter-spacing:-.04em}
+h2{font-size:clamp(1.9rem,3.8vw,3rem);max-width:22em}
+h3{font-size:1.25rem;letter-spacing:-.023em;line-height:1.32}
+small,.small{font-size:.875rem;line-height:1.55}
+.wrap{width:min(1140px,91%);margin-inline:auto}
+header,footer .wrap,.nav,.brand,.links,.actions,.align,.labels,.switch{display:flex;align-items:center}
+header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between;gap:22px}
+.brand{font-size:1.25rem;line-height:1.3;font-weight:790;letter-spacing:-.035em;gap:10px;text-decoration:none}
+.brand img{width:34px;height:34px;image-rendering:pixelated}
+.nav,.links,.actions,.switch{flex-wrap:wrap}
+.nav{gap:26px;justify-content:center}
+.nav a,.links a{font-size:.93rem;font-weight:590;text-decoration:none;color:var(--dim)}
+.nav a:hover,.links a:hover{color:var(--blue);text-decoration:underline}
+select{max-width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px;border-radius:12px;font-size:.88rem;font-weight:600;min-height:42px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(24px,5vw,68px);align-items:center;padding:clamp(48px,7vw,98px) 0}
+.hero>*{min-width:0}
+.kicker,.eyebrow{font-weight:750;line-height:1.45;letter-spacing:.085em;text-transform:uppercase;font-size:.77rem;color:var(--blue)}
+.eyebrow{margin-bottom:15px;display:flex;gap:10px;align-items:center}
+.eyebrow:before{content:"";flex:none;width:24px;height:3px;background:currentColor;border-radius:10px}
+h1{font-size:clamp(2.95rem,5.75vw,4.85rem);line-height:1.06;font-weight:780;letter-spacing:-.054em;hyphens:auto}
+h1 b{font-weight:inherit}h1 span{display:block;color:var(--blue)}
+.lead{font-size:clamp(1.06rem,1.58vw,1.22rem);max-width:50ch;margin:21px 0 0;color:var(--dim);text-wrap:pretty}
+.actions{gap:12px;margin:27px 0 14px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;text-decoration:none;border:1px solid var(--line);font-size:.96rem;font-weight:680;min-height:49px;line-height:1.35;padding:12px 19px;border-radius:13px;background:var(--card);text-align:center}
+.cta.primary{color:#fff;background:#174ed3;border-color:#174ed3}
+.cta:hover{transform:translateY(-1px);border-color:var(--blue)}
+.cta.primary:hover{background:#123fae}
+.cta svg{width:19px;height:19px;flex-shrink:0}
+.muted,.footnote{color:var(--dim)}
+.footnote{font-size:.85rem;max-width:59ch}
+.demo{background:var(--panel);color:var(--panel-text);border-radius:28px;position:relative;overflow:hidden;padding:clamp(20px,3vw,34px);box-shadow:0 24px 55px #16356326;--focus:white}
+.demo:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 115% -25%,#6390ff52,transparent 58%)}
+.demo>*{position:relative}
+.demo strong,.number,.measure,.simval,output{font-variant-numeric:tabular-nums}
+.demo .kicker{color:var(--sky)}
+.align,.labels{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.demo h2{margin:9px 0 22px;font-size:1.6rem;letter-spacing:-.025em}
+.demo .row{display:grid;grid-template-columns:auto 1fr auto;gap:13px;align-items:center;padding:14px 0;border-top:1px solid var(--rule);cursor:pointer}
+.row:hover span{text-decoration:underline;text-underline-offset:3px}
+.row input{margin:0;height:21px;width:21px;accent-color:var(--mint);color-scheme:dark}
+.row strong{font-weight:600;font-size:.94rem;white-space:nowrap}
+.row span{font-weight:580}
+.demo .numbers{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--rule);padding:19px 0 16px}
+.numbers small{display:block;color:#cadbf6}
+.numbers output{display:block;font-weight:720;letter-spacing:-.04em;font-size:clamp(1.4rem,2.4vw,2rem)}
+.numbers div:last-child output{color:var(--mint)}
+.meter{height:13px;background:#ffffff20;border-radius:100px;display:flex;overflow:hidden}
+.meter span{background:#76a9fb}
+.meter i{background:repeating-linear-gradient(130deg,var(--mint) 0 5px,#57cdac 5px 8px)}
+.demo .note{color:#c7daf9;display:block;margin-top:16px;font-size:.82rem}
+.section{border-top:1px solid var(--line);padding-block:clamp(40px,6.6vw,80px)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:32px 0 0;padding:0;list-style:none}
+.steps li,.paper{border:1px solid var(--line);background:var(--card);border-radius:var(--r)}
+.steps li{padding:24px}
+.number{color:var(--blue);display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--soft);font-size:.96rem;font-weight:740;margin-bottom:24px}
+.steps p,.paper p,.faq p,.guide p{color:var(--dim)}
+.steps p,.paper p{margin-top:10px}
+.usage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,66px);align-items:center}
+.guide p{max-width:60ch;margin-top:18px}
+.guide p:last-child{padding-left:16px;border-left:3px solid var(--blue);color:var(--ink);font-size:.94rem}
+.paper{padding:clamp(20px,3vw,34px);box-shadow:var(--shadow);min-width:0}
+.switch{gap:7px;margin:16px 0 20px}
+.switch button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;font-weight:650;font-size:.91rem;min-height:43px;line-height:1.35}
+.switch button:hover{border-color:var(--blue)}
+.switch button[aria-pressed=true]{color:white;background:#174ed3;border-color:#174ed3}
+.track{height:15px;border-radius:5px;background:var(--soft);overflow:hidden;margin:6px 0 16px;display:flex}
+.track b{height:100%;display:block;background:var(--blue)}
+.track i{height:100%;display:block;background:repeating-linear-gradient(130deg,#17a979 0 5px,#48d5b1 5px 8px)}
+.labels{font-size:.91rem;font-weight:620;gap:6px}
+.measure{font-weight:730}
+.simval{font-weight:750;font-size:1.65rem;letter-spacing:-.035em;color:var(--blue)}
+.simnote{font-size:.95rem;min-height:4.7em}
+.simfoot{font-size:.82rem;border-top:1px solid var(--line);padding-top:13px}
+#install .paper{margin-top:24px;display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:24px;box-shadow:none}
+#install h3{font-size:1.38rem}
+#install .switch{margin:23px 0 4px}
+.pkg{display:block;max-width:100%;line-height:1.6;padding:8px 12px;border-radius:10px;margin-top:10px;background:var(--soft);color:var(--blue);font:600 .88rem/1.55 ui-monospace,Consolas,monospace;white-space:normal;overflow-wrap:anywhere}
+#install p:first-child{margin-top:0}
+#transition{font-size:.94rem;padding-left:16px;border-left:3px solid var(--blue);color:var(--ink)}
+#transition[hidden]{display:none}
+.faq{display:grid;grid-template-columns:1fr 1.65fr;gap:30px}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:20px;cursor:pointer;padding:18px 0;list-style:none;font-weight:660;line-height:1.4}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:500 1.55rem/1 system-ui;color:var(--blue)}
+details[open] summary:after{content:"−"}
+details p{padding:0 24px 22px 0}
+footer{border-top:1px solid var(--line);padding:26px 0 40px}
+footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
+.links{gap:20px}
+.skip{position:absolute;left:8px;top:-150px;background:var(--card);padding:12px 16px;z-index:5}
+.skip:focus{top:8px}
+[hidden]{display:none!important}
+@media(max-width:980px){header{flex-wrap:wrap;gap:13px}.nav{order:3;flex:1 0 100%;justify-content:flex-start;column-gap:22px;row-gap:5px}.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.steps li{padding:19px}h1{font-size:clamp(2.35rem,5vw,3.4rem)}}
+@media(max-width:780px){.hero,.usage,.faq,#install .paper,.steps{grid-template-columns:minmax(0,1fr)}.hero{gap:30px}.steps{gap:12px}.steps li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px}.number{margin:0;width:38px;height:38px}h1{font-size:clamp(2.43rem,8vw,4rem)}.demo{padding:26px}.nav a{font-size:.89rem}.simnote{min-height:0}header{padding:17px 0}.faq{gap:10px}.paper{box-shadow:none}}
+@media(max-width:420px){.nav{column-gap:14px}.hero{padding-top:34px}.demo{padding:18px}.row span{font-size:.92rem}.row strong{font-size:.86rem}.brand{font-size:1.12rem}.brand img{width:28px;height:28px}select{font-size:.81rem;padding:6px;max-width:42%}.switch button{flex:1 1 auto;padding:10px}.cta{width:100%}.steps li{display:block}.number{margin-bottom:13px}}
+@media print{body{background:white;color:#111;--dim:#222;--blue:#13407e;--card:#fff;--line:#bbb}.nav,.actions,select,.demo,.switch,footer{display:none}.wrap{width:100%}.hero,.section{display:block;padding:18px 0}.steps{display:block}.steps li,.paper{margin:10px 0;break-inside:avoid}.steps li{display:flex;gap:10px}details:not([open])>p{display:block}h1,h2{font-size:23pt}}
+</style>
+</head>
+<body id="top">
+<noscript><style>.demo,#lang,#systems,#install .paper,#space .paper{display:none}</style></noscript>
+<a class="skip" href="#start" data-k="skip">İçeriğe geç</a>
+<div class="wrap">
+<header>
+<a class="brand" href="#top"><img alt="" width="34" height="34" src="data:image/png;base64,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">RomRedux</a>
+<nav class="nav"><a href="#start" data-k="nav1">İlk adımlar</a><a href="#space" data-k="nav2">Alan değişimi</a><a href="#install" data-k="nav3">Kurulum</a><a href="#faq" data-k="nav4">Sık sorulanlar</a></nav>
+<select id="lang" aria-label="Dil / Language"><option value="tr">Türkçe</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="it">Italiano</option><option value="pl">Polski</option><option value="pt">Português</option></select>
+</header>
+<main>
+<section class="hero" aria-labelledby="headline">
+<div>
+<div class="eyebrow">Windows · macOS · Linux</div>
+<h1 id="headline"><b data-k="title1">Daha az yer.</b><span data-k="title2">Aynı dosyalar.</span></h1>
+<p class="lead" data-k="subtitle">RomRedux klasörlerini oldukları yerde sıkıştırır. Oyunlarını ve programlarını aynı konumdan açmaya devam edersin.</p>
+<div class="actions">
+<a href="https://github.com/hero-999-dev/RomRedux/releases/latest" rel="noreferrer" class="cta primary"><span data-k="get">GitHub’dan indir</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+<a class="cta" href="#install" data-k="choose">Paketini seç</a>
+</div>
+<p class="footnote" data-k="status">Bu kılavuz 0.6.2’yi anlatır. Bağlantı yayımlanmış son sürümü açar. Bazı özellikler eski sürümlerde bulunmayabilir.</p>
+</div>
+<section class="demo" aria-labelledby="demo-heading">
+<div class="align"><span class="kicker" data-k="example">Etkileşimli örnek</span><span class="small" id="selected">2 / 3</span></div>
+<h2 id="demo-heading" data-k="pick">Klasörleri işaretle</h2>
+<label class="row"><input type="checkbox" checked value="0"><span data-k="folder1">Oyun dosyaları</span><strong>28 GiB</strong></label>
+<label class="row"><input type="checkbox" checked value="1"><span data-k="folder2">Tasarım projeleri</span><strong>12 GiB</strong></label>
+<label class="row"><input type="checkbox" value="2"><span data-k="folder3">Fotoğraf arşivi</span><strong>8 GiB</strong></label>
+<div class="numbers" aria-live="polite" aria-atomic="true">
+<div><small data-k="total">Toplam boyut</small><output id="size">40 GiB</output></div><div><small data-k="gain">Tahmini kazanç</small><output id="saved">≈ 12 GiB</output></div>
+</div>
+<div class="meter" aria-hidden="true"><span id="remain" style="width:70%"></span><i id="saving" style="width:30%"></i></div>
+<small class="note" data-k="sample">Örnek değerlerdir. Yeşil bölüm tahmini kazancı gösterir. Bu sayfa cihazındaki dosyalara erişmez.</small>
+</section>
+</section>
+<section class="section" id="start">
+<div class="eyebrow" data-k="nav1">İlk adımlar</div>
+<h2 data-k="steps">İlk klasörünü üç adımda sıkıştır</h2>
+<ol class="steps">
+<li><div class="number">01</div><div><h3 data-k="step1">Klasör seç</h3><p data-k="body1">Sıkıştır sekmesinde Klasör ekle’yi kullan. Önce az değişen küçük bir klasörle dene. Dokunulmasını istemediğin klasörleri Korunanlar’a ekle.</p></div></li>
+<li><div class="number">02</div><div><h3 data-k="step2">Ölç ve karşılaştır</h3><p data-k="body2">Ölç’e bas. Toplam boyut ile tahmini kazancı ayrı ayrı incele. İşaretli bir klasörün alt klasörleri iki kez sayılmaz.</p></div></li>
+<li><div class="number">03</div><div><h3 data-k="step3">Sıkıştır ve kontrol et</h3><p data-k="body3">Dosyaları kullanan programları kapat. Sıkıştır’a bas. Tamamlanınca Hafıza’da gerçekleşen kazanca, atlananlara ve hatalara bak.</p></div></li>
+</ol>
+</section>
+<section class="section usage" id="space">
+<div class="guide">
+<div class="eyebrow" data-k="nav2">Alan değişimi</div>
+<h2 data-k="why">Boş alan neden azalır?</h2>
+<p data-k="why1">Yeni dosyalar, güncellemeler, arama indeksleri ve geçici kopyalar yer kaplar. Windows’ta bir dosyayı yazma yetkisiyle açan uygulama sıkıştırmayı kaldırabilir.</p><p data-k="why2">Hafıza → Alan değişimi ile listedeki klasörleri son sıkıştırmalarıyla karşılaştır. Hedeflerde ara, yalnızca açık raporu filtreler. Dosyaları yeniden taramaz.</p><p data-k="why3">Yeniden sıkıştırma adaylarının boyutu, dosyaların tamamını kapsar. Ne kadar yer kazanabileceğini görmek için Ölç’ü kullan.</p>
+</div>
+<div class="paper">
+<div class="kicker" data-k="sim">Windows · LZX deneyi</div>
+<div class="switch" id="scenarios" role="group" aria-labelledby="space-heading">
+<button type="button" aria-pressed="true" data-k="read">Salt okuma</button><button type="button" aria-pressed="false" data-k="index">İndeks ekleme</button><button type="button" aria-pressed="false" data-k="write">Yazma erişimi</button>
+</div>
+<div aria-live="polite" aria-atomic="true">
+<div class="labels"><span data-k="before">Önce</span><span class="measure">20 KiB</span></div>
+<div class="track" aria-hidden="true"><b style="width:0.48828125%"></b></div>
+<div class="labels"><span data-k="after">Sonra</span><span class="measure" id="afterVal"></span></div>
+<div class="track" aria-hidden="true"><b id="original"></b><i id="added"></i></div>
+<div class="labels"><strong id="space-heading" data-k="diff">Diskteki değişim</strong><output class="simval" id="delta"></output></div>
+<p class="simnote" id="simnote"></p>
+</div>
+<p class="simfoot" data-k="test">4 MiB boyutundaki tekrarlı deneme dosyasıyla yapılan yerel ölçüm. Sonuçlar dosyaya ve sisteme göre değişebilir.</p>
+</div>
+</section>
+<section class="section" id="install">
+<div class="eyebrow" data-k="nav3">Kurulum</div>
+<h2 id="platform" data-k="pickSystem">Sistemine uygun paketi seç</h2>
+<noscript><h3>Windows · NTFS</h3><p>ZIP’i yazabildiğin yeni bir klasöre çıkar. RomRedux.exe’yi klasöründen aç. Kaynağın resmî GitHub deposu olduğunu doğrula. Windows paketinde yayıncı imzası yok. Güvenlik uyarısı alırsan kaynağı ve yayımlanmış dosya özetini doğrulamadan devam etme.</p><h3>macOS · APFS</h3><p>M serisi işlemciler için AppleSilicon, Intel işlemciler için Intel paketini seç. Arşivi aç ve RomRedux.app’i Uygulamalar’a taşı. Ücretsiz ad hoc imza geliştirici doğrulaması veya Apple noter onayı sağlamaz. “Hasarlı” uyarısı görürsen dur ve indirdiğin paketi kontrol et. 0.6.1’den geçişte uygulamayı kapat. Eski uygulamayı ayrı tut. Yeni paketi eskisiyle birleştirmeden kur. Uygulama verilerini silme.</p><h3>Linux · Btrfs</h3><p>İşlemcine uygun arşivi yeni bir klasöre çıkar. RomRedux klasöründe ./RomRedux komutuyla başlat. Hedeflerin Btrfs üzerinde olmalı. ext4 ve XFS desteklenmez. Btrfs’te dosya başına fiziksel kazanç her zaman ölçülemez. Anlık görüntüler ve paylaşılan veriler sonucu etkileyebilir.</p></noscript>
+<div class="switch" id="systems" role="group" aria-labelledby="platform">
+<button type="button" aria-pressed="true">Windows</button><button type="button" aria-pressed="false">macOS</button><button type="button" aria-pressed="false">Linux</button>
+</div>
+<div class="paper" aria-live="polite" aria-atomic="true">
+<div><h3 id="systemTitle"></h3><p id="filehint" class="small"></p><div id="packages"></div></div>
+<div><p id="instructions"></p><p id="warning"></p><p id="transition" hidden></p></div>
+</div>
+</section>
+<section class="section faq" id="faq">
+<div><div class="eyebrow">RomRedux</div><h2 data-k="nav4">Sık sorulanlar</h2></div>
+<div>
+<details><summary data-k="q1">Geri açarsam ne olur?</summary><p data-k="a1">Geri aç, uygun dosyaların sıkıştırmasını kaldırır. Önce yeterli boş alan bırak. Bir hedefi listeden kaldırmak dosyaları geri açmaz.</p></details>
+<details><summary data-k="q2">Neleri sıkıştırmalıyım?</summary><p data-k="a2">Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak.</p></details>
+<details><summary data-k="q3">Hangi dosyalar korunur?</summary><p data-k="a3">RomRedux korunan yolları, bağlantıları ve uygun olmayan dosyaları atlar. Kullanımdaki dosyalar için kısa süre bekler. Önemli verilerinin ayrı bir yedeğini sakla.</p></details>
+<details><summary data-k="q4">Yapay zekâ araması dosyaları geri açar mı?</summary><p data-k="a4">Salt okunur aramada işletim sistemi içeriği okuma sırasında açar. Araç ayrıca indeks, önbellek veya kopya yazarsa bunlar alan kullanır. Boyut ve tarihler hangi programın yazdığını kanıtlamaz.</p></details>
+<details><summary data-k="q5">Güncellemeler ve kayıtlar nerede?</summary><p data-k="a5">Güncellemeye bak ile resmî GitHub sürümünü kontrol edebilirsin. Geçmiş ve raporlar cihazında kalır. Geçmişteki toplam kazanç yalnızca o işlemlerin sonuçlarını gösterir.</p></details>
+</div>
+</section>
+</main>
+</div>
+<footer><div class="wrap"><span class="muted small" data-k="footer">RomRedux 0.6.2 · Kullanım kılavuzu</span><div class="links"><a rel="noreferrer" data-k="get" href="https://github.com/hero-999-dev/RomRedux/releases/latest"></a><a href="#top" data-k="top">Başa dön</a></div></div></footer>
+<script>
+'use strict';
+const texts = {
+  "tr": {
+    "skip": "İçeriğe geç",
+    "nav1": "İlk adımlar",
+    "nav2": "Alan değişimi",
+    "nav3": "Kurulum",
+    "nav4": "Sık sorulanlar",
+    "title1": "Daha az yer.",
+    "title2": "Aynı dosyalar.",
+    "subtitle": "RomRedux klasörlerini oldukları yerde sıkıştırır. Oyunlarını ve programlarını aynı konumdan açmaya devam edersin.",
+    "get": "GitHub’dan indir",
+    "choose": "Paketini seç",
+    "status": "Bu kılavuz 0.6.2’yi anlatır. Bağlantı yayımlanmış son sürümü açar. Bazı özellikler eski sürümlerde bulunmayabilir.",
+    "example": "Etkileşimli örnek",
+    "pick": "Klasörleri işaretle",
+    "folder1": "Oyun dosyaları",
+    "folder2": "Tasarım projeleri",
+    "folder3": "Fotoğraf arşivi",
+    "total": "Toplam boyut",
+    "gain": "Tahmini kazanç",
+    "sample": "Örnek değerlerdir. Yeşil bölüm tahmini kazancı gösterir. Bu sayfa cihazındaki dosyalara erişmez.",
+    "steps": "İlk klasörünü üç adımda sıkıştır",
+    "step1": "Klasör seç",
+    "body1": "Sıkıştır sekmesinde Klasör ekle’yi kullan. Önce az değişen küçük bir klasörle dene. Dokunulmasını istemediğin klasörleri Korunanlar’a ekle.",
+    "step2": "Ölç ve karşılaştır",
+    "body2": "Ölç’e bas. Toplam boyut ile tahmini kazancı ayrı ayrı incele. İşaretli bir klasörün alt klasörleri iki kez sayılmaz.",
+    "step3": "Sıkıştır ve kontrol et",
+    "body3": "Dosyaları kullanan programları kapat. Sıkıştır’a bas. Tamamlanınca Hafıza’da gerçekleşen kazanca, atlananlara ve hatalara bak.",
+    "why": "Boş alan neden azalır?",
+    "why1": "Yeni dosyalar, güncellemeler, arama indeksleri ve geçici kopyalar yer kaplar. Windows’ta bir dosyayı yazma yetkisiyle açan uygulama sıkıştırmayı kaldırabilir.",
+    "why2": "Hafıza → Alan değişimi ile listedeki klasörleri son sıkıştırmalarıyla karşılaştır. Hedeflerde ara, yalnızca açık raporu filtreler. Dosyaları yeniden taramaz.",
+    "why3": "Yeniden sıkıştırma adaylarının boyutu, dosyaların tamamını kapsar. Ne kadar yer kazanabileceğini görmek için Ölç’ü kullan.",
+    "sim": "Windows · LZX deneyi",
+    "read": "Salt okuma",
+    "index": "İndeks ekleme",
+    "write": "Yazma erişimi",
+    "before": "Önce",
+    "after": "Sonra",
+    "diff": "Diskteki değişim",
+    "test": "4 MiB boyutundaki tekrarlı deneme dosyasıyla yapılan yerel ölçüm. Sonuçlar dosyaya ve sisteme göre değişebilir.",
+    "pickSystem": "Sistemine uygun paketi seç",
+    "q1": "Geri açarsam ne olur?",
+    "a1": "Geri aç, uygun dosyaların sıkıştırmasını kaldırır. Önce yeterli boş alan bırak. Bir hedefi listeden kaldırmak dosyaları geri açmaz.",
+    "q2": "Neleri sıkıştırmalıyım?",
+    "a2": "Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak.",
+    "q3": "Hangi dosyalar korunur?",
+    "a3": "RomRedux korunan yolları, bağlantıları ve uygun olmayan dosyaları atlar. Kullanımdaki dosyalar için kısa süre bekler. Önemli verilerinin ayrı bir yedeğini sakla.",
+    "q4": "Yapay zekâ araması dosyaları geri açar mı?",
+    "a4": "Salt okunur aramada işletim sistemi içeriği okuma sırasında açar. Araç ayrıca indeks, önbellek veya kopya yazarsa bunlar alan kullanır. Boyut ve tarihler hangi programın yazdığını kanıtlamaz.",
+    "q5": "Güncellemeler ve kayıtlar nerede?",
+    "a5": "Güncellemeye bak ile resmî GitHub sürümünü kontrol edebilirsin. Geçmiş ve raporlar cihazında kalır. Geçmişteki toplam kazanç yalnızca o işlemlerin sonuçlarını gösterir.",
+    "footer": "RomRedux 0.6.2 · Kullanım kılavuzu",
+    "top": "Başa dön",
+    "lang": "Dil",
+    "readBody": "Arama ve salt okunur tarama sonunda dosya 20 KiB olarak kaldı. İçerik değişmedi.",
+    "indexBody": "İndeks için ayrı bir 1 MiB dosya oluşturuldu. İlk dosya yine 20 KiB tuttu. Yeşil bölüm yeni dosyadır.",
+    "writeBody": "Dosya yazma yetkisiyle açılıp kapatıldı. Bu sistemde içerik aynı kaldığı hâlde diskteki boyut 4 MiB’a döndü.",
+    "packageHint": "0.6.2 için paketler",
+    "win": "ZIP’i yazabildiğin yeni bir klasöre çıkar. RomRedux.exe’yi klasöründen aç. Kaynağın resmî GitHub deposu olduğunu doğrula.",
+    "winNote": "Windows paketinde yayıncı imzası yok. Güvenlik uyarısı alırsan kaynağı ve yayımlanmış dosya özetini doğrulamadan devam etme.",
+    "mac": "M serisi işlemciler için AppleSilicon, Intel işlemciler için Intel paketini seç. Arşivi aç ve RomRedux.app’i Uygulamalar’a taşı.",
+    "macNote": "Ücretsiz ad hoc imza geliştirici doğrulaması veya Apple noter onayı sağlamaz. “Hasarlı” uyarısı görürsen dur ve indirdiğin paketi kontrol et.",
+    "migration": "0.6.1’den geçişte uygulamayı kapat. Eski uygulamayı ayrı tut. Yeni paketi eskisiyle birleştirmeden kur. Uygulama verilerini silme.",
+    "linux": "İşlemcine uygun arşivi yeni bir klasöre çıkar. RomRedux klasöründe ./RomRedux komutuyla başlat. Hedeflerin Btrfs üzerinde olmalı.",
+    "linuxNote": "ext4 ve XFS desteklenmez. Btrfs’te dosya başına fiziksel kazanç her zaman ölçülemez. Anlık görüntüler ve paylaşılan veriler sonucu etkileyebilir."
+  },
+  "en": {
+    "skip": "Skip to content",
+    "nav1": "Get started",
+    "nav2": "Space changes",
+    "nav3": "Install",
+    "nav4": "Common questions",
+    "title1": "Less space.",
+    "title2": "Same files.",
+    "subtitle": "RomRedux compresses folders in place. You can keep opening games and apps from their usual locations.",
+    "get": "Download from GitHub",
+    "choose": "Choose a package",
+    "status": "This guide covers 0.6.2. The link opens the latest published release. Older versions may lack some features.",
+    "example": "Interactive example",
+    "pick": "Choose folders",
+    "folder1": "Game files",
+    "folder2": "Design projects",
+    "folder3": "Photo library",
+    "total": "Total size",
+    "gain": "Estimated savings",
+    "sample": "Illustrative values. Green shows the estimated savings. This page never accesses your device’s files.",
+    "steps": "Compress your first folder in three steps",
+    "step1": "Choose a folder",
+    "body1": "Use Add folder on the Compress tab. Start with a small folder that rarely changes. Add folders you want left alone to Protected.",
+    "step2": "Measure and compare",
+    "body2": "Select Measure. Compare the total size with the estimated savings. A subfolder under a checked folder is counted only once.",
+    "step3": "Compress and review",
+    "body3": "Close apps using the files. Select Compress. Open History to see actual savings, skipped files and errors.",
+    "why": "Where did my free space go?",
+    "why1": "New files, updates, search indexes and temporary copies use space. On Windows, opening a file with write access can remove its compression.",
+    "why2": "Open History → Space changes to compare listed folders with their last compression. Find a target filters the open report without scanning the files again.",
+    "why3": "The candidate size covers entire files. Select Measure to estimate how much space you might recover.",
+    "sim": "Windows · LZX test",
+    "read": "Read only",
+    "index": "Add an index",
+    "write": "Write access",
+    "before": "Before",
+    "after": "After",
+    "diff": "Change on disk",
+    "test": "Local test using a repetitive 4 MiB file. Results vary by file and system.",
+    "pickSystem": "Choose a package for your system",
+    "q1": "What happens when I decompress?",
+    "a1": "Decompress restores eligible files to their uncompressed state. Leave enough free space first. Removing an item from the list leaves compression in place.",
+    "q2": "What should I compress?",
+    "a2": "Start with games and apps that rarely change. Photos, videos and archives may already be compressed. Leave out live databases, temporary folders and virtual disks.",
+    "q3": "Which files are protected?",
+    "a3": "RomRedux skips protected paths, links and unsuitable files. It waits briefly for busy files. Keep a separate backup of important data.",
+    "q4": "Does an AI search decompress files?",
+    "a4": "With read-only searches the operating system unpacks data as it reads. A separate index, cache or copy uses extra space. File sizes and timestamps cannot tell you which program wrote a file.",
+    "q5": "Where do I find updates and records?",
+    "a5": "Check for updates looks for official GitHub releases. History and reports stay on your device. Historical savings reflect the results of those operations at the time.",
+    "footer": "RomRedux 0.6.2 · User guide",
+    "top": "Back to top",
+    "lang": "Language",
+    "readBody": "The file stayed at 20 KiB after searching and scanning in read-only mode. Its contents were unchanged.",
+    "indexBody": "A separate 1 MiB index was added. The original still occupied 20 KiB. Green shows the extra file.",
+    "writeBody": "The file was opened with write access and closed. On this system it returned to 4 MiB on disk even though its contents stayed the same.",
+    "packageHint": "Packages for 0.6.2",
+    "win": "Extract the ZIP into a new writable folder. Open RomRedux.exe there. Check that the download is from the official GitHub repository.",
+    "winNote": "The Windows package has no publisher signature. If you see a security warning, stop and check the source and published checksum.",
+    "mac": "Choose AppleSilicon for M-series chips or Intel for Intel processors. Extract the archive and move RomRedux.app to Applications.",
+    "macNote": "The free ad hoc signature provides no developer verification or Apple notarization. If you see a “damaged” warning, stop and check the download.",
+    "migration": "Upgrading from 0.6.1? Quit the app, set the old app aside and install the new one without merging the two. Keep your application data.",
+    "linux": "Extract the archive for your CPU into a new folder. Run ./RomRedux inside the RomRedux folder. Your target folders must be on Btrfs.",
+    "linuxNote": "ext4 and XFS are unsupported. Btrfs may lack reliable physical savings per file. Snapshots and shared data can affect the result."
+  },
+  "de": {
+    "skip": "Zum Inhalt",
+    "nav1": "Erste Schritte",
+    "nav2": "Speicheränderungen",
+    "nav3": "Installation",
+    "nav4": "Häufige Fragen",
+    "title1": "Weniger Platz.",
+    "title2": "Gleiche Dateien.",
+    "subtitle": "RomRedux komprimiert Ordner an Ort und Stelle. Spiele und Programme lassen sich wie gewohnt öffnen.",
+    "get": "Von GitHub laden",
+    "choose": "Paket auswählen",
+    "status": "Diese Anleitung gilt für 0.6.2. Der Link führt zur neuesten veröffentlichten Version. In älteren Versionen können Funktionen fehlen.",
+    "example": "Interaktives Beispiel",
+    "pick": "Ordner auswählen",
+    "folder1": "Spieldateien",
+    "folder2": "Designprojekte",
+    "folder3": "Fotoarchiv",
+    "total": "Gesamtgröße",
+    "gain": "Geschätzte Ersparnis",
+    "sample": "Beispielwerte. Grün zeigt die geschätzte Ersparnis. Diese Seite greift nicht auf deine Dateien zu.",
+    "steps": "In drei Schritten zum ersten komprimierten Ordner",
+    "step1": "Ordner auswählen",
+    "body1": "Wähle unter Komprimieren die Option Ordner hinzufügen. Teste zuerst einen kleinen, selten geänderten Ordner. Trage Ausnahmen unter Geschützt ein.",
+    "step2": "Messen und vergleichen",
+    "body2": "Klicke auf Messen. Vergleiche die Gesamtgröße mit der geschätzten Ersparnis. Unterordner markierter Ordner zählen nur einmal.",
+    "step3": "Komprimieren und prüfen",
+    "body3": "Schließe Programme, die die Dateien nutzen. Klicke auf Komprimieren. Im Verlauf findest du Ersparnis, übersprungene Dateien und Fehler.",
+    "why": "Warum wird der freie Platz weniger?",
+    "why1": "Neue Dateien, Updates, Suchindizes und temporäre Kopien belegen Platz. Unter Windows kann schon das Öffnen mit Schreibzugriff die Komprimierung aufheben.",
+    "why2": "Unter Verlauf → Speicheränderungen siehst du die Änderungen seit der letzten Komprimierung. Die Suche filtert den Bericht ohne erneute Dateiprüfung.",
+    "why3": "Die Größe der Kandidaten umfasst die ganzen Dateien. Mit Messen schätzt du die mögliche Ersparnis.",
+    "sim": "Windows · LZX-Test",
+    "read": "Nur lesen",
+    "index": "Index hinzufügen",
+    "write": "Schreibzugriff",
+    "before": "Vorher",
+    "after": "Nachher",
+    "diff": "Änderung auf dem Datenträger",
+    "test": "Lokaler Test mit einer 4 MiB großen Datei mit vielen Wiederholungen. Die Ergebnisse variieren je nach Datei und System.",
+    "pickSystem": "Das passende Paket für dein System",
+    "q1": "Was passiert beim Dekomprimieren?",
+    "a1": "Dekomprimieren stellt geeignete Dateien unkomprimiert wieder her. Sorge zuerst für freien Platz. Das Entfernen aus der Liste ändert die Komprimierung nicht.",
+    "q2": "Was sollte ich komprimieren?",
+    "a2": "Starte mit selten geänderten Spielen und Programmen. Bilder, Videos und Archive sind oft schon komprimiert. Lasse aktive Datenbanken, temporäre Ordner und virtuelle Festplatten aus.",
+    "q3": "Welche Dateien sind geschützt?",
+    "a3": "RomRedux lässt geschützte Pfade, Verknüpfungen und ungeeignete Dateien aus und wartet bei belegten Dateien kurz. Bewahre wichtige Daten separat als Sicherung auf.",
+    "q4": "Hebt eine KI-Suche die Komprimierung auf?",
+    "a4": "Bei reinen Lesezugriffen entpackt das System die Daten beim Lesen. Eigene Indizes, Caches oder Kopien benötigen Platz. An Größe und Zeitstempeln lässt sich das schreibende Programm nicht erkennen.",
+    "q5": "Wo finde ich Updates und Berichte?",
+    "a5": "Die Updateprüfung sucht auf GitHub nach offiziellen Versionen. Verlauf und Berichte bleiben auf deinem Gerät. Die Ersparnis im Verlauf gilt zum Zeitpunkt der Vorgänge.",
+    "footer": "RomRedux 0.6.2 · Anleitung",
+    "top": "Nach oben",
+    "lang": "Sprache",
+    "readBody": "Nach Suche und Scan mit Lesezugriff belegte die Datei weiterhin 20 KiB. Der Inhalt blieb gleich.",
+    "indexBody": "Für den Index kam eine Datei von 1 MiB hinzu. Die erste Datei belegte weiter 20 KiB. Grün zeigt die neue Datei.",
+    "writeBody": "Die Datei wurde mit Schreibzugriff geöffnet und geschlossen. Auf diesem System belegte sie bei gleichem Inhalt wieder 4 MiB.",
+    "packageHint": "Pakete für 0.6.2",
+    "win": "Entpacke die ZIP-Datei in einen neuen, beschreibbaren Ordner und öffne dort RomRedux.exe. Prüfe, ob die Datei aus dem offiziellen GitHub-Repository stammt.",
+    "winNote": "Das Windows-Paket hat keine Herausgebersignatur. Halte bei einer Sicherheitswarnung an und prüfe Quelle und veröffentlichte Prüfsumme.",
+    "mac": "Wähle AppleSilicon für die M-Serie oder Intel für Intel-Prozessoren. Entpacke das Archiv und verschiebe RomRedux.app nach Programme.",
+    "macNote": "Die kostenlose Ad-hoc-Signatur beinhaltet weder Entwicklerprüfung noch Apple-Beglaubigung. Halte bei „beschädigt“ an und prüfe den Download.",
+    "migration": "Für den Wechsel von 0.6.1 die App schließen. Die alte App separat aufbewahren. Installiere die neue App ohne Zusammenführen. Behalte die Anwendungsdaten.",
+    "linux": "Entpacke das Archiv für deinen Prozessor in einen neuen Ordner. Starte ./RomRedux im Ordner RomRedux. Die Ziele müssen auf Btrfs liegen.",
+    "linuxNote": "ext4 und XFS werden nicht unterstützt. Eine physische Ersparnis pro Datei ist bei Btrfs nicht immer messbar. Snapshots und gemeinsam genutzte Daten können das Ergebnis beeinflussen."
+  },
+  "fr": {
+    "skip": "Aller au contenu",
+    "nav1": "Premiers pas",
+    "nav2": "Espace disque",
+    "nav3": "Installation",
+    "nav4": "Questions fréquentes",
+    "title1": "Moins de place.",
+    "title2": "Mêmes fichiers.",
+    "subtitle": "RomRedux compresse les dossiers sur place. Jeux et applications restent accessibles à leur emplacement habituel.",
+    "get": "Télécharger sur GitHub",
+    "choose": "Choisir un paquet",
+    "status": "Ce guide décrit la version 0.6.2. Le lien ouvre la dernière version publiée. Des fonctions peuvent manquer dans les versions précédentes.",
+    "example": "Exemple interactif",
+    "pick": "Cochez les dossiers",
+    "folder1": "Fichiers de jeux",
+    "folder2": "Projets graphiques",
+    "folder3": "Photothèque",
+    "total": "Taille totale",
+    "gain": "Gain estimé",
+    "sample": "Valeurs fictives. Le vert indique le gain estimé. Cette page ne consulte aucun fichier de votre appareil.",
+    "steps": "Compressez votre premier dossier en trois étapes",
+    "step1": "Choisir un dossier",
+    "body1": "Dans Compresser, cliquez sur Ajouter un dossier. Commencez par un petit dossier qui change rarement. Placez les exceptions dans la liste des éléments protégés.",
+    "step2": "Mesurer et comparer",
+    "body2": "Cliquez sur Mesurer. Comparez la taille totale et le gain estimé. Un sous-dossier d’un dossier coché est compté une seule fois.",
+    "step3": "Compresser et vérifier",
+    "body3": "Fermez les applications qui utilisent les fichiers. Cliquez sur Compresser. Consultez le gain réel, les fichiers ignorés et les erreurs dans Historique.",
+    "why": "Pourquoi mon espace libre diminue-t-il ?",
+    "why1": "Nouveaux fichiers, mises à jour, index et copies temporaires prennent de la place. Sous Windows, ouvrir un fichier en écriture peut supprimer sa compression.",
+    "why2": "Utilisez Historique → Évolution de l’espace pour comparer les dossiers depuis leur dernière compression. La recherche filtre le rapport sans relire les fichiers.",
+    "why3": "La taille des candidats comprend les fichiers entiers. Cliquez sur Mesurer pour estimer le gain possible.",
+    "sim": "Windows · Essai LZX",
+    "read": "Lecture seule",
+    "index": "Ajout d’un index",
+    "write": "Accès en écriture",
+    "before": "Avant",
+    "after": "Après",
+    "diff": "Variation sur le disque",
+    "test": "Essai local sur un fichier répétitif de 4 MiB. Le résultat varie selon le système et le fichier.",
+    "pickSystem": "Choisissez le paquet adapté à votre système",
+    "q1": "Que fait la restauration ?",
+    "a1": "Restaurer décompresse les fichiers admissibles. Prévoyez assez d’espace libre. Retirer un dossier de la liste conserve sa compression.",
+    "q2": "Que faut-il compresser ?",
+    "a2": "Commencez par des jeux et des applications qui changent peu. Photos, vidéos et archives sont souvent déjà compressées. Évitez les bases actives, les dossiers temporaires et les disques virtuels.",
+    "q3": "Quels fichiers sont protégés ?",
+    "a3": "RomRedux ignore les chemins protégés, les liens et les fichiers incompatibles. Il attend brièvement si un fichier est occupé. Gardez une sauvegarde séparée des données importantes.",
+    "q4": "Une recherche par IA décompresse-t-elle les fichiers ?",
+    "a4": "En lecture seule, le système décompresse les données au fil de la lecture. Un index, un cache ou une copie utilisent de l’espace. Les dates et les tailles ne permettent pas d’identifier le programme qui a écrit le fichier.",
+    "q5": "Où trouver les mises à jour et les rapports ?",
+    "a5": "La recherche de mises à jour consulte les versions officielles sur GitHub. Les rapports et l’historique restent sur votre appareil. Le gain cumulé correspond aux opérations passées.",
+    "footer": "RomRedux 0.6.2 · Guide d’utilisation",
+    "top": "Haut de page",
+    "lang": "Langue",
+    "readBody": "Le fichier occupait toujours 20 KiB après la recherche et l’analyse en lecture seule. Le contenu est resté intact.",
+    "indexBody": "Un index séparé de 1 MiB a été ajouté en vert. Le fichier original occupe toujours 20 KiB.",
+    "writeBody": "Le fichier a été ouvert en écriture, puis fermé. Sur ce système, il occupe de nouveau 4 MiB sans modification du contenu.",
+    "packageHint": "Paquets de la version 0.6.2",
+    "win": "Extrayez le ZIP dans un nouveau dossier accessible en écriture. Ouvrez RomRedux.exe dans ce dossier. Vérifiez la provenance du dépôt officiel GitHub.",
+    "winNote": "Le paquet Windows ne porte pas de signature d’éditeur. En cas d’alerte, arrêtez-vous et vérifiez la source et la somme de contrôle publiée.",
+    "mac": "Choisissez AppleSilicon pour les puces de série M ou Intel pour les processeurs Intel. Décompressez l’archive et déplacez RomRedux.app dans Applications.",
+    "macNote": "La signature ad hoc gratuite ne vérifie pas le développeur et ne fournit pas de notarisation Apple. En cas d’alerte « endommagé », arrêtez-vous et vérifiez le téléchargement.",
+    "migration": "Depuis la version 0.6.1, quittez l’application. Conservez l’ancienne à part et installez la nouvelle sans les fusionner. Gardez vos données.",
+    "linux": "Décompressez l’archive correspondant à votre processeur dans un nouveau dossier. Lancez ./RomRedux dans le dossier RomRedux. Les cibles doivent être sur Btrfs.",
+    "linuxNote": "ext4 et XFS ne sont pas pris en charge. Btrfs ne mesure pas toujours le gain physique par fichier. Les instantanés et les données partagées peuvent influer sur le résultat."
+  },
+  "es": {
+    "skip": "Ir al contenido",
+    "nav1": "Primeros pasos",
+    "nav2": "Cambios de espacio",
+    "nav3": "Instalación",
+    "nav4": "Preguntas frecuentes",
+    "title1": "Menos espacio.",
+    "title2": "Mismos archivos.",
+    "subtitle": "RomRedux comprime tus carpetas en su sitio. Sigue abriendo juegos y aplicaciones desde su ubicación habitual.",
+    "get": "Descargar de GitHub",
+    "choose": "Elegir paquete",
+    "status": "Esta guía describe la versión 0.6.2. El enlace abre la última versión publicada. Pueden faltar funciones en versiones anteriores.",
+    "example": "Ejemplo interactivo",
+    "pick": "Marca las carpetas",
+    "folder1": "Archivos de juegos",
+    "folder2": "Proyectos de diseño",
+    "folder3": "Fototeca",
+    "total": "Tamaño total",
+    "gain": "Ahorro estimado",
+    "sample": "Valores de ejemplo. El verde indica el ahorro estimado. Esta página no accede a tus archivos.",
+    "steps": "Comprime tu primera carpeta en tres pasos",
+    "step1": "Elige una carpeta",
+    "body1": "Usa Añadir carpeta en la pestaña Comprimir. Empieza por una carpeta pequeña que cambie poco. Añade las excepciones a la lista de elementos protegidos.",
+    "step2": "Mide y compara",
+    "body2": "Pulsa Medir. Compara el tamaño total con el ahorro estimado. Cada subcarpeta de una carpeta marcada se cuenta una sola vez.",
+    "step3": "Comprime y revisa",
+    "body3": "Cierra los programas que usan los archivos. Pulsa Comprimir. Consulta el ahorro real, los archivos omitidos y los errores en Historial.",
+    "why": "¿Por qué disminuye el espacio libre?",
+    "why1": "Los archivos nuevos, las actualizaciones, los índices y las copias temporales ocupan espacio. En Windows, abrir un archivo con permiso de escritura puede quitar la compresión.",
+    "why2": "Abre Historial → Cambios de espacio para comparar las carpetas con su última compresión. La búsqueda filtra el informe sin volver a analizar los archivos.",
+    "why3": "El tamaño de los candidatos incluye los archivos completos. Pulsa Medir para estimar el ahorro posible.",
+    "sim": "Windows · Prueba LZX",
+    "read": "Solo lectura",
+    "index": "Añadir índice",
+    "write": "Escritura",
+    "before": "Antes",
+    "after": "Después",
+    "diff": "Cambio en disco",
+    "test": "Prueba local con un archivo repetitivo de 4 MiB. Los resultados dependen del archivo y del sistema.",
+    "pickSystem": "Elige el paquete para tu sistema",
+    "q1": "¿Qué ocurre al descomprimir?",
+    "a1": "Descomprimir devuelve los archivos aptos a su estado sin comprimir. Deja espacio libre suficiente. Quitar una carpeta de la lista conserva la compresión.",
+    "q2": "¿Qué conviene comprimir?",
+    "a2": "Empieza por juegos y programas que cambien poco. Las fotos, vídeos y archivos empaquetados pueden estar ya comprimidos. Evita bases de datos activas, carpetas temporales y discos virtuales.",
+    "q3": "¿Qué archivos están protegidos?",
+    "a3": "RomRedux omite rutas protegidas, enlaces y archivos no aptos. Espera un poco si están en uso. Guarda una copia de seguridad independiente de los datos importantes.",
+    "q4": "¿Una búsqueda con IA descomprime los archivos?",
+    "a4": "En una búsqueda de solo lectura el sistema descomprime los datos al leerlos. Los índices, la caché o las copias ocupan espacio adicional. Las fechas y tamaños no identifican el programa que escribió el archivo.",
+    "q5": "¿Dónde están las actualizaciones y los registros?",
+    "a5": "La comprobación de actualizaciones consulta las versiones oficiales en GitHub. El historial y los informes se quedan en tu dispositivo. El ahorro del historial corresponde a operaciones pasadas.",
+    "footer": "RomRedux 0.6.2 · Guía de uso",
+    "top": "Volver arriba",
+    "lang": "Idioma",
+    "readBody": "El archivo siguió ocupando 20 KiB después de buscar y analizar en modo de solo lectura. El contenido se mantuvo intacto.",
+    "indexBody": "Se añadió un índice de 1 MiB en un archivo aparte. El original sigue ocupando 20 KiB. El verde muestra el archivo adicional.",
+    "writeBody": "Se abrió el archivo con permiso de escritura y se cerró. En este sistema volvió a ocupar 4 MiB sin cambiar el contenido.",
+    "packageHint": "Paquetes para 0.6.2",
+    "win": "Extrae el ZIP en una carpeta nueva con permiso de escritura. Abre RomRedux.exe desde allí. Comprueba que procede del repositorio oficial de GitHub.",
+    "winNote": "El paquete de Windows no lleva firma de editor. Si hay una alerta de seguridad, detente y comprueba la fuente y el resumen de verificación publicado.",
+    "mac": "Elige AppleSilicon para chips de la serie M o Intel para procesadores Intel. Extrae el archivo y mueve RomRedux.app a Aplicaciones.",
+    "macNote": "La firma ad hoc gratuita no acredita al desarrollador ni incluye certificación de Apple. Si se indica que la app está dañada, detente y verifica la descarga.",
+    "migration": "Al actualizar desde 0.6.1 cierra la aplicación. Conserva la antigua aparte e instala la nueva sin combinarlas. Conserva tus datos.",
+    "linux": "Extrae el paquete para tu procesador en una carpeta nueva. Ejecuta ./RomRedux dentro de la carpeta RomRedux. Los destinos deben estar en Btrfs.",
+    "linuxNote": "ext4 y XFS no son compatibles. Btrfs no siempre permite medir el ahorro físico por archivo. Las instantáneas y los datos compartidos pueden influir en el resultado."
+  },
+  "it": {
+    "skip": "Vai al contenuto",
+    "nav1": "Primi passi",
+    "nav2": "Variazione spazio",
+    "nav3": "Installazione",
+    "nav4": "Domande frequenti",
+    "title1": "Meno spazio.",
+    "title2": "Stessi file.",
+    "subtitle": "RomRedux comprime le cartelle sul posto. Puoi continuare ad aprire giochi e programmi dalla posizione abituale.",
+    "get": "Scarica da GitHub",
+    "choose": "Scegli il pacchetto",
+    "status": "Questa guida descrive la versione 0.6.2. Il link apre l’ultima versione pubblicata. Alcune funzioni possono mancare nelle versioni precedenti.",
+    "example": "Esempio interattivo",
+    "pick": "Seleziona le cartelle",
+    "folder1": "File dei giochi",
+    "folder2": "Progetti grafici",
+    "folder3": "Archivio foto",
+    "total": "Dimensione totale",
+    "gain": "Risparmio stimato",
+    "sample": "Valori di esempio. Il verde indica il risparmio stimato. Questa pagina non accede ai file del dispositivo.",
+    "steps": "Comprimi la prima cartella in tre passi",
+    "step1": "Scegli una cartella",
+    "body1": "In Comprimi usa Aggiungi cartella. Inizia con una piccola cartella che cambia poco. Aggiungi le eccezioni all’elenco degli elementi protetti.",
+    "step2": "Misura e confronta",
+    "body2": "Premi Misura. Confronta la dimensione totale con il risparmio stimato. Le sottocartelle di una cartella selezionata vengono contate una volta sola.",
+    "step3": "Comprimi e verifica",
+    "body3": "Chiudi i programmi che usano i file. Premi Comprimi. In Cronologia trovi il risparmio effettivo, i file saltati e gli errori.",
+    "why": "Perché diminuisce lo spazio libero?",
+    "why1": "Nuovi file, aggiornamenti, indici di ricerca e copie temporanee occupano spazio. Su Windows l’apertura in scrittura può rimuovere la compressione.",
+    "why2": "Apri Cronologia → Variazione spazio per confrontare le cartelle con l’ultima compressione. La ricerca filtra il rapporto senza analizzare di nuovo i file.",
+    "why3": "La dimensione dei candidati comprende i file interi. Premi Misura per stimare il possibile risparmio.",
+    "sim": "Windows · Prova LZX",
+    "read": "Sola lettura",
+    "index": "Aggiungi indice",
+    "write": "Scrittura",
+    "before": "Prima",
+    "after": "Dopo",
+    "diff": "Variazione su disco",
+    "test": "Prova locale con un file ripetitivo di 4 MiB. I risultati variano in base al sistema e al file.",
+    "pickSystem": "Scegli il pacchetto adatto al tuo sistema",
+    "q1": "Cosa succede se decomprimo?",
+    "a1": "Decomprimi ripristina i file idonei in forma non compressa. Assicurati di avere spazio libero. Rimuovere una voce dalla lista conserva la compressione.",
+    "q2": "Cosa conviene comprimere?",
+    "a2": "Inizia con giochi e programmi che cambiano poco. Foto, video e archivi sono spesso già compressi. Evita i database in uso, le cartelle temporanee e i dischi virtuali.",
+    "q3": "Quali file sono protetti?",
+    "a3": "RomRedux salta percorsi protetti, collegamenti e file non idonei. Se un file è in uso attende brevemente. Conserva una copia separata dei dati importanti.",
+    "q4": "Una ricerca con IA decomprime i file?",
+    "a4": "In sola lettura il sistema decomprime i dati mentre li legge. Un indice, una cache o una copia richiedono spazio aggiuntivo. Date e dimensioni non identificano il programma che ha scritto i file.",
+    "q5": "Dove trovo aggiornamenti e rapporti?",
+    "a5": "La verifica degli aggiornamenti consulta le versioni ufficiali su GitHub. Cronologia e rapporti restano sul dispositivo. Il risparmio storico riflette il risultato delle operazioni passate.",
+    "footer": "RomRedux 0.6.2 · Guida all’uso",
+    "top": "Torna su",
+    "lang": "Lingua",
+    "readBody": "Il file è rimasto a 20 KiB dopo ricerca e scansione in sola lettura. Il contenuto è invariato.",
+    "indexBody": "Un indice separato di 1 MiB è stato aggiunto in verde. L’originale occupa ancora 20 KiB.",
+    "writeBody": "Il file è stato aperto in scrittura e chiuso. Su questo sistema è tornato a 4 MiB su disco anche se il contenuto è rimasto uguale.",
+    "packageHint": "Pacchetti per la versione 0.6.2",
+    "win": "Estrai lo ZIP in una nuova cartella con accesso in scrittura. Apri RomRedux.exe da lì. Verifica che il file provenga dal repository ufficiale su GitHub.",
+    "winNote": "Il pacchetto Windows non ha una firma dell’editore. In caso di avviso di sicurezza fermati e verifica la fonte e il codice di controllo pubblicato.",
+    "mac": "Scegli AppleSilicon per i chip della serie M o Intel per i processori Intel. Estrai l’archivio e sposta RomRedux.app in Applicazioni.",
+    "macNote": "La firma ad hoc gratuita non verifica lo sviluppatore e non include l’autenticazione di Apple. Se compare un avviso di app danneggiata, fermati e verifica il download.",
+    "migration": "Per passare dalla versione 0.6.1 chiudi l’app e tieni da parte la vecchia copia. Installa la nuova senza unire le due app. Conserva i dati.",
+    "linux": "Estrai l’archivio per il tuo processore in una nuova cartella. Avvia ./RomRedux nella cartella RomRedux. Le destinazioni devono trovarsi su Btrfs.",
+    "linuxNote": "ext4 e XFS non sono supportati. Il risparmio fisico per file su Btrfs non è sempre misurabile. Istantanee e dati condivisi possono influire sul risultato."
+  },
+  "pl": {
+    "skip": "Przejdź do treści",
+    "nav1": "Pierwsze kroki",
+    "nav2": "Zmiany miejsca",
+    "nav3": "Instalacja",
+    "nav4": "Częste pytania",
+    "title1": "Mniej miejsca.",
+    "title2": "Te same pliki.",
+    "subtitle": "RomRedux kompresuje foldery na miejscu. Gry i programy nadal otwierasz z tych samych lokalizacji.",
+    "get": "Pobierz z GitHub",
+    "choose": "Wybierz pakiet",
+    "status": "Ten przewodnik opisuje wersję 0.6.2. Link prowadzi do najnowszego wydania. W starszych wersjach niektóre funkcje mogą być niedostępne.",
+    "example": "Przykład interaktywny",
+    "pick": "Zaznacz foldery",
+    "folder1": "Pliki gier",
+    "folder2": "Projekty graficzne",
+    "folder3": "Biblioteka zdjęć",
+    "total": "Łączny rozmiar",
+    "gain": "Szacowana oszczędność",
+    "sample": "Wartości przykładowe. Zieleń wskazuje szacowaną oszczędność. Ta strona nie odczytuje plików z urządzenia.",
+    "steps": "Pierwsza kompresja w trzech krokach",
+    "step1": "Wybierz folder",
+    "body1": "Na karcie Kompresuj wybierz Dodaj folder. Zacznij od małego folderu, który rzadko się zmienia. Dodaj wyjątki do listy chronionych.",
+    "step2": "Zmierz i porównaj",
+    "body2": "Kliknij Zmierz. Porównaj łączny rozmiar z szacowaną oszczędnością. Podfoldery zaznaczonego folderu są liczone tylko raz.",
+    "step3": "Skompresuj i sprawdź",
+    "body3": "Zamknij programy używające plików. Kliknij Kompresuj. Na karcie Pamięć sprawdź faktyczną oszczędność, pominięte pliki i błędy.",
+    "why": "Dlaczego ubywa wolnego miejsca?",
+    "why1": "Nowe pliki, aktualizacje, indeksy wyszukiwania i kopie tymczasowe zajmują miejsce. W Windows samo otwarcie pliku do zapisu może usunąć kompresję.",
+    "why2": "Wybierz Pamięć → Zmiany miejsca, aby porównać foldery z ostatnią kompresją. Wyszukiwanie filtruje otwarty raport bez ponownego skanowania plików.",
+    "why3": "Rozmiar kandydatów obejmuje całe pliki. Kliknij Zmierz, aby oszacować możliwą oszczędność.",
+    "sim": "Windows · Test LZX",
+    "read": "Tylko odczyt",
+    "index": "Dodanie indeksu",
+    "write": "Dostęp do zapisu",
+    "before": "Przed",
+    "after": "Po",
+    "diff": "Zmiana na dysku",
+    "test": "Test lokalny na pliku 4 MiB z powtarzalną zawartością. Wyniki zależą od pliku i systemu.",
+    "pickSystem": "Wybierz pakiet dla swojego systemu",
+    "q1": "Co się stanie po rozpakowaniu?",
+    "a1": "Rozpakuj usuwa kompresję z odpowiednich plików. Najpierw zapewnij wystarczająco dużo wolnego miejsca. Usunięcie pozycji z listy pozostawia kompresję.",
+    "q2": "Co warto kompresować?",
+    "a2": "Zacznij od rzadko zmienianych gier i programów. Zdjęcia, filmy i archiwa często są już skompresowane. Pomiń aktywne bazy danych, foldery tymczasowe i dyski wirtualne.",
+    "q3": "Które pliki są chronione?",
+    "a3": "RomRedux pomija chronione ścieżki, łącza i nieodpowiednie pliki. Przy zajętych plikach krótko czeka. Zachowaj osobną kopię zapasową ważnych danych.",
+    "q4": "Czy wyszukiwanie przez AI rozpakowuje pliki?",
+    "a4": "Przy samym odczycie system rozpakowuje dane w trakcie czytania. Dodatkowy indeks, pamięć podręczna lub kopia zajmują miejsce. Rozmiary i daty nie wskazują programu, który zapisał plik.",
+    "q5": "Gdzie znajdę aktualizacje i raporty?",
+    "a5": "Funkcja aktualizacji sprawdza oficjalne wydania w GitHub. Historia i raporty pozostają na urządzeniu. Oszczędności w historii dotyczą zakończonych operacji.",
+    "footer": "RomRedux 0.6.2 · Instrukcja obsługi",
+    "top": "Wróć na górę",
+    "lang": "Język",
+    "readBody": "Po wyszukiwaniu i skanowaniu tylko do odczytu plik nadal zajmował 20 KiB. Zawartość się nie zmieniła.",
+    "indexBody": "Dodano osobny indeks o rozmiarze 1 MiB. Oryginał nadal zajmuje 20 KiB. Zielony kolor oznacza dodatkowy plik.",
+    "writeBody": "Plik otwarto do zapisu i zamknięto. W tym systemie ponownie zajął 4 MiB mimo niezmienionej zawartości.",
+    "packageHint": "Pakiety dla wersji 0.6.2",
+    "win": "Rozpakuj ZIP do nowego folderu z prawem zapisu i otwórz tam RomRedux.exe. Sprawdź, czy plik pochodzi z oficjalnego repozytorium GitHub.",
+    "winNote": "Pakiet Windows nie ma podpisu wydawcy. Jeśli pojawi się ostrzeżenie, zatrzymaj się i sprawdź źródło oraz opublikowaną sumę kontrolną.",
+    "mac": "Wybierz AppleSilicon dla układów serii M lub Intel dla procesorów Intel. Rozpakuj archiwum i przenieś RomRedux.app do folderu Aplikacje.",
+    "macNote": "Bezpłatny podpis ad hoc nie zapewnia weryfikacji twórcy ani notaryzacji Apple. W razie komunikatu o uszkodzeniu zatrzymaj się i sprawdź pobrany plik.",
+    "migration": "Przy przejściu z 0.6.1 zamknij aplikację. Zachowaj starą kopię oddzielnie i zainstaluj nową bez scalania. Zachowaj dane aplikacji.",
+    "linux": "Rozpakuj archiwum dla swojego procesora do nowego folderu. Uruchom ./RomRedux w folderze RomRedux. Cele muszą być na Btrfs.",
+    "linuxNote": "ext4 i XFS nie są obsługiwane. W Btrfs nie zawsze można zmierzyć fizyczną oszczędność na plik. Migawki i współdzielone dane mogą wpływać na wynik."
+  },
+  "pt": {
+    "skip": "Ir para o conteúdo",
+    "nav1": "Primeiros passos",
+    "nav2": "Variação de espaço",
+    "nav3": "Instalação",
+    "nav4": "Perguntas frequentes",
+    "title1": "Menos espaço.",
+    "title2": "Os mesmos ficheiros.",
+    "subtitle": "O RomRedux comprime as pastas no próprio local. Pode continuar a abrir jogos e programas no local habitual.",
+    "get": "Transferir do GitHub",
+    "choose": "Escolher pacote",
+    "status": "Este guia descreve a versão 0.6.2. A ligação abre a última versão publicada. Algumas funções podem faltar nas versões anteriores.",
+    "example": "Exemplo interativo",
+    "pick": "Selecione as pastas",
+    "folder1": "Ficheiros de jogos",
+    "folder2": "Projetos gráficos",
+    "folder3": "Fototeca",
+    "total": "Tamanho total",
+    "gain": "Poupança estimada",
+    "sample": "Valores de exemplo. A verde vê a poupança estimada. Esta página não acede aos ficheiros do dispositivo.",
+    "steps": "Comprima a primeira pasta em três passos",
+    "step1": "Escolha uma pasta",
+    "body1": "Use Adicionar pasta no separador Comprimir. Comece por uma pasta pequena que mude pouco. Adicione as exceções à lista de itens protegidos.",
+    "step2": "Meça e compare",
+    "body2": "Clique em Medir. Compare o tamanho total com a poupança estimada. Cada subpasta de uma pasta selecionada é contada uma única vez.",
+    "step3": "Comprima e confirme",
+    "body3": "Feche os programas que utilizam os ficheiros. Clique em Comprimir. Consulte a poupança real, os ficheiros ignorados e os erros na Memória.",
+    "why": "Porque diminui o espaço livre?",
+    "why1": "Novos ficheiros, atualizações, índices de pesquisa e cópias temporárias ocupam espaço. No Windows, abrir para escrita pode remover a compressão.",
+    "why2": "Abra Memória → Variação de espaço para comparar as pastas com a última compressão. A pesquisa filtra o relatório sem voltar a analisar os ficheiros.",
+    "why3": "O tamanho dos candidatos inclui os ficheiros inteiros. Clique em Medir para estimar a poupança possível.",
+    "sim": "Windows · Teste LZX",
+    "read": "Só leitura",
+    "index": "Adicionar índice",
+    "write": "Escrita",
+    "before": "Antes",
+    "after": "Depois",
+    "diff": "Variação no disco",
+    "test": "Teste local com um ficheiro repetitivo de 4 MiB. Os resultados variam conforme o sistema e o ficheiro.",
+    "pickSystem": "Escolha um pacote para o seu sistema",
+    "q1": "O que acontece se descomprimir?",
+    "a1": "Descomprimir repõe os ficheiros elegíveis sem compressão. Garanta espaço livre suficiente. Remover uma pasta da lista mantém a compressão.",
+    "q2": "O que devo comprimir?",
+    "a2": "Comece por jogos e programas que mudem pouco. Fotos, vídeos e arquivos podem já estar comprimidos. Evite bases de dados ativas, pastas temporárias e discos virtuais.",
+    "q3": "Que ficheiros ficam protegidos?",
+    "a3": "O RomRedux ignora caminhos protegidos, ligações e ficheiros inadequados. Aguarda brevemente por ficheiros em uso. Guarde uma cópia separada dos dados importantes.",
+    "q4": "Uma pesquisa com IA descomprime os ficheiros?",
+    "a4": "Numa pesquisa só de leitura o sistema descomprime os dados ao ler. Um índice, cache ou cópia adicional ocupa espaço. As datas e os tamanhos não identificam o programa que escreveu o ficheiro.",
+    "q5": "Onde encontro atualizações e registos?",
+    "a5": "A verificação de atualizações consulta as versões oficiais no GitHub. O histórico e os relatórios ficam no dispositivo. A poupança histórica reflete as operações anteriores.",
+    "footer": "RomRedux 0.6.2 · Guia de utilização",
+    "top": "Voltar ao topo",
+    "lang": "Idioma",
+    "readBody": "O ficheiro continuou a ocupar 20 KiB depois da pesquisa e da análise só de leitura. O conteúdo não mudou.",
+    "indexBody": "Foi adicionado um índice separado de 1 MiB. O original continua a ocupar 20 KiB. A verde vê o ficheiro adicional.",
+    "writeBody": "O ficheiro foi aberto para escrita e fechado. Neste sistema voltou a ocupar 4 MiB sem alterações no conteúdo.",
+    "packageHint": "Pacotes para 0.6.2",
+    "win": "Extraia o ZIP para uma nova pasta com permissão de escrita. Abra o RomRedux.exe nessa pasta. Confirme que a origem é o repositório oficial no GitHub.",
+    "winNote": "O pacote Windows não tem assinatura do editor. Em caso de alerta de segurança, pare e verifique a origem e a soma de verificação publicada.",
+    "mac": "Escolha AppleSilicon para chips da série M ou Intel para processadores Intel. Extraia o arquivo e mova RomRedux.app para Aplicações.",
+    "macNote": "A assinatura ad hoc gratuita não verifica o programador nem inclui autenticação da Apple. Se vir um aviso de aplicação danificada, pare e verifique a transferência.",
+    "migration": "Para atualizar a partir de 0.6.1 feche a aplicação. Guarde a antiga à parte e instale a nova sem unir as duas. Mantenha os dados.",
+    "linux": "Extraia o arquivo para o seu processador numa pasta nova. Execute ./RomRedux dentro da pasta RomRedux. Os destinos têm de estar em Btrfs.",
+    "linuxNote": "ext4 e XFS não são suportados. O Btrfs nem sempre permite medir a poupança física por ficheiro. Instantâneos e dados partilhados podem afetar o resultado."
+  }
+};
+const $ = id => document.getElementById(id);
+const labels = [...document.querySelectorAll('[data-k]')];
+const picks = [...document.querySelectorAll('.demo input')];
+const n = [[28,9],[12,3],[8,0]];
+const platforms = [
+  ['Windows 10 / 11 · x64 · NTFS','RomRedux-Windows.zip'],
+  ['macOS · APFS','RomRedux-macOS-AppleSilicon-App.tar.gz','RomRedux-macOS-Intel-App.tar.gz'],
+  ['Linux · Btrfs','RomRedux-Linux-x64.tar.gz','RomRedux-Linux-arm64.tar.gz']
+];
+let words, fmt, stage = 0, platform = 0;
+function chooseFolders(){
+  const files = picks.filter(box => box.checked).map(box => n[Number(box.value)]);
+  const total = files.reduce((v,p) => v + p[0],0);
+  const gain = files.reduce((v,p) => v + p[1],0);
+  $('selected').textContent = files.length + ' / ' + n.length;
+  $('size').textContent = fmt.format(total) + ' GiB';
+  $('saved').textContent = (total ? '≈ ' : '') + fmt.format(gain) + ' GiB';
+  $('remain').style.width = (total ? (total-gain)*100/total : 0) + '%';
+  $('saving').style.width = (total ? gain*100/total : 0) + '%';
+}
+function example(){
+  const result = [[20,0,'readBody'],[20,1024,'indexBody'],[4096,0,'writeBody']][stage];
+  const total = result[0]+result[1];
+  $('original').style.width = result[0]*100/4096 + '%';
+  $('added').style.width = result[1]*100/4096 + '%';
+  $('afterVal').textContent = fmt.format(total) + ' KiB';
+  $('delta').textContent = (total > 20 ? '+' : '') + fmt.format(total-20) + ' KiB';
+  $('simnote').textContent = words[result[2]];
+}
+function showSystem(){
+  const [name,...files]=platforms[platform];
+  $('systemTitle').textContent=name;
+  $('filehint').textContent=words.packageHint;
+  $('packages').replaceChildren(...files.map(item => {
+    const node = document.createElement('code');
+    node.className = 'pkg'; node.textContent = item; return node;
+  }));
+  $('instructions').textContent = words[['win','mac','linux'][platform]];
+  $('warning').textContent = words[['winNote','macNote','linuxNote'][platform]];
+  $('transition').hidden = platform !== 1;
+  $('transition').textContent = words.migration;
+}
+function buttons(id,onChange){
+  const options = [...$(id).querySelectorAll('button')];
+  options.forEach((button,index)=>button.addEventListener('click',()=>{
+    options.forEach((b,j)=>b.setAttribute('aria-pressed',String(index === j)));
+    onChange(index);
+  }));
+}
+function language(code){
+  code = Object.hasOwn(texts,code) ? code : 'tr';
+  words=texts[code]; fmt=new Intl.NumberFormat(code,{maximumFractionDigits:1});
+  document.documentElement.lang=code;
+  document.title=words.footer;
+  $('lang').value=code; $('lang').setAttribute('aria-label',words.lang);
+  labels.forEach(label=>label.textContent=words[label.dataset.k]);
+  chooseFolders();example();showSystem();
+}
+picks.forEach(box=>box.addEventListener('change',chooseFolders));
+buttons('scenarios',s=>{stage=s;example()});
+buttons('systems',s=>{platform=s;showSystem()});
+$('lang').addEventListener('change',event=>language(event.target.value));
+language(new URLSearchParams(location.search).get('lang') || 'tr');
+</script>
+</body>
+</html>

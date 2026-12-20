@@ -1,6 +1,6 @@
 using System.Diagnostics;
-using System.Formats.Tar;
 using System.IO.Compression;
+using System.IO.Pipes;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -15,17 +15,16 @@ sealed record Release(Version Version, string Tag, string Page, string? Asset, s
 /// <summary>
 /// Updates from the public GitHub releases. The only time the app goes on the internet: one look at the latest
 /// release (at start and on the button), and the package download when the user presses Güncelle.
-/// The package must match the SHA-256 GitHub lists for it, or nothing is changed. Windows swaps the single exe
-/// (the running one is renamed aside, Windows allows that); macOS and Linux write every file of the package beside
-/// its old one first and only then rename each over the old (a running program keeps its old file open).
-/// The new copy starts with "--after-update PID", waits for this one to close, then deletes what was set aside.
-/// ROMREDUX_UPDATE_URL points the look somewhere else, for tests.
+/// Verify the GitHub SHA-256, keep the previous package until the new window confirms its version,
+/// and roll back a failed launch. Only the test harness passes a loopback URI.
 /// </summary>
 static class Updater
 {
     public const string Repo = "hero-999-dev/RomRedux";
     public static string ReleasesPage => $"https://github.com/{Repo}/releases/latest";
-    const string OldSuffix = ".old", NewSuffix = ".update-new";
+    const string OldSuffix = ".old";
+    public static bool CheckOnStartup => !JustUpdated &&
+        Environment.GetEnvironmentVariable("ROMREDUX_DISABLE_UPDATE_CHECK") != "1";
 
     public static Version Current { get; } = ReadCurrent();
 
@@ -33,7 +32,7 @@ static class Updater
 
     static Version ReadCurrent()
     {
-        string? text = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        string? text = typeof(Updater).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         return Parse(text?.Split('+')[0]) ?? new Version(0, 0, 0);
     }
 
@@ -45,14 +44,30 @@ static class Updater
         return new Version(v.Major, v.Minor, Math.Max(0, v.Build));
     }
 
+#if MAC
+    // A 0.6.1 installer overlays individual files. It must offer the releases
+    // page instead of merging the old layout into the sealed application.
+    internal static string? MacAsset(Architecture arch) => arch switch
+    {
+        Architecture.Arm64 => "RomRedux-macOS-AppleSilicon-App.tar.gz",
+        Architecture.X64 => "RomRedux-macOS-Intel-App.tar.gz",
+        _ => null,
+    };
+#endif
+
     /// <summary>This system's package name in a release; null where no package is made.</summary>
     public static string? AssetName
     {
         get
         {
-            Architecture arch = RuntimeInformation.OSArchitecture;
+            // Stay on the installed architecture, including an Intel bundle running under Rosetta.
+            Architecture arch = RuntimeInformation.ProcessArchitecture;
             if (OperatingSystem.IsWindows()) return "RomRedux-Windows.zip";
+#if MAC
+            if (OperatingSystem.IsMacOS()) return MacAsset(arch);
+#else
             if (OperatingSystem.IsMacOS()) return arch == Architecture.Arm64 ? "RomRedux-macOS-AppleSilicon.tar.gz" : "RomRedux-macOS-Intel.tar.gz";
+#endif
             if (OperatingSystem.IsLinux()) return arch switch
             {
                 Architecture.X64 => "RomRedux-Linux-x64.tar.gz",
@@ -72,11 +87,13 @@ static class Updater
     }
 
     /// <summary>The latest release, or null when there is none. Throws when GitHub cannot be reached.</summary>
-    public static async Task<Release?> Latest(CancellationToken cancel = default)
+    public static Task<Release?> Latest(CancellationToken cancel = default) => ReadRelease(null, cancel);
+
+    internal static async Task<Release?> ReadRelease(Uri? fixture, CancellationToken cancel)
     {
-        string url = Environment.GetEnvironmentVariable("ROMREDUX_UPDATE_URL") is { Length: > 0 } test
-            ? test
-            : $"https://api.github.com/repos/{Repo}/releases/latest";
+        if (fixture != null && (!fixture.IsLoopback || fixture.Scheme != "http"))
+            throw new InvalidDataException(L.T("doğrulanamadı"));
+        string url = fixture?.AbsoluteUri ?? $"https://api.github.com/repos/{Repo}/releases/latest";
         using HttpClient client = Client(TimeSpan.FromSeconds(20));
         using HttpResponseMessage response = await client.GetAsync(url, cancel);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
@@ -95,7 +112,7 @@ static class Updater
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         Version? version = Parse(tag);
         if (version == null) return null;
-        string page = root.TryGetProperty("html_url", out JsonElement p) && p.GetString() is { } s ? s : ReleasesPage;
+        string page = $"https://github.com/{Repo}/releases/tag/{Uri.EscapeDataString(tag)}";
         string? want = AssetName;
         if (want != null && root.TryGetProperty("assets", out JsonElement assets))
         {
@@ -112,6 +129,10 @@ static class Updater
     }
 
     public static bool IsNewer(Release r) => r.Version > Current;
+
+    internal static bool InstallError(Exception e) => e is HttpRequestException or OperationCanceledException or
+        IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or
+        BadImageFormatException or System.ComponentModel.Win32Exception or NotSupportedException or JsonException;
 
     /// <summary>The folder or bundle the update replaces files in, and the package's folder that maps onto it.</summary>
     static (string Root, string Prefix)? Place()
@@ -140,13 +161,15 @@ static class Updater
     public static string? CannotInstall(Release r)
     {
         if (r.Url == null) return L.T("Bu sürümde bu sistem için paket yok.");
-        if (r.Sha256 == null) return L.T("GitHub bu paketin özetini (SHA-256) vermiyor; doğrulanamayan paket kurulmaz.");
+        if (r.Sha256 is not { Length: 64 } || !r.Sha256.All(Uri.IsHexDigit))
+            return L.T("GitHub bu paketin özetini (SHA-256) vermiyor; doğrulanamayan paket kurulmaz.");
+        if (!IsNewer(r) || !TrustedDownload(r)) return L.T("doğrulanamadı");
         if (Place() is not { } place) return L.T("Bu kopya sürüm paketinden çalışmıyor (geliştirici derlemesi).");
-        string probe = Path.Combine(OperatingSystem.IsMacOS() ? Path.Combine(place.Root, "Contents", "MacOS") : place.Root, ".romredux-write-test");
+        string folder = OperatingSystem.IsWindows() ? place.Root : Path.GetDirectoryName(place.Root)!;
+        string probe = Path.Combine(folder, $".romredux~probe-{Guid.NewGuid():N}");
         try
         {
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
+            using var test = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -155,22 +178,38 @@ static class Updater
         return null;
     }
 
-    /// <summary>Downloads, checks and puts the new version in place. Throws, with nothing changed, on any failure before the swap.</summary>
+    internal static bool TrustedDownload(Release r, Uri? fixture = null)
+    {
+        if (r.Asset == null || r.Asset != AssetName || r.Size <= 0 ||
+            Parse(r.Tag) != r.Version || !Uri.TryCreate(r.Url, UriKind.Absolute, out Uri? uri)) return false;
+        if (fixture != null)
+            return fixture.IsLoopback && fixture.Scheme == "http" && uri.IsLoopback &&
+                uri.GetLeftPart(UriPartial.Authority) == fixture.GetLeftPart(UriPartial.Authority);
+        return r.Url == $"https://github.com/{Repo}/releases/download/{r.Tag}/{r.Asset}";
+    }
+
+    /// <summary>Download, verify, install and wait for confirmation from the new window.</summary>
     public static async Task Install(Release r, IProgress<double>? progress, CancellationToken cancel = default)
     {
         if (CannotInstall(r) is { } why) throw new InvalidOperationException(why);
         (string root, string prefix) = Place()!.Value;
         // The app's own start work (LZX on its exe) holds the file; the swap waits for it instead of retrying against it.
         await SelfWork.WaitAsync(cancel);
-        string package = Path.Combine(Path.GetTempPath(), $"romredux-{r.Tag}-{Environment.ProcessId}-{r.Asset}");
+        string package = Path.Combine(Path.GetTempPath(), $"romredux-{Guid.NewGuid():N}-{r.Asset}");
         try
         {
             await Download(r, package, progress, cancel);
             LoadWhatTheRestartNeeds();
             await Task.Run(() =>
             {
-                if (OperatingSystem.IsWindows()) SwapWindows(package, root, prefix);
-                else SwapUnix(package, root, prefix);
+                using var startup = new StartupCheck();
+                string executable = Environment.ProcessPath!;
+                void OpenNew() => startup.Launch(r.Version, root, executable);
+#if MAC || LINUX
+                PackageSwap.Install(package, root, prefix, r.Version, OpenNew);
+#else
+                SwapWindows(package, Environment.ProcessPath!, prefix, r.Version, OpenNew);
+#endif
             }, cancel);
         }
         finally
@@ -191,113 +230,242 @@ static class Updater
         _ = Process.GetCurrentProcess().Id;
     }
 
-    static async Task Download(Release r, string file, IProgress<double>? progress, CancellationToken cancel)
+    internal static async Task Download(Release r, string file, IProgress<double>? progress, CancellationToken cancel,
+        Uri? fixture = null)
     {
+        if (!TrustedDownload(r, fixture)) throw new InvalidDataException(L.T("doğrulanamadı"));
         using HttpClient client = Client(TimeSpan.FromMinutes(30));
         using HttpResponseMessage response = await client.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead, cancel);
         response.EnsureSuccessStatusCode();
-        long total = response.Content.Headers.ContentLength ?? r.Size;
+        long total = r.Size;
+        if (response.Content.Headers.ContentLength is long length && length != total)
+            throw new InvalidDataException(L.T("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi."));
         using (Stream from = await response.Content.ReadAsStreamAsync(cancel))
-        using (FileStream to = File.Create(file))
+        using (FileStream to = new(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             var buffer = new byte[1 << 16];
             long done = 0;
             int read;
             while ((read = await from.ReadAsync(buffer, cancel)) > 0)
             {
-                await to.WriteAsync(buffer.AsMemory(0, read), cancel);
                 done += read;
-                if (total > 0) progress?.Report((double)done / total);
+                if (done > total)
+                    throw new InvalidDataException(L.T("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi."));
+                await to.WriteAsync(buffer.AsMemory(0, read), cancel);
+                progress?.Report((double)done / total);
             }
         }
         string sha;
         using (FileStream check = File.OpenRead(file)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(check, cancel));
-        if (sha != r.Sha256) throw new InvalidDataException(L.T("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi."));
+        if (sha != r.Sha256 || new FileInfo(file).Length != r.Size)
+            throw new InvalidDataException(L.T("İndirilen paket GitHub'daki özetle tutmuyor; hiçbir şey değiştirilmedi."));
     }
 
-    static void SwapWindows(string zip, string dir, string prefix)
+    internal static void SwapWindows(string zip, string exe, string prefix, Version expected, Action openNew)
     {
-        string exe = Environment.ProcessPath!;
-        string fresh = exe + NewSuffix, old = exe + OldSuffix;
-        using (ZipArchive archive = ZipFile.OpenRead(zip))
+        if (!Engine.SafePath(exe)) throw new InvalidDataException(L.T("doğrulanamadı"));
+        Guid id = Guid.NewGuid();
+        string fresh = exe + $".{id:N}.update-new", old = UpdateReceipt.Sibling(exe, id);
+        UpdateReceipt? receipt = null;
+        bool installed = false, confirmed = false;
+        try
         {
-            ZipArchiveEntry entry = archive.GetEntry(prefix + "RomRedux.exe")
-                ?? throw new InvalidDataException(L.T("Pakette RomRedux.exe yok; hiçbir şey değiştirilmedi."));
-            entry.ExtractToFile(fresh, overwrite: true);
-        }
-        // The new exe gets its compression here, before the swap: a rename keeps it, so the next start has nothing to hold.
-        try { Prepare?.Invoke(fresh); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        // At start the app gives its own exe LZX, which holds the file for a while; an antivirus may too.
-        for (int attempt = 0; ; attempt++)
-        {
+            using (ZipArchive archive = ZipFile.OpenRead(zip))
+            {
+                // Older clients require RomRedux/RomRedux.exe. Accept a flat archive too, never two executables.
+                var entries = archive.Entries.Where(e => e.FullName == prefix + "RomRedux.exe" ||
+                    e.FullName == "RomRedux.exe").ToArray();
+                if (entries.Length != 1)
+                    throw new InvalidDataException(L.T("Pakette RomRedux.exe yok; hiçbir şey değiştirilmedi."));
+                entries[0].ExtractToFile(fresh, overwrite: false);
+            }
+            FileVersionInfo info = FileVersionInfo.GetVersionInfo(fresh);
+            if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart) != expected ||
+                info.ProductName != "RomRedux") throw new InvalidDataException(L.T("doğrulanamadı"));
+            try { Prepare?.Invoke(fresh); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+
+            string previous = UpdateReceipt.Digest(exe), next = UpdateReceipt.Digest(fresh);
+            receipt = UpdateReceipt.Begin(exe, id, previous, next, expected);
+            // ReplaceFile keeps a backup in the same operation. Never leave a gap between two renames.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (File.Exists(old) || !Engine.SafePath(exe) || UpdateReceipt.Digest(exe) != previous)
+                        throw new InvalidDataException(L.T("doğrulanamadı"));
+                    File.Replace(fresh, exe, old);
+                    installed = true;
+                    break;
+                }
+                catch (IOException e) when (attempt < 20 && (e.HResult & 65535) is 32 or 33 or 1224)
+                {
+                    Thread.Sleep(250);
+                }
+            }
             try
             {
-                File.Move(exe, old, overwrite: true);
-                break;
+                if (UpdateReceipt.Digest(exe) != next || UpdateReceipt.Digest(old) != previous)
+                    throw new InvalidDataException(L.T("doğrulanamadı"));
+                openNew();
+                confirmed = true;
             }
-            catch (IOException) when (attempt < 180)
+            catch (Exception ex)
             {
-                Thread.Sleep(500);
-            }
-            catch
-            {
-                TryDelete(fresh);
+                if (!Engine.SafePath(exe) || !Engine.SafePath(old) ||
+                    UpdateReceipt.Digest(exe) != next || UpdateReceipt.Digest(old) != previous)
+                    throw new IOException(L.F("Önceki sürüm geri alınamadı.\nYedek · {0}", old), ex);
+                File.Replace(old, exe, fresh);
+                installed = false;
                 throw;
             }
         }
-        try
+        finally
         {
-            File.Move(fresh, exe);
-        }
-        catch
-        {
-            File.Move(old, exe);
-            throw;
+            if (!installed) TryDelete(fresh);
+            // The old Windows image may still be mapped. Its successor will finish after this process exits.
+            if (receipt != null)
+            {
+                try
+                {
+                    if (confirmed && Engine.SafePath(old) && UpdateReceipt.Digest(old) == receipt.State.Previous)
+                        TryDelete(old);
+                    if (!File.Exists(old) && !File.Exists(fresh)) receipt.Forget();
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                finally { receipt.Dispose(); }
+            }
         }
     }
 
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    static void SwapUnix(string tgz, string root, string prefix)
+    internal static void CompleteWindows(string exe)
     {
-        var staged = new List<(string Fresh, string Target)>();
+        // A process exit can precede release of the mapped image. A scanner can also briefly hold
+        // the backup. Reopen the receipt and verify both images again on every retry.
+        for (int attempt = 0; ; attempt++)
+        {
+            try { SettleWindows(exe); return; }
+            catch (Exception e) when (attempt < 5 && (e is IOException or UnauthorizedAccessException)
+                                      && (e.HResult & 65535) is 5 or 32 or 33 or 1224)
+            {
+                Thread.Sleep(100 << attempt);
+            }
+        }
+    }
+
+    static void SettleWindows(string exe)
+    {
+        using var receipt = UpdateReceipt.Resume(exe);
+        if (receipt == null) return;
+        var state = receipt.State;
+        string old = UpdateReceipt.Sibling(exe, state.Id), fresh = exe + $".{state.Id:N}.update-new";
+        string active = UpdateReceipt.Digest(exe);
+        if (File.Exists(old) && File.Exists(fresh)) return;
+        bool installed = File.Exists(old);
+        if (active != (installed ? state.Next : state.Previous) || CurrentText != (installed ? state.After : state.Before))
+        {
+            if (!File.Exists(fresh) && !installed && active == state.Next && CurrentText == state.After)
+                receipt.Forget();
+            return;
+        }
+        string side = installed ? old : fresh;
+        if (File.Exists(side))
+        {
+            if (!Engine.SafePath(side) || UpdateReceipt.Digest(side) != (installed ? state.Previous : state.Next) ||
+                FileVersionInfo.GetVersionInfo(side).ProductName != "RomRedux") return;
+            File.Delete(side);
+        }
+        if (!File.Exists(side)) receipt.Forget();
+    }
+
+    static void CompletePending()
+    {
         try
         {
-            using (FileStream file = File.OpenRead(tgz))
-            using (var gzip = new GZipStream(file, CompressionMode.Decompress))
-            using (var reader = new TarReader(gzip))
-            {
-                while (reader.GetNextEntry() is { } entry)
-                {
-                    string name = entry.Name.Replace('\\', '/');
-                    if (!name.StartsWith(prefix, StringComparison.Ordinal) || name.Length == prefix.Length) continue;
-                    string rel = name[prefix.Length..].TrimEnd('/');
-                    string target = Path.GetFullPath(Path.Combine(root, rel));
-                    // A name in the package may never lead out of the app's own folder.
-                    if (!target.StartsWith(Path.GetFullPath(root).TrimEnd('/') + "/", StringComparison.Ordinal)) continue;
-                    if (entry.EntryType == TarEntryType.Directory)
-                    {
-                        Directory.CreateDirectory(target);
-                        continue;
-                    }
-                    if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    string fresh = target + NewSuffix;
-                    entry.ExtractToFile(fresh, overwrite: true);
-                    File.SetUnixFileMode(fresh, entry.Mode);
-                    staged.Add((fresh, target));
-                }
-            }
-            if (!staged.Any(s => Path.GetFileName(s.Target) == "RomRedux"))
-                throw new InvalidDataException(L.T("Pakette RomRedux programı yok; hiçbir şey değiştirilmedi."));
+            if (Place() is not { } place) return;
+#if MAC || LINUX
+            PackageSwap.CompletePending(place.Root);
+#else
+            CompleteWindows(Environment.ProcessPath!);
+#endif
         }
-        catch
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or
+            JsonException or System.ComponentModel.Win32Exception or ArgumentException or BadImageFormatException)
         {
-            foreach (var (fresh, _) in staged) TryDelete(fresh);
-            throw;
+            // Another updater is active or a file changed. Keep the receipt and backup for inspection.
         }
-        // Every new file is beside its old one; now each takes the old one's place in one step.
-        foreach (var (fresh, target) in staged) File.Move(fresh, target, overwrite: true);
+    }
+
+    // Create the pipe before replacing a single-file bundle: later library loads may use its old offsets.
+    internal sealed class StartupCheck : IDisposable
+    {
+        readonly string token = Guid.NewGuid().ToString("N");
+        readonly NamedPipeServerStream server;
+        public StartupCheck() => server = new NamedPipeServerStream("RomRedux-" + token, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        public void Dispose() => server.Dispose();
+
+        public void Launch(Version version, string root, string exe)
+        {
+            var start = OperatingSystem.IsMacOS()
+                ? new ProcessStartInfo("open") { ArgumentList = { "-n", root, "--args" } }
+                : new ProcessStartInfo(exe) { WorkingDirectory = root };
+            start.UseShellExecute = false;
+            start.ArgumentList.Add("--after-update");
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add("--confirm");
+            start.ArgumentList.Add(token);
+            try
+            {
+                using var process = Process.Start(start) ?? throw new InvalidOperationException(L.T("doğrulanamadı"));
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                server.WaitForConnectionAsync(timeout.Token).GetAwaiter().GetResult();
+                using var reader = new StreamReader(server, leaveOpen: true);
+                if (reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult() != version.ToString(3))
+                    throw new InvalidDataException(L.T("doğrulanamadı"));
+                server.WriteByte(1);
+                server.Flush();
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or OperationCanceledException or TimeoutException)
+            {
+                throw new IOException(L.T("Yeni sürümün açıldığı doğrulanamadı."), e);
+            }
+        }
+    }
+
+    /// <summary>Called from the first real window, before the new process starts any other work.</summary>
+    public static bool WindowReady()
+    {
+        if (confirmation == null)
+        {
+            _ = Task.Run(async () => { await SelfWork; CompletePending(); });
+            return true;
+        }
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", "RomRedux-" + confirmation, PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            pipe.Connect(5000);
+            using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
+            writer.WriteLine(CurrentText);
+            byte[] answer = new byte[1];
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            if (pipe.ReadAsync(answer.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult() != 1 ||
+                answer[0] != 1) return false;
+            confirmation = null;
+            _ = Task.Run(async () =>
+            {
+                WaitForPrevious(previousPid, false);
+                await SelfWork;
+                CompletePending();
+            });
+            return true;
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Work the app does on its own files at start; an update waits for it before it swaps them.</summary>
@@ -321,37 +489,48 @@ static class Updater
             Process.Start(new ProcessStartInfo(exe) { ArgumentList = { flag, pid }, UseShellExecute = false });
     }
 
-    /// <summary>
-    /// At start: with "--after-update PID", waits (up to 15 s) for the old copy to close so its last save is in;
-    /// then removes what an update left beside the app. Returns the arguments without the update pair.
-    /// </summary>
+    static string? confirmation;
+    static int previousPid;
+
+    // 0.6.1 passes just the PID and exits immediately. A newer updater waits for a versioned acknowledgement.
     public static string[] AfterStart(string[] args)
     {
         int at = Array.IndexOf(args, "--after-update");
         bool updated = at >= 0;
         if (!updated) at = Array.IndexOf(args, "--restart");
-        if (at >= 0)
+        if (at < 0 || at + 1 >= args.Length || !int.TryParse(args[at + 1], out previousPid)) return args;
+        JustUpdated = updated;
+        int skip = 2;
+        if (updated && at + 3 < args.Length && args[at + 2] == "--confirm" &&
+            Guid.TryParseExact(args[at + 3], "N", out _))
         {
-            if (at + 1 < args.Length && int.TryParse(args[at + 1], out int pid))
-            {
-                try { using Process old = Process.GetProcessById(pid); old.WaitForExit(15000); }
-                catch (ArgumentException) { }
-                catch (InvalidOperationException) { }
-            }
-            args = args.Where((_, i) => i != at && i != at + 1).ToArray();
-            JustUpdated = updated;
+            confirmation = args[at + 3];
+            skip = 4;
         }
+        else WaitForPrevious(previousPid, updated);
+        return args.Where((_, i) => i < at || i >= at + skip).ToArray();
+    }
+
+    static void WaitForPrevious(int pid, bool updated)
+    {
         try
         {
-            if (Place() is { } place)
-            {
-                foreach (string f in Directory.EnumerateFiles(place.Root, "*", OperatingSystem.IsWindows() ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories))
-                    if (f.EndsWith(NewSuffix, StringComparison.Ordinal) || (OperatingSystem.IsWindows() && f.EndsWith("RomRedux.exe" + OldSuffix, StringComparison.OrdinalIgnoreCase)))
-                        TryDelete(f);
-            }
+            using Process old = Process.GetProcessById(pid);
+            if (!old.WaitForExit(15000)) return;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return args;
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { return; }
+        // Never sweep unrelated files by suffix, even inside a portable installation.
+        if (updated && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe)
+        {
+            string backup = exe + OldSuffix;
+            try
+            {
+                if (File.Exists(backup) && Engine.SafePath(backup) &&
+                    FileVersionInfo.GetVersionInfo(backup).ProductName == "RomRedux") TryDelete(backup);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
+        }
     }
 
     /// <summary>True when this copy was started by an update.</summary>

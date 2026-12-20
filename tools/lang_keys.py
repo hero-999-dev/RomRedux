@@ -41,7 +41,8 @@ def main():
     bad = 0
     if write:
         (ROOT / 'lang').mkdir(exist_ok=True)
-        (ROOT / 'lang' / 'keys.json').write_text(json.dumps(every, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+        (ROOT / 'lang' / 'keys.json').write_text(json.dumps(every, ensure_ascii=False, indent=1) + '\n',
+                                               encoding='utf-8', newline='\r\n')
     for code in LANGS:
         path = ROOT / 'lang' / f'{code}.json'
         table = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
@@ -54,7 +55,8 @@ def main():
         bad += len(missing) + len(broken)
         if write and path.exists():
             kept = {k: table[k] for k in every if k in table}
-            path.write_text(json.dumps(kept, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+            path.write_text(json.dumps(kept, ensure_ascii=False, indent=1) + '\n',
+                            encoding='utf-8', newline='\r\n')
     if check and bad:
         sys.exit(1)
 

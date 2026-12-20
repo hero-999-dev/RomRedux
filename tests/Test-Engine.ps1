@@ -6,7 +6,8 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 if (-not $Dll) { $Dll = "$project\app\RomRedux.dll" }
 $t = Join-Path $env:TEMP 'romredux-test'
-if (Test-Path $t) { Remove-Item $t -Recurse -Force }
+if (Test-Path -LiteralPath $t) { $t = [IO.Directory]::CreateTempSubdirectory('romredux-test-').FullName }
+"Test folder: $t"
 New-Item -ItemType Directory -Force "$t\data\keep", "$t\bin" | Out-Null
 Copy-Item $Dll "$t\bin\"   # a copy, so the test never locks the app's own dll
 
@@ -59,6 +60,8 @@ $k = [RomRedux.Engine]::new($null).Measure($keep, $none)
 Check 'excluded folder untouched on disk' ($k[0].DiskBefore -eq $k[0].Logical -and $k[0].Files -eq 5)
 $m = [RomRedux.Engine]::new($null).Measure($data, $none)
 Check 'a fresh measure agrees with the run' ($m[0].DiskBefore -eq $r[0].DiskAfter + $k[0].Logical)
+$preview = [RomRedux.Engine]::new($keep).Preview($data, $none)
+Check 'the selection does not promise space already saved' ($preview[0].EstimatedGain -eq 0 -and $preview[0].Logical -eq $r[0].Logical)
 $again = [RomRedux.Engine]::new($keep).Compress($data, [RomRedux.Algorithm]::Lzx, $none)
 Check 'second run finds nothing to do' ($again[0].Changed -eq 0 -and $again[0].Failed -eq 0 -and $again[0].Skipped -eq 42)
 
@@ -92,6 +95,17 @@ Check 'file contents unchanged' ((Hashes) -eq $h0)
 
 '--- scan for candidates (everything is plain again here)'
 $gain = $r[0].DiskBefore - $r[0].DiskAfter
+$preview = [RomRedux.Engine]::new($keep).Preview($data, $none)
+Check 'the add-folder estimate covers only eligible, unprotected files' ($preview[0].EstimatedGain -gt 0 -and $preview[0].EstimatedGain -le $preview[0].Loose -and $preview[0].Logical -eq $r[0].Logical)
+$standalone = [RomRedux.Engine]::new($null).Preview([string[]]@($one[0], "$t\data\packed.zip", "$t\data\small.txt", "$t\missing"), $none)
+Check 'individual files also get a preview below the whole-drive threshold' ($standalone[0].EstimatedGain -gt 0 -and $standalone[0].Logical -eq (Get-Item $one[0]).Length)
+Check 'already packed formats and tiny files count for size only' ($standalone[1].EstimatedGain -eq 0 -and $standalone[1].Logical -gt 0 -and $standalone[2].EstimatedGain -eq 0)
+Check 'a missing target is not a measured zero' ($standalone[3].Unavailable -and $null -eq $standalone[3].EstimatedGain)
+$held = [IO.File]::Open($one[0], 'Open', 'ReadWrite', 'None')
+try {
+    $locked = [RomRedux.Engine]::new($null).Preview($one, $none)
+    Check 'an unreadable sample does not masquerade as zero saving' ($null -eq $locked[0].EstimatedGain)
+} finally { $held.Dispose() }
 $scratch = [string[]]@($t)
 $s = [RomRedux.Engine]::new($keep); $s.MinGain = 1MB
 $found = $s.Suggest($none, $scratch)
@@ -108,6 +122,9 @@ $c = [Threading.CancellationTokenSource]::new(); $c.Cancel()
 $threw = $false
 try { [RomRedux.Engine]::new($null).Suggest($c.Token, $scratch) | Out-Null } catch { $threw = $_.Exception.InnerException -is [OperationCanceledException] }
 Check 'a stopped scan is reported' $threw
+$threw = $false
+try { [RomRedux.Engine]::new($null).Preview($one, $c.Token) | Out-Null } catch { $threw = $_.Exception.InnerException -is [OperationCanceledException] }
+Check 'a preview can be cancelled even for one file' $threw
 
 '--- pause'
 $pd = "$t\pause"; New-Item -ItemType Directory -Force $pd | Out-Null
@@ -157,6 +174,44 @@ foreach ($path in $expect.Keys) { Check "$path -> $($expect[$path])" ($g.IsProte
 $inside = [RomRedux.Engine]::new($data).Compress($keep, [RomRedux.Algorithm]::Lzx, $none)
 Check 'a target inside a protected folder is not entered' ($inside[0].Files -eq 0)
 
+'--- 0.6.2: protected ancestors, nested weekly targets and NTFS links'
+$shield = Join-Path $t 'excluded'
+$sampleDir = Join-Path $shield 'child'
+$aliasDir = Join-Path $t 'junction'
+$sample = Join-Path $sampleDir 'demo.bin'
+$null = New-Item -ItemType Directory -Path $sampleDir
+[IO.File]::WriteAllBytes($sample, [byte[]]::new(1MB))
+$sha = (Get-FileHash -LiteralPath $sample).Hash
+$link = New-Item -ItemType Junction -Path $aliasDir -Target $shield
+try {
+    $via = [string[]]@("$aliasDir\child", "$aliasDir\child\demo.bin")
+    $guard = [RomRedux.Engine]::new([string[]]@($shield))
+    $guard.MinGain = 1
+    Check 'junction in an ancestor is protected' ($guard.IsProtected($via[0]) -and $guard.IsProtected($via[1]))
+    Check 'preview declines a linked child and file' (@($guard.Preview($via, $none) | Where-Object Unavailable).Count -eq 2)
+    Check 'scan does not follow a junction as its starting directory' ($guard.Suggest($none, [string[]]@($aliasDir)).Count -eq 0)
+    Check 'compression leaves indirect selections untouched' (@($guard.Compress($via, [RomRedux.Algorithm]::Lzx, $none) | Where-Object Files).Count -eq 0)
+    $regular = [RomRedux.Engine]::new($null)
+    Check 'independent control compresses plain data' ($regular.Compress([string[]]@($sample), [RomRedux.Algorithm]::Lzx, $none)[0].Changed -eq 1)
+    Check 'restore leaves indirect selections untouched' (@($guard.Decompress($via, $none) | Where-Object Files).Count -eq 0)
+    Check 'control restores the exact content' ($regular.Decompress([string[]]@($sample), $none)[0].Changed -eq 1 -and (Get-FileHash -LiteralPath $sample).Hash -eq $sha)
+    $weekly = [RomRedux.Memory]::new()
+    foreach ($path in @($sampleDir,$shield,$via[0],$sample)) {
+        $weekly.Targets.Add($path)
+        $weekly.History.Add([RomRedux.HistoryEntry]@{Action='compress'; Path=$path})
+    }
+    $unique = [RomRedux.Recompress]::Candidates($weekly)
+    Check 'weekly task only measures the real parent once' ($unique.Count -eq 1 -and $unique[0] -eq $shield -and $regular.Measure($unique,$none)[0].Logical -eq 1MB)
+    $hard = Join-Path $t 'hard.bin'
+    $null = New-Item -ItemType HardLink -Path $hard -Target $sample
+    $hardPreview = $guard.Preview([string[]]@($hard),$none)[0]
+    Check 'an NTFS hard link is excluded from gain sampling' ($hardPreview.Loose -eq 0 -and $hardPreview.EstimatedGain -eq 0)
+    Check 'a second NTFS name cannot change the protected file' ($guard.Compress([string[]]@($hard),[RomRedux.Algorithm]::Lzx,$none)[0].Changed -eq 0 -and $regular.Measure([string[]]@($sample),$none)[0].AlreadyCompressed -eq 0)
+    Check 'volume root is absolute after normalizing' ([RomRedux.Engine]::Normalize([IO.Path]::GetPathRoot($t)) -eq [IO.Path]::GetPathRoot($t))
+} finally {
+    if ($link.LinkType -eq 'Junction' -and (Get-Item -LiteralPath $aliasDir).Target -eq $shield) { [IO.Directory]::Delete($aliasDir, $false) }
+}
+
 '--- memory file'
 $mem = [RomRedux.Memory]::Load("$t\memory.json")
 $mem.Targets.Add("$t\data"); $mem.Excluded.Add('C:\Örnek Klasör'); $mem.Algorithm = 'Xpress8K'
@@ -173,7 +228,7 @@ Check 'saved and read back the same' ($saved -and $back.Algorithm -eq 'Xpress8K'
 Check 'the scan result is remembered' ($back.ScanDate -and $back.Suggestions.Count -eq 3 -and $back.Suggestions[0].EstimatedGain -eq $found[0].EstimatedGain)
 Set-Content "$t\broken.json" '{ not json'
 $fresh = [RomRedux.Memory]::Load("$t\broken.json")
-Check 'an unreadable memory file is kept as .bad and a fresh one starts' ((Test-Path "$t\broken.json.bad") -and $fresh.History.Count -eq 0)
+Check 'an unreadable profile is backed up and cannot process files or save until reviewed' ((Test-Path "$t\broken.json.bad") -and $fresh.NeedsReview -and -not $fresh.CanProcess -and -not $fresh.Save() -and $null -eq $fresh.BeginOperation() -and $fresh.CreateEngine().IsProtected("$t\data"))
 Set-Content "$t\old-memory.json" '{ "Algorithm": "Lzx", "Targets": [], "History": [] }'
 Check 'a memory from before 0.5.0 (no language) stays Turkish' (([RomRedux.Memory]::Load("$t\old-memory.json")).Language -eq 'tr')
 Set-Content "$t\new-memory.json" '{ "Algorithm": "Lzx", "Language": "" }'
@@ -187,6 +242,8 @@ Check 'history lines are gathered into runs' ((($fresh.Runs() | ForEach-Object {
 Check 'a run without a report file has none' ($null -eq $fresh.LoadReport('yok') -and $null -eq $fresh.LoadReport(''))
 
 '--- window'
+[Windows.Forms.Control]::CheckForIllegalCrossThreadCalls = $true
+[Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
 $f = [RomRedux.MainForm]::new("$t\memory.json")
 $f.StartPosition = 'Manual'; $f.Location = [Drawing.Point]::new(-3000, 50); $f.Show(); [Windows.Forms.Application]::DoEvents()
 $tabs = $f.Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
@@ -226,11 +283,18 @@ Call 'UncheckSuggestions' @()
 Check 'clear removes every tick' ($list.CheckedItems.Count -eq 0 -and $picked.Text -eq 'İşaretli klasör yok.')
 $list.Items | Where-Object { $_.Text -eq $env:PUBLIC } | ForEach-Object { $_.Checked = $true }
 Call 'AddSuggested' @()
-$wanted = $tabs.TabPages[0].Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.ListView] }
+$wanted = $f.GetType().GetField('targets', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
 $row = $wanted.Items | Where-Object { $_.Text -eq $env:PUBLIC }
 $running = $f.GetType().GetField('busy', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
 Check 'a ticked suggestion goes to the compress list with the scan''s numbers' ($row.SubItems[1].Text -eq '3,00 GB' -and $row.SubItems[2].Text -eq '3,00 GB' -and $row.SubItems[4].Text -eq 'taramadan · tahmini ≈ 1,00 GB')
 Check 'and nothing is measured a second time' (-not $running -and $list.CheckedItems.Count -eq 0)
+$sizeLabel = $f.GetType().GetField('totalSize', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
+$gainLabel = $f.GetType().GetField('estimatedGain', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
+$dataRow = $wanted.Items | Where-Object { $_.Text -eq "$t\data" }
+$dataRow.Checked = $false
+Check 'the selection beside Compress uses the scan estimate immediately' ($sizeLabel.Text -eq '3,00 GB' -and $gainLabel.Text -eq '≈ 1,00 GB')
+$dataRow.Checked = $true
+Check 'an unmeasured row prevents a misleading partial total' ($sizeLabel.Text -ne '3,00 GB' -and $gainLabel.Text -ne '≈ 1,00 GB')
 Check 'once in the compress list it is no longer a suggestion' ((Paths) -eq $env:ProgramFiles)
 $row.Selected = $true
 Call 'RemoveSelected' @()
@@ -297,9 +361,53 @@ Set-Content "$t\reports\older-run.txt" 'x'
 $listed = $wipe.Targets.Count
 $left = $wipe.ClearHistory(); $null = $wipe.Save()
 $after = [RomRedux.Memory]::Load("$t\memory.json")
-Check 'clearing the history empties it and every report, and keeps the list and the protected folders' ($left -eq 0 -and $after.History.Count -eq 0 -and @(Get-ChildItem "$t\reports" -Filter *.txt).Count -eq 0 -and $after.Targets.Count -eq $listed -and $after.Excluded -contains "$t\kept-out")
+Check 'clearing history keeps unrelated notes, the list and protected folders' ($left -eq 0 -and $after.History.Count -eq 0 -and @(Get-ChildItem "$t\reports" -Filter *.txt).Count -eq 1 -and (Get-Content "$t\reports\older-run.txt" -Raw).Trim() -eq 'x' -and $after.Targets.Count -eq $listed -and $after.Excluded -contains "$t\kept-out")
 $sizes = [Drawing.Icon]::new($f.Icon, 16, 16).Width, [Drawing.Icon]::new($f.Icon, 48, 48).Width
 Check "the window carries the cube icon in small and large ($($sizes -join ', '))" ($sizes[0] -eq 16 -and $sizes[1] -eq 48)
 $f.Close(); $f.Dispose()
+
+'--- first use: a folder, a nested file, a sibling, and back to the empty state'
+[Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+$f = [RomRedux.MainForm]::new("$t\start.json")
+try {
+    $f.StartPosition = 'Manual'; $f.Location = [Drawing.Point]::new(-3000, 50)
+    $f.Show(); [Windows.Forms.Application]::DoEvents()
+    # This second window also runs without Application.Run. Finish its preview on the UI thread.
+    [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+    function Get-FirstUseControl($name) { ,$f.GetType().GetField($name, 'NonPublic, Instance').GetValue($f) }
+    $welcome = Get-FirstUseControl 'welcome'
+    $items = Get-FirstUseControl 'targets'
+    $size = Get-FirstUseControl 'totalSize'
+    $estimate = Get-FirstUseControl 'estimatedGain'
+    Check 'an empty list opens directly on the drop area' ($welcome.Visible -and $welcome.AllowDrop -and -not $items.Visible)
+    [void][IO.Directory]::CreateDirectory("$t\Games")
+    [void][IO.Directory]::CreateDirectory("$t\Games2")
+    [IO.File]::WriteAllText("$t\Games\one.txt", ('abcdefgh' * 32768))
+    [IO.File]::WriteAllText("$t\Games\two.txt", ('12345678' * 32768))
+    [IO.File]::WriteAllText("$t\Games2\photo.jpg", ('abcdefgh' * 32768))
+    $paths = [string[]]@("$t\Games", "$t\Games\one.txt", "$t\Games2", "$t\Games\")
+    Call 'AddTargets' @($paths, $true)
+    $wait.Restart()
+    while ($busy.GetValue($f) -and $wait.Elapsed.TotalSeconds -lt 15) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
+    Check "adding targets includes a nested file once ($($items.Items.Count) rows, $($size.Text), $($estimate.Text))" (-not $busy.GetValue($f) -and $items.Items.Count -eq 3 -and $size.Text -eq '768 KB' -and $estimate.Text -eq '≈ 504 KB')
+    Check 'the first preview writes no compression history' (([RomRedux.Memory]::Load("$t\start.json")).History.Count -eq 0)
+    $items.Items[0].Checked = $false
+    Check 'unticking the parent immediately uses the child and sibling' ($size.Text -eq '512 KB' -and $estimate.Text -eq '≈ 252 KB')
+    # DoEvents restores PowerShell's context. Reinstall the UI context and wait for the whole
+    # continuation, including button layout, before removing the rows or disposing the window.
+    [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+    $start = $f.GetType().GetMethod('RunAsync', [Reflection.BindingFlags]'NonPublic, Instance')
+    $pending = $start.Invoke($f, @('compress', [string[]]@($paths[1], $paths[2])))
+    Call 'StopRun' @()
+    $wait.Restart()
+    while (-not $pending.IsCompleted -and $wait.Elapsed.TotalSeconds -lt 15) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
+    if (-not $pending.IsCompleted) { throw 'Timed out waiting for Stop' }
+    $pending.GetAwaiter().GetResult() | Out-Null
+    Check 'Stop during the initial program check prevents the write and preserves the preview' (-not $busy.GetValue($f) -and $estimate.Text -eq '≈ 252 KB' -and ([RomRedux.Memory]::Load("$t\start.json")).History.Count -eq 0)
+    foreach ($row in $items.Items) { $row.Selected = $true }
+    Call 'RemoveSelected' @()
+    [Windows.Forms.Application]::DoEvents()
+    Check 'removing every row returns to the start screen' ($welcome.Visible -and -not $items.Visible -and -not (Get-FirstUseControl 'selectionBar').Visible)
+} finally { $f.Dispose() }
 
 if ($failed) { "FAILED: $failed check(s)"; exit 1 } else { 'All checks passed.' }

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RomRedux — projenin haritası</title>
-<meta name="description" content="RomRedux'un görsel anlatımı: zihin haritaları, akışlar, pencerenin krokisi.">
+<title>RomRedux 0.6.2 · Kullanım ve test sonuçları</title>
+<meta name="description" content="Windows, macOS ve Linux için RomRedux 0.6.2. Klasör seçimi, tahmini kazanç, dosya koruması ve beş paketin yerel test sonuçları.">
 <style>
 :root {
-  --bg: #f6f8fb; --surface: #ffffff; --surface-2: #eef2f7; --fg: #18222d; --muted: #566475;
-  --line: #d5dce5; --accent: #2f7de1; --root: #16324f; --track: #e3e6ea;
+  --bg: #f1f5fb; --surface: #ffffff; --surface-2: #eef5ff; --fg: #192d48; --muted: #545d66;
+  --line: #c8d7e9; --accent: #175ed0; --root: #16324f; --track: #dce6f3;
   --ok: #1d6b3a; --warn: #8a5a00; --bad: #b03a1e;
   --b1: #1f6fd0; --b2: #0b7a5e; --b3: #b4530a; --b4: #8e3fc2;
   --b5: #c2334d; --b6: #56700f; --b7: #2a6f8f; --b8: #9a4a7c;
@@ -16,8 +16,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1319; --surface: #161d26; --surface-2: #1e2732; --fg: #e6edf5; --muted: #9aa8b8;
-    --line: #2c3846; --accent: #5aa2f0; --root: #2f7de1; --track: #2a3441;
+    --bg: #111722; --surface: #1b2432; --surface-2: #212f44; --fg: #ecf3ff; --muted: #b5bcc6;
+    --line: #405169; --accent: #78b5ff; --root: #2f7de1; --track: #354459;
     --ok: #6fcf97; --warn: #e0b050; --bad: #f08a6c;
     --link-opacity: .85;
   }
@@ -203,7 +203,154 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   .ladder .arrow { text-align: left; padding-left: 16px; }
   .ladder .down { text-align: left; padding-left: 16px; }
 }
+/* 0.6.2 overview and sample selection */
+[hidden] { display: none !important; }
+.hero .wrap > div { flex: 1 1 520px; min-width: 0; }
+.hero h1 { font-size: clamp(36px, 6vw, 56px); letter-spacing: -.035em; margin: 8px 0 12px; }
+.hero .versionline { font-size: 13px; font-weight: 650; color: #b6e3ff; letter-spacing: .04em; }
+.hero .macnote { max-width: 82ch; }
+.hero .macnote a { color: #fff; text-underline-offset: 3px; }
+.hero .macnote code { background: #0e2e5366; color: #fff; }
+.hero .get a.secondary { color: white; border: 1px solid #ffffff85; background: transparent; padding: 8px 16px; }
+.hero .get a.secondary:focus-visible, .hero .get a.secondary:hover { background:#ffffff22; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hero a:focus-visible { outline-color: white; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--line); background: var(--line); border-radius: 12px; overflow: hidden; margin: 14px 0 18px; }
+.facts div { min-width: 0; background: var(--surface); padding: 15px 20px; font-size: 14px; color: var(--muted); }
+.facts strong { display: block; font-size: 28px; letter-spacing: -.04em; color: var(--fg); line-height: 1.25; }
+.release-data { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; margin: 16px 0; }
+.release-data a { text-underline-offset: 4px; font-weight: 600; }
+#local-test-links:not([hidden]) { display: contents; }
+#yedi-duzeltme, #mac-gecis { margin: 26px 0 14px; scroll-margin-top: 85px; }
+#sonuclar .mac-install { padding-left: 1.4em; margin: 12px 0 18px; }
+#sonuclar .mac-install li { padding: 3px 0 3px 5px; }
+#sonuclar .mac-install li::marker { color: var(--accent); font-weight: 700; }
+#sonuclar code { overflow-wrap: anywhere; white-space: normal; }
+.protection-fixes li::before { background: var(--ok); color: var(--surface); }
+.protection-fixes b { margin-bottom: 4px; }
+#veri code { overflow-wrap: anywhere; }
+#veri .cards { margin: 18px 0; }
+.release-table { background: var(--surface); border-radius: 10px; border: 1px solid var(--line); }
+.release-table table { white-space: normal; font-size: 14px; font-variant-numeric: tabular-nums; }
+.release-table tr > * { padding: 12px 14px; text-align: left; vertical-align: top; border: 0; border-top: 1px solid var(--line); }
+.release-table thead th { border-top: 0; color: var(--muted); }
+.release-table tbody th { background: transparent; white-space: nowrap; }
+.release-table p { margin: 0; color: var(--muted); }
+.disk-list { display: flex; flex-direction: column; }
+#win .disk { grid-template-columns: minmax(134px,auto) minmax(88px,1fr) auto; }
+#win .disk b { white-space: nowrap; }
+#p0 button { font: inherit; background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+#p0 button.primary { color: #fff; border-color: #1466c6; background: #1466c6; }
+#p0 button:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--accent); }
+#p0 button:disabled { opacity: .53; cursor: default; }
+.example-intro { text-align: center; padding: clamp(22px,6vw,60px) 6px; }
+.example-intro .cube16 { width: 52px; height: 52px; image-rendering: pixelated; margin-bottom: 8px; }
+.example-intro h3 { font-size: 23px; letter-spacing: -.03em; }
+.example-intro p { margin: 4px auto; color: var(--muted); }
+.example-intro .chips { justify-content: center; margin: 15px auto; }
+#demo-rows label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+#demo-rows input { width: 16px; height: 16px; accent-color: #126bcf; }
+#demo-rows tr:has(:checked) { background: color-mix(in srgb,var(--accent) 6%,var(--surface)); }
+#p0 .method { margin-inline-start: auto; color: var(--muted); }
+.actions, .metrics { display: flex; gap: 14px 23px; align-items: center; flex-wrap: wrap; }
+.actions { justify-content: space-between; margin: 17px 0 12px; }
+.actions .chips { margin: 0; }
+.metrics > span { display: grid; color: var(--muted); gap: 3px; }
+.metrics strong { color: var(--fg); font-variant-numeric: tabular-nums; font-size: 17px; }
+.metrics strong#demo-gain { color: var(--ok); }
+#demo-status { padding: 8px 12px; border-left: 3px solid var(--accent); margin: 12px 0 0; background: var(--surface-2); border-radius: 3px; }
+.demo-bottom { display: flex; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; gap: 8px 16px; align-items: center; color: var(--muted); }
+.demo-bottom a { text-underline-offset: 3px; }
+.demo-bottom span { margin-inline-start: auto; }
+@media (max-width:740px) {
+  .hero .wrap { padding-block: 27px; gap: 11px; }
+  .hero svg { width: 58px; height: 58px; }
+  .hero .wrap > div { flex-basis: 100%; }
+  .facts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .facts div { padding: 12px 14px; }
+  .release-table :is(table,tbody,tr,th,td) { display: block; }
+  .release-table thead { display: none; }
+  .release-table tr { padding: 13px 15px; border-bottom: 1px solid var(--line); }
+  .release-table tr:last-child { border-bottom: 0; }
+  .release-table tr > * { padding: 2px 0; border: none; }
+  .release-table tbody th { color: var(--fg); }
+  .release-table td:first-of-type { color: var(--muted); }
+  #win .disk { grid-template-columns: auto 1fr; gap: 4px 8px; margin-bottom: 7px; }
+  #win .disk > span { grid-row: 1; grid-column: 2; justify-self: end; font-size: 11px; }
+  #win .disk .bar { grid-column: 1 / -1; }
+  #p0 .method { width: 100%; margin-top: 6px; }
+  .actions { gap: 8px; }
+  .metrics { column-gap: 13px; row-gap: 5px; font-size: 12px; }
+  .metrics strong { font-size: 15px; }
+  .demo-bottom span { margin-left: 0; }
+}
+@media (max-width:480px) {
+  .wrap { padding-inline: 13px; }
+  .hero .get a { width: 100%; text-align: center; }
+  .win-body { padding-inline: 9px; }
+  .os-pick { max-width: 100%; }
+  .os-pick button { padding-inline: 12px; }
+  .demo-bottom { font-size: 12px; }
+  #win .disk b { font-size: 11px; }
+  #win .disk > span { text-align: end; }
+  .example-intro h3 { font-size: 20px; }
+  #p0 button { padding-inline: 9px; }
+  .win .strip { flex-wrap: wrap; }
+}
+@media (prefers-color-scheme:light) {
+  a:not(.hero a, nav a, .docs a) { color: #125da9; }
+}
+/* The interactive window follows the application palette. */
+#win { --soft: #eef5ff; background: var(--bg); }
+#win .panel { background:var(--surface); border-radius:10px; padding:16px; }
+#win .example-intro { background:var(--soft); border:1px dashed var(--line); border-radius:10px; }
+#win .actions { background:var(--soft); padding:12px 14px; margin-top:10px; border-radius:9px; }
+#p0 button:not(.primary), #p2 select { background:var(--surface); }
+#p0 button.primary { background:#175ed0; border-color:#175ed0; }
+#win .reading-row, #win .graph-options, #win .time-options { display:flex; flex-wrap:wrap; gap:9px 14px; align-items:center; margin:12px 0 8px; }
+#win .reading-row #demo-reading { color:var(--muted); flex:1 1 270px; }
+#win .reading-row label { display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600; }
+#win input { accent-color:var(--accent); }
+#demo-auto { width:16px; height:16px; }
+#win .progress-demo { padding:8px 0 0; }
+#win .progress-demo summary { cursor:pointer; color:var(--accent); font-weight:650; }
+#demo-percent { flex:1; min-width:125px; cursor:pointer; }
+#demo-progress { display:block; font-size:14px; font-variant-numeric:tabular-nums; margin-top:8px; }
+#win .graph-options label { display:flex; flex-wrap:wrap; gap:6px; align-items:center; color:var(--muted); }
+#win .graph-options output { margin-inline-end:auto; font-size:16px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums; }
+#win select { color:var(--fg); border:1px solid var(--line); border-radius:6px; font:inherit; font-weight:600; padding:6px 8px; max-width:100%; }
+#win .plot { margin:6px 0 14px; }
+#win .plot svg { display:block; width:100%; height:192px; background:var(--soft); border-radius:9px; cursor:crosshair; touch-action:pan-y; }
+#win .plot svg > * { pointer-events:none; }
+#win .plot text { font-size:12px; font-variant-numeric:tabular-nums; fill:var(--muted); }
+#win .plot figcaption, #win .example-help { color:var(--muted); margin:7px 0; }
+#win .example-log { margin:6px 0 0; padding:0; list-style:none; max-height:105px; overflow:auto; }
+#win .example-log li { padding:4px 8px; border-bottom:1px solid var(--line); }
+#win .example-log b { color:var(--ok); }
+#win .example-log b.loss { color:var(--warn); }
+@media (prefers-color-scheme:dark) {
+  #win { --soft:#212f44; }
+  #p0 button.primary { background:#185eae; border-color:#4084c5; }
+}
+@media (max-width:560px) {
+  #win .panel { padding:10px 8px; }
+  #win .actions { padding:10px; }
+  #win .graph-options output { flex-basis:100%; font-size:15px; }
+  #win .graph-options { gap:8px; }
+  #win .graph-options label { display:grid; gap:3px; }
+  #win .reading-row #demo-reading { flex-basis:100%; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+#demo-scope { margin:15px 0; padding:14px; border:1px solid var(--line); border-radius:12px; }
+#demo-scope summary { cursor:pointer; font-weight:700; color:var(--accent); }
+#demo-scope .scope-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr)); gap:9px; margin:14px 0; }
+#demo-scope .scope-grid div { display:grid; align-content:space-between; gap:7px; background:var(--soft); border-radius:9px; padding:12px; }
+#demo-scope strong { font-size:1.28rem; color:var(--accent); }
+#demo-scope label { display:block; margin-top:14px; }
+#demo-find { max-width:100%; width:260px; color:inherit; background:var(--surface); padding:8px 11px; border:1px solid var(--line); border-radius:7px; font:inherit; }
+#demo-found { display:inline-block; padding:5px 8px; color:var(--muted); }
+#demo-targets { margin:12px 0 0; padding:0; list-style:none; }
+#demo-targets li:not([hidden]) { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; padding:7px 0; border-top:1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -212,19 +359,20 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <div class="wrap">
     <svg id="cube" viewBox="0 0 16 16" role="img" aria-label="RomRedux simgesi: piksel bir küp"></svg>
     <div>
+      <p class="versionline">0.6.2 &nbsp;·&nbsp; Yerel sürüm adayı &nbsp;·&nbsp; Henüz yayımlanmadı</p>
       <h1>RomRedux</h1>
-      <p>Seçtiğin klasörleri Windows'un kendi saydam sıkıştırmasıyla yerinde küçültür. Dosyalar aynı adla, aynı
-        yerde kalır ve programlar onları eskisi gibi açar; yalnızca diskte kapladıkları yer azalır.</p>
-      <div class="tags"><span>Windows 10 / 11</span><span>NTFS</span><span>C# WinForms · .NET 10</span><span>macOS · Linux</span><span>çevrimdışı çalışır</span></div>
-      <div class="get"><a href="https://github.com/hero-999-dev/RomRedux/releases/latest">İndir</a><span>Windows, macOS ve Linux paketleri GitHub'daki son sürümde. Uygulama sonraki sürümleri kendisi bulur.</span></div>
-      <p class="macnote">macOS "hasarlı" derse uygulama bozuk değildir, yalnızca Apple imzası yoktur. <code>RomRedux.app</code>'i Uygulamalar'a sürükle, Terminal'de bir kez çalıştır:<br><code>xattr -dr com.apple.quarantine /Applications/RomRedux.app</code><br><code>codesign --force --deep -s - /Applications/RomRedux.app</code></p>
+      <p>Seçtiğin klasörlerin boyutunu ve ne kadar yer açabileceğini gör. İşlem sırasında kalan süreyi, sonrasında kazancını izle. Dosyaların aynı adla ve aynı konumda kalır.</p>
+      <div class="tags"><span>Windows · NTFS</span><span>macOS · APFS</span><span>Linux · Btrfs</span></div>
+      <div class="get"><a href="RomRedux-Guide.html">Kullanıcı kılavuzu</a><a href="#pencere" class="secondary">Örneği dene</a><a href="#sonuclar" class="secondary">Test sonuçları</a><a href="https://github.com/hero-999-dev/RomRedux/releases/latest" class="secondary">GitHub’daki son sürüm ↗</a></div>
+      <p class="macnote">0.6.2 yerelde hazırlandı ve henüz yayımlanmadı. RomRedux güncellemeleri resmî GitHub deposundan alır. Mac’te 0.6.1 kullanıyorsan <a href="#mac-gecis">tek seferlik geçiş adımlarına bak.</a></p>
+      <p class="macnote">Windows paketinde yayıncı imzası yok. Yerel 0.6.2 Mac paketlerinde bütünlük için ücretsiz ad hoc imza var. Apple Developer ID ve noter onayı bulunmadığından macOS açılışı engelleyebilir. İndirdiğin paketin SHA-256 değerini <code>SHA256SUMS.txt</code> ile karşılaştır. Hasar veya zararlı yazılım bildirilirse uygulamayı açma. <a href="https://support.apple.com/tr-tr/102445">Apple’ın güvenlik uyarılarına bak.</a></p>
     </div>
   </div>
 </header>
 
 <nav aria-label="Bölümler">
   <div class="wrap">
-    <a href="#ozet">Özet</a><a href="#harita">Proje haritası</a><a href="#pencere">Pencere</a>
+    <a href="#ozet">Özet</a><a href="#pencere">Pencere</a><a href="#sonuclar">Testler</a><a href="#yedi-duzeltme">Koruma</a><a href="#harita">Proje haritası</a>
     <a href="#akis">Bir işlemin yolu</a><a href="#turler">Dosya türleri</a><a href="#tarama">Tarama</a><a href="#kod">Kod haritası</a>
     <a href="#veri">Hafıza</a><a href="#kurallar">Kurallar</a><a href="#gunluk">Günlük</a><a href="#belgeler">Belgeler</a>
   </div>
@@ -234,18 +382,71 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 
 <section id="ozet">
   <h2>Özet</h2>
-  <p class="lead">RomRedux bir arşivleyici değildir: hiçbir dosyayı silmez, taşımaz, yeniden adlandırmaz. Windows'un
-    <code>compact /exe</code> komutunun kullandığı mekanizmaya (WOF) bir pencere, bir tarayıcı ve bir hafıza ekler.</p>
+  <p class="lead">Dosyaları programlarından her zamanki gibi açabilirsin. Windows’ta WOF, Mac’te APFS ve Linux’ta Btrfs sıkıştırması kullanılır. Dosya işlemleri çevrimdışı çalışır. Güncellemeler için yalnızca resmî GitHub deposuna bağlanılır.</p>
   <div class="cards">
-    <div class="card" style="--c: var(--b1)"><h3>Yerinde küçültür</h3><p>Dosya açılırken Windows onu kendiliğinden çözer. İçerik bayt bayt aynıdır; testler bunu özetlerle (SHA-256) denetler.</p></div>
-    <div class="card" style="--c: var(--b2)"><h3>Neye değeceğini bulur</h3><p>Bilgisayarı tarar, klasör başına kazancı örnek okuyarak tahmin eder ve "Uygun", "Kısmen", "Önerilmez" diye karar söyler.</p></div>
-    <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Her işlem bir rapor bırakır: ne kadar yer açıldı, hangi dosya neden yapılamadı. İstenince aynı yerden geri açılır.</p></div>
+    <div class="card" style="--c: var(--b1)"><h3>Seçimini ölçer</h3><p>İşaretli satırların sayısı, toplam boyutu ve tahmini kazancı işlem düğmelerinin yanında görünür. Ana klasörle içindeki dosya birlikte seçilse de boyut bir kez sayılır.</p></div>
+    <div class="card" style="--c: var(--b2)"><h3>Öneri sunar</h3><p>Taramayı başlattığında uygun disklerdeki klasörlerden örnekler okur. Tahmini kazanca ve son değişikliklere göre “Uygun”, “Kısmen” veya “Önerilmez” sonucunu gösterir.</p></div>
+    <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Hafıza sekmesinde açılan yeri ve varsa başarısız dosyaları inceleyebilirsin. Seçtiğin hedefi buradan geri açabilirsin.</p></div>
   </div>
+  <h3 id="bes-yenilik">0.6.2’de neler değişti?</h3>
+  <div class="cards">
+    <article class="card" style="--c: var(--b1)"><h3>Ölçüm ve açılış</h3><p>Yeni hedef ekleyince ölçüm başlar. Uygulamayı yeniden açtığında varsa önceki değerleri tarihleriyle görürsün. <b>Açılışta ölç</b> başlangıçta kapalıdır. İstersen işaretle veya <b>Ölç</b> ile kendin yenile.</p></article>
+    <article class="card" style="--c: var(--b2)"><h3>Görünüm ve ilerleme</h3><p>Açık ve koyu temalarda toplamlar işlem düğmelerinin yanında belirginleşti. Dosya sayısını, hızı ve geçen süreyi izle. Yeterli bilgi oluşunca kalan süre de görünür. Duraklama süreye eklenmez.</p></article>
+    <article class="card" style="--c: var(--b4)"><h3>Kazanç grafiği</h3><p>Hafıza sekmesinde işlemlerin net kazancını çizgiyle, dönemlik değişimi sütunlarla izle. Son 7, 30, 90 günü veya tüm geçmişi seç. Grafik işlem kayıtlarına dayanır.</p></article>
+  </div>
+  <p class="note"><b>Hafıza → Alan değişimi</b> Bir hedefin boyutu son sıkıştırmadan beri arttıysa dosya boyutlarını, diskte kapladığı alanı ve tasarruf değişimini ayrı ayrı incele. En çok büyüyenler önce gelir. <b>Hedeflerde ara</b> raporu bellekte süzer. Aday dosyaların tamamının boyutunu görürsün. Tahmini kazanç için <b>Sıkıştır → Ölç</b> seçeneğini kullan.</p>
+  <p class="note"><b>Sıkıştırmadan sonra boş alan azalırsa</b> yeni dosyalar, indeksler, geçici kopyalar ve Geri Dönüşüm Kutusu da yer kullanabilir. Bu turda denenen <a href="https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation">Windows WOF</a> dosyalarında salt okunur aramalar sıkıştırmayı korudu. Bu bilgisayarda dosyayı yazma izniyle açıp kapatmak, içeriği değişmese de WOF sıkıştırmasını kaldırdı. Linux’ta <a href="https://github.com/kilobyte/compsize">compsize</a> ile bir dosyada sıkıştırılmış ve açık blokları birlikte gördük. Btrfs için uygulama dosya boyutlarını ve sayılarını gösterir.</p>
+  <p class="note"><b>Değişmeyen klasörler</b> Yeniden ölçerken RomRedux güncel korumaları, dosya kimliklerini, boyutları ve tarihleri denetler. Eşleşme varsa önceki kazanç tahminini kullanır. Ölçüm dosyaları değiştirmez. <b>Durdur</b> ile kesebilirsin. Sıkıştırma, geri açma ve haftalık işlem dosyaları yeniden inceler.</p>
   <div class="clusters">
     <div class="card"><h3>Önce</h3><div class="cells" data-used="24" data-free="0"></div><p class="small">Dosya diskte olduğu gibi durur.</p></div>
     <div class="card"><h3>Sonra</h3><div class="cells" data-used="14" data-free="10"></div><p class="small">Aynı dosya, aynı yol; kesik çizgili kutular boşalan yerdir.</p></div>
   </div>
-  <p class="note">Temsili çizim: kutular disk kümeleridir, oran dosyadan dosyaya değişir.</p>
+  <p class="note">Kutular disk kümelerini temsil eder. Kazanç dosyanın içeriğine ve diske bağlıdır.</p>
+</section>
+
+<section id="sonuclar" aria-labelledby="test-heading">
+  <h2 id="test-heading">0.6.2 test sonuçları</h2>
+  <p class="lead">20 Aralık 2026’da beş arşivi yeniden hazırladık. Windows ve iki Linux mimarisinde uygulama çalıştırıldı. İki Mac paketi yerel bütünlük denetiminden geçti. <b>Mac’te ilk açılış henüz doğrulanmadı.</b></p>
+  <div class="facts">
+    <div><strong>192</strong>Windows görünümü</div>
+    <div><strong>208</strong>Linux pencere denetimi</div>
+    <div><strong>88</strong>reddedilen hatalı Mac örneği</div>
+    <div><strong>5 / 5</strong>aynı özeti veren arşiv</div>
+  </div>
+  <div class="release-data"><a href="#yedi-duzeltme">Yedi düzeltme</a><a href="TEST.md">Test kapsamı ve tekrar adımları</a><span id="local-test-links" hidden></span></div>
+  <div class="tbl release-table"><table aria-label="Paketler ve test kapsamı">
+    <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Windows 11 x64</th><td>Yerel pencere ve NTFS</td><td>106 alan raporu, 49 koruma, 16 kullanımda dosya ve 20 güncelleme denetimi geçti. 160 tam metin aramasında sıkıştırılmış dosyanın disk boyutu değişmedi.</td></tr>
+      <tr><th scope="row">Linux x64 ve ARM64</th><td>Debian 13 · QEMU · Btrfs</td><td>Her mimaride 66 öz test, 104 pencere, 54 koruma, 31 dosya kullanımı ve 22 güncelleme denetimi geçti. İki mimaride toplam 72 metin aramasında veri blokları değişmedi.</td></tr>
+      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>Windows’ta iki arşivle denetim</td><td>Her pakette 202 gömülü girdi, üç kitaplık ve beş kaynak kaydı doğrulandı. Paket başına 44 hatalı örnek reddedildi. Güncelleyicide 61’er denetim geçti.</td></tr>
+      <tr><th scope="row">Mac · Önceki paketler</th><td>19 Aralık · macOS 26.7.3 ve 15.8.3 · APFS</td><td>Her Mac’te 52 koruma, 18 açık dosya ve 23 güncelleme testi geçti. Bu sonuçlar eski dosya düzenine ait.</td></tr>
+      <tr><th scope="row">Beş arşiv</th><td>Bağımsız temiz derleme</td><td>Windows x64, Linux x64 ve ARM64, Intel Mac ve Apple Silicon paketlerinin SHA-256 değerleri eşleşti. Toplam 473 dosya kontrol edildi.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note"><b>Son paketlerle geçiş</b> Resmî 0.6.1 güncelleyicisiyle hazırlanan geçici kurulumlar Windows’ta ve iki Linux mimarisinde 0.6.2’ye geçti. Mac’te tek seferlik temiz geçiş gerekiyor. Mac’in metinleri ve menüsüyle Windows üzerinde yapılan arayüz benzetiminde 192 görünüm denetlendi. Bu deneme gerçek macOS açılışını kapsamıyor.</p>
+  <p class="note"><b>Atlanan deneme</b> Windows deneme klasörü için 8.3 kısa adı oluşmadı. Mevcut bir kısa adla iki yönlü kimlik denetimi ayrıca geçti. O klasörde dosya işlemi yapılmadı.</p>
+  <p><b>Önceki pencere testleri · 19 Aralık</b> Windows’ta <b>Son sıkıştırma</b> ve <b>Öneri</b> başlıklarının sağ dış kenarı sabit kaldı. İç ayraçları sürükleyebilirsin. Linux ve macOS için dört sanal makinede 56 tablo ölçümü yaptık. 40 hedef ve 40 öneriyle en dar pencerede bile gereksiz yatay kaydırma oluşmadı.</p>
+  <h3 id="mac-gecis">Mac’te 0.6.1’den 0.6.2’ye tek seferlik geçiş</h3>
+  <p>Eski güncelleyici dosyaları tek tek kopyaladığı için eski ve yeni sürümün içeriği karışabilir. İki Mac arşivinin adını bu nedenle değiştirdik. <b>0.6.2 yayımlandığında</b> şu adımları bir kez uygula.</p>
+  <ol class="mac-install">
+    <li><b>Güncellemeye bak</b> düğmesini kullan. Sorulduğunda resmî GitHub sürüm sayfasını aç. Apple Silicon için <code>RomRedux-macOS-AppleSilicon-App.tar.gz</code>, Intel için <code>RomRedux-macOS-Intel-App.tar.gz</code> dosyasını seç. İndirdiğin arşivin özetini <code>SHA256SUMS.txt</code> ile karşılaştır.</li>
+    <li>Çalışan işlem bittikten sonra RomRedux’u kapat. Finder’da eski <code>RomRedux.app</code> kopyasını ayrı bir klasöre taşı. Ayarları, korunan klasörleri ve geçmişi saklayan <code>~/Library/Application Support/RomRedux</code> klasörüne dokunma.</li>
+    <li>Yeni <code>RomRedux.app</code> dosyasını Uygulamalar’a tek parça olarak sürükle. Paketleri birleştirme. Yeni kopyayı doğrulayana kadar eskisini sakla. Sonraki GitHub güncellemelerini uygulamadan alabilirsin.</li>
+  </ol>
+  <p><b>İlk açılış</b> Önceki Apple Silicon paketi “hasarlı” uyarısı verdi. Yeni paketlerde <code>CodeResources</code> kaydı ve ücretsiz ad hoc imza var. Bu kopyalar dışarı yüklenmedi. Apple’ın <code>codesign</code> denetimi ve Gatekeeper kararı iki Mac’te de bekliyor. macOS hasar veya zararlı yazılım bildirirse uygulamayı açma.</p>
+  <p><b>CMS incelemesi</b> <code>rcodesign verify</code> hem özgün .NET başlatıcısında hem de yeni uygulamada boş CMS alanında hata verdi. <a href="https://developer.apple.com/documentation/lightweightcoderequirements/processcodesigningflags/valueset/isadhocsigned">Apple’ın ad hoc imza açıklamasına</a> göre bu imza türünde CMS bulunmaz. HarfBuzzSharp ve SkiaSharp kitaplıklarının CMS imzaları içerikleriyle eşleşti. <a href="TEST.md">Denetim ayrıntıları</a></p>
+
+  <h3 id="yedi-duzeltme">Dosya korumasında neler değişti?</h3>
+  <ol class="rules protection-fixes">
+    <li><b>Geçmiş temizliği</b>Yalnızca son kaydı kaldırılan ve uygulamaya ait olduğu doğrulanan rapor silinir. Kişisel notlar, düzenlenen dosyalar ve doğrulanamayan eski raporlar kalır.</li>
+    <li><b>Kayıt hatası</b>Ayar yazılamadıysa işlem durur. Pencereyi kapatmadan önce yazma engelini gider ve <strong>Yeniden dene</strong> ile kaydet.</li>
+    <li><b>İkinci pencere</b>Eski oturum yeni korumaları silemez veya eski ayarlarla işlem başlatamaz. Güncel liste için o pencereyi yeniden aç.</li>
+    <li><b>Klasörün diğer adları</b>Yol ve klasör kimliği birlikte denetlenir. İkinci sürücü harfi, Linux bağlama noktası ve APFS’te aynı adın farklı yazımı da kapsanır.</li>
+    <li><b>Sırada değişen dosya</b>Dosya aynı boyda olsa bile değiştiği anlaşılırsa RomRedux o dosyayı atlar. Tekrar ölçüp işleme yeniden başlayabilirsin.</li>
+    <li><b>Hasarlı ayarlar</b>Uygulama ayrı kopyadaki korumaları geri getirir. <strong>Korunanlar</strong> sekmesinde eksikleri ekleyip <strong>Listeyi doğrula</strong> ile onaylayana kadar haftalık işlem de durur.</li>
+    <li><b>Medya dosyaları</b>Bilinen ses ve video uzantıları hem sıkıştırmada hem geri açmada atlanır. <a href="#turler">Tüm uzantıları gör</a>.</li>
+  </ol>
 </section>
 
 <section id="harita">
@@ -255,11 +456,11 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <ul class="mm" data-root="RomRedux">
       <li>Ne yapar<ul>
         <li>Dosyaları yerinde küçültür</li><li>Ad, yol ve içerik aynı kalır</li>
-        <li>İstenince geri açar</li><li>Arşiv yapmaz, silmez, taşımaz</li></ul></li>
+        <li>İstenince geri açar</li><li>İç içe seçimi bir kez sayar</li></ul></li>
       <li>Sıkıştır sekmesi<ul>
         <li>Klasör ekle ya da sürükle</li><li>Ölç: boyut ve diskteki yer</li>
-        <li>Dört yöntem: LZX … XPRESS4K</li><li>İlerleme, kalan süre, sonuç özeti</li>
-        <li>Son sıkıştırma tarihi</li></ul></li>
+        <li>Sisteme uygun sıkıştırma yöntemi</li><li>Boyut ve tahmini kazanç</li>
+        <li>Son sıkıştırma tarihi ve sabit sağ kenar</li></ul></li>
       <li>Öneriler sekmesi<ul>
         <li>Bilgisayarı tara</li><li>Klasör başına tahmini kazanç</li>
         <li>Karar: Uygun · Kısmen · Önerilmez</li><li>Sırala, toplu seç, toplamı gör</li>
@@ -268,27 +469,27 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
         <li>Bu bilgisayarda açılan toplam yer</li><li>Her işlem kapalı tek satır</li>
         <li>Açılınca işlemin raporu</li><li>Başarısız dosyalar, sebebiyle</li>
         <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li>
-        <li>Gevşeyenleri yeniden sıkıştır · haftada bir kendiliğinden</li></ul></li>
+        <li>Alan değişimi · hedeflerde ara</li><li>Yeniden sıkıştır · isteğe bağlı haftalık işlem</li></ul></li>
       <li>Güncelleme<ul>
-        <li>Açılışta GitHub'daki son sürüme bakar</li><li>Yeni sürüm varsa şerit: Güncelle · Sürüm notları · Sonra</li>
-        <li>Paket SHA-256 ile denetlenir</li><li>Yer değiştirir, yeniden açılır; hafıza kalır</li>
-        <li>Alttaki Güncellemeye bak düğmesi</li><li>Bakılamazsa altta gri not: bağlantı yok ya da GitHub sınırı, ne zaman yeniden</li></ul></li>
+        <li>Açılışta resmî GitHub sürümünü denetler</li><li>Yeni sürümde Güncelle, Sürüm notları ve Sonra seçeneklerini gösterir</li>
+        <li>Paket adı, sürüm, boyut ve SHA-256 doğrulanır</li><li>Eski sürüm, yeni pencere açılana kadar saklanır</li>
+        <li>Güncellemeye bak düğmesi denetimi yineler</li><li>Sürüm numarası GitHub indirme sayfasını açar</li></ul></li>
       <li>Dil<ul>
         <li>Türkçe · English · Deutsch · Français · Italiano · Español · Polski · Português</li>
         <li>İlk açılışta sistemin dili</li><li>Alttaki Dil kutusu değiştirir, hafızada kalır</li>
         <li>Raporlar Türkçe yazılır</li></ul></li>
       <li>Korunanlar sekmesi<ul>
         <li>Windows ve WindowsApps sabit</li><li>Senin eklediğin klasörler</li>
-        <li>Hiçbir işlem içine girmez</li></ul></li>
-      <li>Dokunmadıkları<ul>
-        <li>Video ve müzik (büyük .ts dahil)</li><li>Arşivler ve resimler</li>
-        <li>4 KB'tan küçük dosyalar</li><li>Buluttaki dosyalar, bağlantılar</li></ul></li>
+        <li>Yol ve klasör kimliği denetlenir</li><li>Kayıt hatasında işlem durur</li></ul></li>
+      <li>Sıkıştırmada atlananlar<ul>
+        <li>Bilinen ses ve video uzantıları</li><li>Yaygın arşiv ve resimler</li>
+        <li>4 KiB ve altındaki dosyalar</li><li>Buluttaki dosyalar, bağlantılar</li></ul></li>
       <li>Güvence<ul>
-        <li>Durdur: yarım dosya kalmaz</li><li>Duraklat / Devam et: kaldığı yerden sürer</li><li>Tema: Sistem, Açık ya da Koyu</li><li>Geri açmadan önce yer denetimi</li>
-        <li>Düşük öncelik, iki çekirdek boş</li><li>İnternete çıkmaz</li></ul></li>
-      <li>Taşınabilir<ul>
-        <li>Tek exe, kurulum yok</li><li>Flash bellekten çalışır</li>
-        <li>Her bilgisayara ayrı hafıza</li><li>Bilgisayara bir şey yazmaz</li></ul></li>
+        <li>İptal sırasında dosya korunur</li><li>Duraklat ve devam et</li><li>Sistem, açık veya koyu tema</li><li>Geri açmadan önce yer denetimi</li>
+        <li>Değişen dosyayı atlama</li><li>Açık dosyalar için sınırlı bekleme</li><li>Çakışan kopyaları koruma</li></ul></li>
+      <li>Windows’ta taşınabilir kullanım<ul>
+        <li>Tek EXE</li><li>Flash bellekten çalışır</li>
+        <li>Her bilgisayara ayrı hafıza</li><li>RomRedux-Data klasörü</li></ul></li>
       <li>Sistemler<ul>
         <li>Windows · NTFS · WOF</li><li>macOS · APFS · LZFSE</li><li>Linux · Btrfs · Zstd</li></ul></li>
       <li>Belgeler<ul>
@@ -299,8 +500,8 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </section>
 
 <section id="pencere">
-  <h2>Pencere</h2>
-  <p class="lead">Pencerenin krokisi. Önce sistemi seç; pencere o sistemdeki yazılarıyla, yöntemleriyle ve yollarıyla çizilir. Sekmelere tıkla; Hafıza sekmesindeki satırlar uygulamadaki gibi açılıp kapanır.</p>
+  <h2>Pencereyi örnekle dene</h2>
+  <p class="lead">Sistemini seç. <b>Klasör ekle</b> ile örnek listeyi aç, satırları işaretle ve tahmini kazancı izle. <b>Dosya ekle</b> aynı klasörün içindeki dosyayı ayrıca gösterir. <b>Hafıza</b> sekmesinde örnek kazancını grafik üzerinde izle. Bu örnek bilgisayarındaki dosyaları okumaz veya değiştirmez.</p>
   <div class="os-pick" role="group" aria-label="Sistem">
     <button type="button" data-os="win" aria-pressed="true">Windows</button>
     <button type="button" data-os="mac" aria-pressed="false">macOS</button>
@@ -309,9 +510,11 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <div class="win" id="win" data-os="win">
     <div class="win-title"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><svg class="cube16" viewBox="0 0 16 16" aria-hidden="true"></svg><span class="name">RomRedux</span><span class="dots" aria-hidden="true">– □ ×</span></div>
     <div class="win-body">
-      <div class="disk"><b data-mac="Ana disk" data-linux="/&nbsp; btrfs">C:</b><div class="bar"><i style="width:72%"></i><span>%72 dolu</span></div><span>66,40 GB boş · 237,00 GB</span></div>
-      <div class="disk"><b data-mac="Yedek" data-linux="/mnt/veri&nbsp; btrfs">D:&nbsp; Veri</b><div class="bar"><i style="width:58%"></i><span>%58 dolu</span></div><span>42,30 GB boş · 100,00 GB</span></div>
-      <div class="strip"><span data-mac="Yönetici değil: App Store uygulamaları gibi başka kullanıcıya ait dosyalar atlanır. Uygulamalar için Sistem Ayarları › Gizlilik ve Güvenlik › Uygulama Yönetimi ve Tam Disk Erişimi'nde RomRedux'a izin ver." data-linux="Yönetici değil: /usr, /opt gibi sisteme ait klasörlerdeki dosyalar atlanır. Onlar için RomRedux'u terminalden &quot;sudo -E ./RomRedux&quot; ile aç.">Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.</span><span class="chip only-win">Yönetici olarak yeniden başlat</span></div>
+      <div class="disk-list" id="demo-disks">
+        <div class="disk"><b data-mac="Ana disk" data-linux="/ · ext4">C:</b><div class="bar"><i style="width:72%"></i><span>%72 dolu</span></div><span>66,40 GB boş · 237,00 GB</span></div>
+        <div class="disk"><b data-mac="Yedek" data-linux="/mnt/veri · Btrfs">D: Örnek</b><div class="bar"><i style="width:58%"></i><span>%58 dolu</span></div><span>42,30 GB boş · 100,00 GB</span></div>
+      </div>
+      <div class="strip" hidden><span data-mac="İzin gerektiren uygulama klasörleri ve başkalarına ait dosyalar atlanabilir." data-linux="Yazma iznin olmayan sistem klasörlerindeki dosyalar atlanabilir.">Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.</span></div>
 
       <div class="tabs" role="tablist" aria-label="RomRedux sekmeleri">
         <button role="tab" id="t0" aria-controls="p0" aria-selected="true">Sıkıştır</button>
@@ -321,29 +524,63 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
       </div>
 
       <div class="panel" role="tabpanel" id="p0" aria-labelledby="t0">
-        <div class="chips"><span class="chip">Klasör ekle</span><span class="chip">Dosya ekle</span><span class="chip">Listeden kaldır</span><span class="chip">Ölç</span>
-          <span>Yöntem:</span><span class="chip sel" data-mac="LZFSE — macOS'un kendi yöntemi ▾" data-linux="ZSTD — en çok yer açar, önerilen ▾">LZX — en çok yer açar, en yavaş ▾</span><span class="chip b">Sıkıştır</span><span class="chip">Geri aç</span><span class="chip c-muted">Duraklat</span><span class="chip c-muted">Durdur</span></div>
-        <div class="tbl"><table>
-          <tr><th>Klasör / dosya</th><th class="r">Boyut</th><th class="r">Diskte</th><th class="r">Kazanç</th><th>Durum</th><th>Son sıkıştırma</th></tr>
-          <tr><td data-mac="☑ /Volumes/Yedek/Oyunlar/Örnek Oyun" data-linux="☑ /mnt/veri/Oyunlar/Örnek Oyun">☑ D:\Oyunlar\Örnek Oyun</td><td class="r">41,20 GB</td><td class="r" data-linux="≈ 28,90 GB">28,90 GB</td><td class="r" data-linux="≈ 12,30 GB (%29,9)">12,30 GB (%29,9)</td><td>sıkıştırıldı, 2 başarısız</td><td>16.11.2026 08:45</td></tr>
-          <tr><td data-mac="☑ /Applications/Örnek IDE.app" data-linux="☑ /opt/örnek-ide">☑ C:\Araçlar\Örnek IDE</td><td class="r">3,10 GB</td><td class="r">3,10 GB</td><td class="r">–</td><td>taramadan · tahmini ≈ 1,20 GB</td><td>–</td></tr>
-        </table></div>
-        <div class="prog" aria-hidden="true"><i></i></div>
-        <div>Sıkıştırılıyor · %42,0 · 17,30 GB / 41,20 GB · 3.540 / 8.412 dosya · geçen 7 dk 35 sn · kalan ~10 dk 28 sn</div>
-        <div class="c-muted" data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun/veri/doku-017.pak" data-linux="/mnt/veri/Oyunlar/Örnek Oyun/veri/doku-017.pak">D:\Oyunlar\Örnek Oyun\veri\doku-017.pak</div>
-        <div class="out" data-mac="Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
-Diskte: 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
-Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
-Boş alan (Yedek): 30,00 GB → 42,30 GB
-Time Machine'in yerel anlık görüntüleri eski blokları bir süre tutabilir; boş alan onlar silinince tam görünür." data-linux="Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
-Diskte: ≈ 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
-Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
-Boş alan (/mnt/veri): 30,00 GB → 42,30 GB
-Btrfs dosya başına sıkışmış boyutu söylemez: kazanç diskin boş alanındaki artıştan hesaplanır, yaklaşıktır.">Sıkıştırma bitti · 1 hedef · süre 18 dk 4 sn
-Diskte: 41,20 GB → 28,90 GB · kazanç 12,30 GB (%29,9)
-Dosyalar: 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız
-Boş alan (D:): 30,00 GB → 42,30 GB</div>
-        <p class="say"><b>Sıkıştır:</b> klasörleri ekle ya da sürükle, işaretle, yöntemi seç, <b>Sıkıştır</b>'a bas. Alttaki satırlar işlem sürerken akar; kutu sonunda özeti yazar.</p>
+        <div id="demo-empty" class="example-intro">
+          <svg class="cube16" viewBox="0 0 16 16" aria-hidden="true"></svg>
+          <h3>Ne kadar yer açabilirsin?</h3>
+          <p>Örnek klasörleri veya bir dosyayı listeye ekle.</p>
+          <div class="chips">
+            <button type="button" class="primary" data-add="folders">Klasör ekle</button>
+            <button type="button" data-add="file">Dosya ekle</button>
+          </div>
+          <p>RomRedux önce tahmini kazancı gösterir. Sıkıştırmayı sen başlatırsın.</p>
+        </div>
+        <div id="demo-active" hidden>
+          <div class="chips">
+            <button type="button" data-add="folders">Klasör ekle</button>
+            <button type="button" data-add="file">Dosya ekle</button>
+            <button type="button" id="demo-clear">Listeyi temizle</button>
+            <span class="method" data-mac="Yöntem · LZFSE" data-linux="Yöntem · Zstd">Yöntem · LZX</span>
+          </div>
+          <div class="tbl" tabindex="0" role="region" aria-label="Örnek dosya ve klasörler">
+            <table id="demo-rows">
+              <thead><tr><th scope="col">Klasör / dosya</th><th scope="col" class="r">Boyut</th><th scope="col" class="r">Diskte</th><th scope="col" class="r">Kazanç</th><th scope="col">Durum</th></tr></thead>
+              <tbody>
+                <tr hidden data-key="0"><td><label><input type="checkbox"><span data-mac="/Volumes/Yedek/Oyunlar" data-linux="/mnt/veri/Oyunlar">D:\Örnek\Oyunlar</span></label></td><td class="r">6,0 MB</td><td class="r"></td><td class="r"></td><td></td></tr>
+                <tr hidden data-key="1"><td><label><input type="checkbox"><span data-mac="/Volumes/Yedek/Belgeler" data-linux="/mnt/veri/Belgeler">D:\Örnek\Belgeler</span></label></td><td class="r">4,0 MB</td><td class="r"></td><td class="r"></td><td></td></tr>
+                <tr hidden data-key="2"><td><label><input type="checkbox"><span data-mac="/Volumes/Yedek/Arşiv" data-linux="/mnt/veri/Arşiv">D:\Örnek\Arşiv</span></label></td><td class="r">1,0 MB</td><td class="r"></td><td class="r"></td><td></td></tr>
+                <tr hidden data-key="0"><td><label><input type="checkbox"><span data-mac="/Volumes/Yedek/Oyunlar/örnek.bin" data-linux="/mnt/veri/Oyunlar/örnek.bin">D:\Örnek\Oyunlar\örnek.bin</span></label></td><td class="r">6,0 MB</td><td class="r"></td><td class="r"></td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="reading-row">
+            <span id="demo-reading" role="status"></span>
+            <label><input id="demo-auto" type="checkbox"> Açılışta ölç</label>
+            <button type="button" id="demo-reopen">Örneği yeniden aç</button>
+          </div>
+          <div class="actions">
+            <div class="metrics" role="status" aria-atomic="true">
+              <span>İşaretli<strong id="demo-count">0 / 0</strong></span>
+              <span>Toplam boyut<strong id="demo-size">–</strong></span>
+              <span>Tahmini kazanç<strong id="demo-gain">–</strong></span>
+            </div>
+            <div class="chips">
+              <button type="button" id="demo-measure">Ölç</button>
+              <button type="button" id="demo-restore">Geri aç</button>
+              <button type="button" id="demo-compress" class="primary">Sıkıştır</button>
+            </div>
+          </div>
+          <p id="demo-status" aria-live="polite"></p>
+          <details class="progress-demo">
+            <summary>İlerleme ve kalan süreyi dene</summary>
+            <p class="example-help">10 GB’lık ayrı bir işlem örneği. Aşağıdaki çubuğu sürükle veya ok tuşlarını kullan.</p>
+            <div class="time-options">
+              <label for="demo-percent">İlerleme</label><input id="demo-percent" type="range" min="0" max="100" step="1" value="60">
+              <button type="button" id="demo-pause" aria-pressed="false">Duraklat</button>
+            </div>
+            <output id="demo-progress" for="demo-percent" aria-live="polite"></output>
+            <p class="example-help" id="demo-file" data-linux="/mnt/veri/Oyunlar/Paketler/data.bin" data-mac="/Volumes/Yedek/Oyunlar/Paketler/data.bin">D:\Oyunlar\Paketler\data.bin</p>
+          </details>
+        </div>
       </div>
 
       <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1" hidden>
@@ -353,15 +590,27 @@ Boş alan (D:): 30,00 GB → 42,30 GB</div>
         <div class="tbl" style="margin-top:6px"><table>
           <tr><th>Klasör</th><th class="r">Boyut</th><th class="r">Sıkışabilir</th><th class="r">Tahmini kazanç ▼</th><th>Öneri</th></tr>
           <tr><td data-mac="☑ /Applications/Örnek IDE.app" data-linux="☑ /opt/örnek-ide">☑ C:\Araçlar\Örnek IDE</td><td class="r">3,10 GB</td><td class="r">2,80 GB</td><td class="r">≈ 1,20 GB (%38,7)</td><td>Uygun</td></tr>
-          <tr class="c-bad"><td data-mac="☐ /Users/örnek/Günlükler" data-linux="☐ /home/örnek/Günlükler">☐ C:\Örnek\Günlükler</td><td class="r">1,90 GB</td><td class="r">1,70 GB</td><td class="r">≈ 1,10 GB (%57,9)</td><td>Önerilmez: 14 günde %72'i değişti, kazanç kalmaz</td></tr>
-          <tr class="c-warn"><td data-mac="☐ /Users/örnek/Library/Caches" data-linux="☐ /home/örnek/.cache">☐ C:\Örnek\Önbellek</td><td class="r">2,40 GB</td><td class="r">2,00 GB</td><td class="r">≈ 1,00 GB (%41,7)</td><td>Kısmen: 14 günde %31'i değişti, o kısım geri açılır</td></tr>
+          <tr class="c-bad"><td data-mac="☐ /Users/örnek/Günlükler" data-linux="☐ /home/örnek/Günlükler">☐ C:\Örnek\Günlükler</td><td class="r">1,90 GB</td><td class="r">1,70 GB</td><td class="r">≈ 1,10 GB (%57,9)</td><td>Önerilmez · 14 günde %72’si değişti. Kazanç kalıcı olmayabilir.</td></tr>
+          <tr class="c-warn"><td data-mac="☐ /Users/örnek/Library/Caches" data-linux="☐ /home/örnek/.cache">☐ C:\Örnek\Önbellek</td><td class="r">2,40 GB</td><td class="r">2,00 GB</td><td class="r">≈ 1,00 GB (%41,7)</td><td>Kısmen · 14 günde %31’i değişti. Değişen kısım geri açılabilir.</td></tr>
         </table></div>
         <div style="margin-top:6px"><b>İşaretli: 1 klasör · 3,10 GB · tahmini kazanç ≈ 1,20 GB</b></div>
         <p class="say"><b>Öneriler:</b> tarama hiçbir dosyayı değiştirmez. Karar son 14 günde değişen paya bakar, çünkü üstüne yazılan dosya kendiliğinden açılır ve kazanç kaybolur.</p>
       </div>
 
       <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
-        <div><b>Bu bilgisayarda RomRedux'ün açtığı yer: 12,30 GB · 1 işlem · son sıkıştırma: 16.11.2026 08:45</b></div>
+        <div><b id="demo-history-total">Örnek işlem geçmişi</b></div>
+        <div class="graph-options">
+          <output id="demo-chart-caption" aria-live="polite">Net kazanç</output>
+          <label>Grafik<select id="demo-mode"><option value="total">Toplam kazanç</option><option value="delta">Dönemlik değişim</option></select></label>
+          <label>Dönem<select id="demo-period"><option value="7">7 gün</option><option value="30">30 gün</option><option value="90">90 gün</option><option value="0">Tümü</option></select></label>
+        </div>
+        <figure class="plot">
+          <svg id="demo-chart" tabindex="0" role="slider" aria-label="Grafikte gün veya dönem seç" aria-describedby="graph-help" aria-valuemin="1" aria-valuemax="7" aria-valuenow="7"></svg>
+          <figcaption id="graph-help">Bir değere dokun veya ok tuşlarını kullan. Home başa, End sona gider. Geri açtığın dosyalar net kazancı azaltır. Linux’ta alan ölçümü yaklaşıktır.</figcaption>
+        </figure>
+        <p class="example-help">Örnek işlem geçmişi 19 Aralık 2026’da biter. Sıkıştır sekmesindeki denemelerin bu tarihe eklenir. Diskin anlık boş alanını en üstteki çubuklar gösterir.</p>
+        <ul class="example-log" id="demo-log" aria-label="Örnek işlemler"></ul>
+        <p><b>Ayrıntılı rapor örneği</b></p>
         <div class="tree out">
           <details>
             <summary data-mac="16.11.2026 08:45 · Sıkıştırma · LZFSE · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız" data-linux="16.11.2026 08:45 · Sıkıştırma · ZSTD · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız">16.11.2026 08:45 · Sıkıştırma · LZX · 1 hedef · kazanç 12,30 GB · süre 18 dk 4 sn · 2 başarısız</summary>
@@ -375,8 +624,26 @@ Boş alan (D:): 30,00 GB → 42,30 GB</div>
             <details><summary>Hedefler: 1</summary><p data-mac="/Volumes/Yedek/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız" data-linux="/mnt/veri/Oyunlar/Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız">D:\Oyunlar\Örnek Oyun · 41,20 GB → 28,90 GB · kazanç 12,30 GB · 8.412 sıkıştırıldı · 655 atlandı · 2 başarısız</p></details>
           </details>
         </div>
-        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Gevşeyenleri yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
-        <p class="say"><b>Hafıza:</b> her <b>Sıkıştır</b> ya da <b>Geri aç</b> basışı kapalı tek satırdır. Açınca o işlemin raporu çıkar; başarısız dosyalar önce hedefe, sonra dosyaya göre açılır. Bir oyun güncellenince dosyaları sıkışmamış yazılır: <b>Gevşeyenleri yeniden sıkıştır</b> bunları bulup sorar; kutu işaretliyse aynı iş haftada bir pencere açmadan yapılır.</p>
+        <details id="demo-scope">
+          <summary>Alan değişimi örneği</summary>
+          <p class="example-help">Bağımsız bir örnek. Burada arama yalnızca aşağıdaki üç satırı süzer. Bilgisayarındaki klasörler okunmaz.</p>
+          <div class="scope-grid" aria-label="Örnek ölçümler">
+            <div><span data-linux="Toplam boyut farkı">Diskteki değişim</span><strong data-linux="+2,0 GB">+3,0 GB</strong></div>
+            <div><span data-linux="Dosya sayısı">Dosya boyutlarındaki değişim</span><strong data-linux="104">+2,0 GB</strong></div>
+            <div><span data-linux="Sıkıştırılmış görünen dosyalar">Disk tasarrufundaki değişim</span><strong data-linux="77">−1,0 GB</strong></div>
+          </div>
+          <p class="example-help" data-linux="Btrfs’te bir dosyanın bazı blokları sıkıştırılmış, bazıları açık olabilir. Rapor yalnızca sayıları ve dosya boyutlarını gösterir.">Dosyaların toplamı 2 GB artarken diskte kapladıkları yer 3 GB artmış. Aradaki 1 GB, dosya boyutuna göre sağlanan tasarruftaki azalmadır.</p>
+          <label for="demo-find"><b>Hedeflerde ara</b></label>
+          <input type="search" id="demo-find" placeholder="Örneğin Oyunlar" autocomplete="off" spellcheck="false">
+          <output id="demo-found" for="demo-find" aria-live="polite">3 hedef</output>
+          <ul id="demo-targets">
+            <li><b>Oyunlar</b><span data-linux="Boyut +1,5 GB · 58 dosya">Disk +2,5 GB · Boyut +1,5 GB</span></li>
+            <li><b>Belgeler</b><span data-linux="Boyut +0,5 GB · 32 dosya">Disk +0,5 GB · Boyut +0,5 GB</span></li>
+            <li><b>Arşiv</b><span data-linux="Boyut 0 B · 14 dosya">Disk 0 B · Boyut 0 B</span></li>
+          </ul>
+        </details>
+        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Alan değişimi</span><span class="chip">Yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
+        <p class="say"><b>Hafıza</b> sekmesinde işlem satırını açarak raporu incele. Geçmişi temizlediğinde kişisel notlar ve doğrulanamayan raporlar kalır. <b>Alan değişimi</b> bir karşılaştırma gösterir. <b>Yeniden sıkıştır</b> uygun dosyaları ölçer ve işlemden önce onay ister.</p>
       </div>
 
       <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
@@ -397,58 +664,63 @@ Boş alan (D:): 30,00 GB → 42,30 GB</div>
 C:\Program Files\WindowsApps   (sabit)
 C:\Örnek\Dokunma</div>
         <div class="chips" style="margin-top:10px"><span class="chip">Klasör ekle</span><span class="chip">Kaldır</span></div>
-        <p class="say"><b>Korunanlar:</b> buraya eklenen bir klasör ölçülmez, sıkıştırılmaz, taranmaz ve önerilmez.</p>
+        <p class="say"><b>Korunanlar</b> listesindeki klasörler ölçülmez, önerilmez, sıkıştırılmaz ve geri açılmaz. Adını değiştirdiğin klasör, aynı birimdeki kimliği kaydedilmişse korunur. Başka diske kopyaladığın klasörü ayrıca ekle.</p>
       </div>
+      <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.6.2</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
     </div>
   </div>
-  <p class="note">Kroki örnek değerlerle çizildi; yollar ve rakamlar uydurmadır. macOS ve Linux pencereleri 14.12.2026'da GitHub'ın macOS (Apple Silicon, Intel) ve Ubuntu makinelerinde gerçekten açılıp denendi.</p>
+  <p class="note">Bu etkileşimli örnekte boyutlar temsilîdir. <b>Listeyi temizle</b> örnek pencereyi ve grafiği başlangıç durumuna döndürür. Uygulamada sürüm numarasına tıklamak GitHub’daki son yayını açar. <b>Güncellemeye bak</b> yeni sürüm olup olmadığını denetler.</p>
 </section>
 
 <section id="akis">
   <h2>Bir işlemin yolu</h2>
   <p class="lead"><b>Sıkıştır</b>'a basıldığı andan raporun yazılmasına kadar olanlar.</p>
   <ol class="steps">
-    <li><h3>Dolaş</h3><p>İşaretli hedefler gezilir; her dosyanın boyutu ve diskte tuttuğu yer okunur. Korunan klasörlere girilmez.</p></li>
+    <li><h3>Dolaş</h3><p>Önce ayarlar ve koruma listesi doğrulanır. İşaretli hedeflerden yalnızca izinli olanlar ölçülür.</p></li>
     <li><h3>Ele</h3><p>Küçük, zaten sıkıştırılmış ya da sıkışmayan türdeki dosyalar "atlandı" sayılır.</p></li>
-    <li><h3>Sıkıştır</h3><p>Kalan dosyalar birkaç iş parçacığıyla, düşük öncelikte Windows'a verilir. Durdur her an basılabilir.</p></li>
-    <li><h3>Raporla</h3><p>Boş alanın önceki ve sonraki hali, yapılamayan her dosya sebebiyle rapor dosyasına yazılır.</p></li>
-    <li><h3>Hatırla</h3><p>Hedef başına bir satır hafızaya eklenir; Hafıza sekmesinde yeni işlem en üstte belirir.</p></li>
+    <li><h3>Sıkıştır</h3><p>Sırası gelen dosyanın kimliği ve değişiklik bilgileri yeniden denetlenir. Durdur düğmesi yeni işlemleri ve kilit beklemesini keser.</p></li>
+    <li><h3>Raporla</h3><p>İzinli rapor klasörüne sonuç ve başarısızlık nedenleri yazılır. Raporun kimliği ve özeti kaydedilir.</p></li>
+    <li><h3>Hatırla</h3><p>Hedef başına bir kayıt eklenir. Kayıt başarısız olursa uygulama uyarı gösterir.</p></li>
   </ol>
 
-  <h3 style="margin-top:30px">Bir dosyanın kararı</h3>
-  <p class="lead">Her dosya aynı sorulardan geçer; ilk "evet" onu kenara ayırır.</p>
+  <h3 style="margin-top:30px">Bir dosya sıkıştırılabilir mi?</h3>
+  <p class="lead">RomRedux her dosyayı sırayla denetler. Bir koşul sıkıştırmayı engellediğinde o dosyayı bırakıp bir sonrakine geçer.</p>
   <ol class="ladder">
-    <li><div class="q">Korunan bir klasörde mi?</div><div class="arrow">evet →</div><div class="a">Hiç bakılmaz, sayılmaz.</div></li>
+    <li><div class="q">Korunan bir klasörde mi?</div><div class="arrow">evet →</div><div class="a">Dosya sayılmaz. İçeriği okunmaz.</div></li>
     <li><div class="down">hayır ↓</div></li>
-    <li><div class="q">Bağlantı mı, yalnızca bulutta mı?</div><div class="arrow">evet →</div><div class="a">Geçilir; okumak onu indirirdi.</div></li>
+    <li><div class="q">Üst klasörde bağlantı mı var, dosya bağlantılı mı veya yalnızca bulutta mı?</div><div class="arrow">evet →</div><div class="a">İçeriği okunmadan atlanır.</div></li>
     <li><div class="down">hayır ↓</div></li>
-    <li><div class="q">4 KB ya da daha küçük mü?</div><div class="arrow">evet →</div><div class="a">Atlandı: kazanılacak küme yok.</div></li>
+    <li><div class="q">4 KiB ya da daha küçük mü?</div><div class="arrow">evet →</div><div class="a">Diskte bir küme kazandırmayacağı için atlanır.</div></li>
     <li><div class="down">hayır ↓</div></li>
     <li><div class="q">Zaten sıkıştırılmış mı?</div><div class="arrow">evet →</div><div class="a">Atlandı.</div></li>
     <li><div class="down">hayır ↓</div></li>
-    <li><div class="q">Video, müzik, resim ya da arşiv mi?</div><div class="arrow">evet →</div><div class="a">Atlandı: video ve müziğe hiç dokunulmaz. <a href="#turler">Uzantılar</a></div></li>
-    <li><div class="down">hayır ↓ &nbsp; Windows'a verilir</div></li>
+    <li><div class="q">Sıkıştırmada atlanan uzantılardan biri mi?</div><div class="arrow">evet →</div><div class="a">Listelenen ses ve video türleri geri açmada da atlanır. <a href="#turler">Uzantılar</a></div></li>
+    <li><div class="down">hayır ↓</div></li>
+    <li><div class="q">Ölçülen dosya beklerken değişti mi?</div><div class="arrow">evet →</div><div class="a">O dosya için işlem durur. Yeni bir ölçüm yap.</div></li>
+    <li><div class="down">hayır ↓ &nbsp; Disk ve dosya denetimleri yapılır</div></li>
     <li><div class="end">
       <div style="--c: var(--ok)"><b>Küçüldü</b><br>sıkıştırıldı</div>
       <div style="--c: var(--muted)"><b>Yarar yok</b><br>atlandı</div>
-      <div style="--c: var(--warn)"><b>Erişim reddedildi</b><br>başarısız; yönetici olarak yeniden dene</div>
-      <div style="--c: var(--bad)"><b>Kullanımda</b><br>başarısız; dosyayı tutan program kapanınca yeniden dene</div>
+      <div style="--c: var(--warn)"><b>Erişim reddedildi</b><br>Dosyayı değiştirme iznini kontrol et.</div>
+      <div style="--c: var(--bad)"><b>Kullanımda</b><br>Bekleme sonunda açık kalan dosya için kullanımda bilgisi gösterilir.</div>
     </div></li>
   </ol>
 
   <h3 id="turler" style="margin-top:30px">Dosya türleri</h3>
-  <p class="lead">Karar uzantıya bakar. Aşağıdakiler kendi biçimleriyle zaten sıkıştırılmıştır, Windows onlardan yer açamaz; listede olmayan her tür denenir.</p>
+  <p class="lead">RomRedux uzantıyı büyük ve küçük harf ayrımı yapmadan kontrol eder. Listelenen ses ve video dosyalarını sıkıştırırken ve geri açarken atlar. Resim ve arşiv kuralları yalnızca sıkıştırma için geçerlidir.</p>
   <table class="plain card">
-    <tr><th>Tür</th><th>Daraltılmayan uzantılar</th></tr>
+    <tr><th>Tür</th><th>Sıkıştırmada atlanan uzantılar</th></tr>
     <tr><td><b>Arşiv</b></td><td>.zip .7z .rar .gz .bz2 .xz .zst .cab .lz4</td></tr>
-    <tr><td><b>Video</b></td><td>.mp4 .mkv .avi .mov .webm .wmv .m4v .bik .bk2 .mpg .mpeg .flv .m2ts .mts .3gp .vob .ogv .divx .asf</td></tr>
-    <tr><td><b>Ses</b></td><td>.mp3 .ogg .flac .aac .m4a .opus .wma .wav .m4b .aiff .aif .ape .wv .mka .ac3 .dts .amr</td></tr>
+    <tr><td><b>Video</b></td><td>.mxf .m2t .mpe .3g2 .mpv .m1v .m2v .mpv2 .m2p .ogm .rm .rmvb .f4v .qt .dv .m4s .hevc .h264 .h265 .av1 .yuv .vcd .thp .smk .mp4 .mkv .avi .mov .webm .wmv .m4v .bik .bk2 .mpg .mpeg .flv .m2ts .mts .3gp .vob .ogv .divx .asf</td></tr>
+    <tr><td><b>Ses</b></td><td>.mp3 .ogg .flac .aac .m4a .opus .wma .wav .m4b .aiff .aif .ape .wv .mka .ac3 .dts .amr .m4p .midi .mid .au .caf .aifc .alac .mp2 .mpa .m4r .oga .spx .weba .snd .dsf .dff .tta .ra</td></tr>
     <tr><td><b>Resim</b></td><td>.jpg .jpeg .png .gif .webp .heic .avif</td></tr>
-    <tr><td><b>.ts</b></td><td>16 MB'tan büyükse video sayılır ve atlanır; küçükse TypeScript kaynağıdır ve sıkıştırılır.</td></tr>
+    <tr><td><b>.ts</b></td><td>16 MiB üzerindeyse video sayılıp atlanır. 16 MiB ve altındaki dosyalarda diğer uygunluk kuralları geçerlidir.</td></tr>
   </table>
-  <p class="note">Sıkıştırılmamış .wav da bilerek listede: video ve müziğe hiç dokunulmaz. Daraltılanlar geri kalan her şeydir, örneğin .exe .dll, oyun ve ROM dosyaları, .iso, .bmp, .tga, .psd, metin ve kaynak kodu.</p>
+  <p class="note"><b>Windows’ta ek deneme</b> Tablodaki 78 ses ve video uzantısının tamamı sıkıştırmada ve geri açmada atlandı. Aynı örnekler <code>.bin</code> uzantısıyla iki yönde de işlendi. Tam 16 MiB olan <code>.ts</code> örneği işlendi, bir bayt büyük olanı atlandı. Dosyaların içerikleri değişmedi.</p>
+  <p><code>.wav</code> gibi sıkıştırılmamış ses dosyaları da atlanır. Bu denetim dosya adını ve <code>.ts</code> için boyutu kullanır. Farklı uzantıları da korumak için klasörün tamamını Korunanlar listesine ekle.</p>
 
-  <h3 style="margin-top:30px">Yöntemler</h3>
+  <h3 style="margin-top:30px">Sıkıştırma yöntemleri</h3>
+  <p>Mac’te APFS üzerinde LZFSE kullanılır. Linux’ta Btrfs üzerinde Zstd, Zlib ve LZO seçenekleri bulunur. Windows’ta NTFS üzerinde dört WOF seçeneği vardır. Tablodaki hız ve kazanç sıralaması yaklaşık değerleri gösterir. Sonuç dosya içeriğine göre değişir.</p>
   <table class="plain card">
     <tr><th>Yöntem</th><th>Kazanç</th><th>Sıkıştırma hızı</th></tr>
     <tr><td><b>LZX</b></td><td>en çok</td><td>en yavaş</td></tr>
@@ -462,7 +734,7 @@ C:\Örnek\Dokunma</div>
   <h2>Tarama nasıl karar verir</h2>
   <p class="lead"><b>Bilgisayarı tara</b> dosyaları yalnızca okur. Bulduğu her klasör için iki soruya cevap arar: ne kadar yer açılır, açılan yer kalıcı olur mu?</p>
   <ol class="steps">
-    <li><h3>Sürücüler</h3><p>Sabit NTFS sürücülerden başlanır.</p></li>
+    <li><h3>Sürücüler</h3><p>İşletim sistemine uygun yerel diskler taranır. İşaretli hedeflerin bulunduğu diskler pencerenin üstünde öncelikli gösterilir.</p></li>
     <li><h3>Kaplar açılır</h3><p>Program Files, Users, AppData gibi klasörlerin kendisi değil, içindeki klasörler aday olur.</p></li>
     <li><h3>Say</h3><p>Aday başına boyut, sıkıştırılmaya değer bayt ve son 14 günde yazılan bayt toplanır.</p></li>
     <li><h3>200 MB eleği</h3><p>Değer baytı 200 MB'ın altında kalan klasör bırakılır.</p></li>
@@ -481,30 +753,40 @@ C:\Örnek\Dokunma</div>
 
 <section id="kod">
   <h2>Kod haritası</h2>
-  <p class="lead">Altı kaynak dosyası, bir test betiği, iki yardımcı betik. Motor pencereyi tanımaz; pencere motorun sayaçlarını okur.</p>
+  <p class="lead">Windows’ta WinForms, macOS ve Linux’ta Avalonia kullanılır. Üç pencere de aynı motoru, seçim hesabını ve GitHub güncelleyicisini kullanır.</p>
   <figure class="mm-wrap">
-    <ul class="mm" data-root="src">
+    <ul class="mm" data-root="RomRedux">
       <li>Program.cs<ul>
         <li>tr-TR sayı ve tarih biçimi</li><li>Görev çubuğu kimliği</li><li>Pencereyi açar</li></ul></li>
       <li>MainForm.cs<ul>
         <li>Dört sekmenin kurulumu</li><li>RunAsync: ölç, sıkıştır, geri aç</li>
         <li>RunScanAsync: tarama</li><li>Verdict: öneri kararı</li>
         <li>FillHistory, FillRun: rapor ağacı</li><li>Timer: 200 ms'de bir ilerleme</li></ul></li>
+      <li>Ölçüm ve grafik<ul>
+        <li>Measurements.cs · ölçüm özetleri</li><li>Activity.cs · hız ve süre</li>
+        <li>Savings.cs · dönemlik toplamlar</li><li>SavingsChart.cs · çizgi ve sütun</li></ul></li>
       <li>Engine.cs<ul>
         <li>Measure · Compress · Decompress</li><li>Suggest: adaylar ve tahmin</li>
-        <li>Worth: dosya denenmeye değer mi</li><li>IsProtected: korunan yollar</li>
+        <li>Worth · sıkıştırmaya uygunluk</li><li>Media · iki yönlü atlama</li>
         <li>Run: paralel, iptal edilebilir</li></ul></li>
       <li>Native.cs<ul>
         <li>WofSetFileDataLocation</li><li>FSCTL_DELETE_EXTERNAL_BACKING</li>
         <li>GetCompressedFileSizeW</li><li>AppUserModelID</li></ul></li>
       <li>Store.cs<ul>
-        <li>Memory: memory.json</li><li>HistoryEntry: geçmiş satırı</li>
-        <li>RunReport: rapor dosyası</li><li>Fmt: bayt, yüzde, süre</li></ul></li>
+        <li>Memory · işlem kayıtları</li><li>HistoryEntry · geçmiş satırı</li><li>SpaceReview · alan değişimi</li>
+        <li>RunReport · rapor ve doğrulama</li><li>Fmt · boyut ve süre</li></ul></li>
       <li>DiskPanel.cs<ul>
         <li>Sürücü başına doluluk çubuğu</li></ul></li>
-      <li>tests · tools<ul>
-        <li>Test-Engine.ps1: motor ve pencere</li><li>Scan.ps1: penceresiz tarama</li>
-        <li>Make-Icon.ps1: küpü çizer</li></ul></li>
+      <li>Ortak dosyalar<ul>
+        <li>Protection.cs · yollar ve kimlikler</li><li>Profile.cs · kilit ve koruma kopyası</li>
+        <li>SelectionPreview.cs · seçim ve kazanç</li><li>Recompress.cs · haftalık adaylar</li>
+        <li>Update.cs · GitHub paketi</li><li>UpdateReceipt.cs · açılış onayı ve yedek</li></ul></li>
+      <li>macOS ve Linux<ul>
+        <li>MainWindow.cs · Avalonia</li><li>MacNative.cs · APFS</li><li>LinuxNative.cs · Btrfs</li>
+        <li>Unix.cs · dosya değişimi</li><li>RecoveryJournal.cs · kurtarma</li><li>PackageSwap.cs · uygulama güncellemesi</li></ul></li>
+      <li>Test ve paketleme<ul>
+        <li>Test-Engine.ps1 · motor ve pencere</li><li>Test-WindowsUi.ps1 · yerleşim</li>
+        <li>tests/Protection · koruma kontrolleri</li><li>tests/Ui · paket ve dosya denemeleri</li><li>package_release.py · beş arşiv</li></ul></li>
     </ul>
     <figcaption>Zihin haritası 2 — kaynak dosyaları ve içlerindeki başlıca parçalar.</figcaption>
   </figure>
@@ -512,7 +794,13 @@ C:\Örnek\Dokunma</div>
 
 <section id="veri">
   <h2>Hafıza</h2>
-  <p class="lead">Uygulamanın yazdığı tek yer: exe'nin yanındaki <code>RomRedux-Data\&lt;bilgisayar adı&gt;\</code> klasörü: içinde <code>memory.json</code> ve <code>reports\</code>. Her bilgisayarın klasörü ayrıdır, aynı kopya birkaç bilgisayarda açılsa da karışmaz; hepsi o bilgisayara aittir ve depoya girmez.</p>
+  <p class="note"><b>Ölçüm özetleri</b> Yerel profilde en fazla 512 hedef için yedi günlük özet saklanır. Alt dosyaların listesi ve örnek içerikleri kaydedilmez. Korunanlar’ı değiştirdiğinde özetler temizlenir. Grafik ayrı olarak sakladığın işlem geçmişine dayanır. Geçmişten bir kayıt sildiğinde kazanç grafiği de güncellenir.</p>
+  <p class="lead">Windows'ta taşınabilir kopyanın yanında her bilgisayara ayrı <code>RomRedux-Data\&lt;bilgisayar adı&gt;\</code> klasörü açılır. macOS'ta <code>~/Library/Application Support/RomRedux/</code>, Linux'ta <code>~/.local/share/RomRedux/</code> kullanılır. Hedefler, geçmiş ve Korunanlar <code>memory.json</code> dosyasında, raporlar <code>reports</code> klasöründe kalır.</p>
+  <div class="cards">
+    <article class="card" style="--c: var(--b1)"><h3>Korumayı yedekle</h3><p><code>memory.json.protection.json</code> korunan yolları ve klasör kimliklerini saklar. Tüm ayarların, hedeflerin ve geçmişin için uygulamayı kapatıp profil klasörünün tamamını yedekle.</p></article>
+    <article class="card" style="--c: var(--b2)"><h3>Kayıt yarım kalırsa</h3><p><code>memory.json.lock</code> eşzamanlı işlemleri ve yarım kalan değişiklikleri izler. Kilit dosyasını elle silme. Disk yazmaya kapalıysa son seçimin kaybolabilir. Başarıyı görmeden pencereyi kapatma.</p></article>
+    <article class="card" style="--c: var(--b4)"><h3>Listeyi kontrol et</h3><p>Hasarlı ayarın <code>.bad</code> kopyası saklanır. Önceki kopya korunur. Ayrı kopyadan getirilen dışlamaları denetle ve eksik klasörleri ekledikten sonra onayla.</p></article>
+  </div>
   <figure class="mm-wrap">
     <ul class="mm" data-root="Hafıza">
       <li>Nerede<ul>
@@ -523,17 +811,18 @@ C:\Örnek\Dokunma</div>
       <li>memory.json<ul>
         <li>Algorithm: seçili yöntem</li><li>Targets: Sıkıştır listesi</li>
         <li>Excluded: Korunanlar</li><li>History: işlem satırları</li>
-        <li>ScanDate, Suggestions: son tarama</li></ul></li>
+        <li>MeasureOnStartup · açılış ayarı</li><li>Measurements · önceki ölçümler</li>
+        <li>ScanDate, Suggestions · son tarama</li><li>ReportProofs · rapor doğrulama</li></ul></li>
       <li>History satırı<ul>
         <li>When, Action, Path, Algorithm</li><li>Before, After (bayt)</li>
-        <li>Files, Changed, Skipped, Failed</li><li>Seconds, Cancelled</li>
+        <li>Files, Changed, Skipped, Failed</li><li>LogicalBytes, PackedFiles, Scope</li><li>Seconds, Cancelled</li>
         <li>Run: işlemin ve raporun adı</li></ul></li>
       <li>reports\&lt;işlem&gt;.txt<ul>
         <li>admin: yönetici miydi</li><li>free: boş alan, önce ve sonra</li>
         <li>target: hedef klasör</li><li>fail: sebep ve dosya</li></ul></li>
       <li>Kurallar<ul>
         <li>Depoya girmez</li><li>Bozuksa .bad olarak saklanır</li>
-        <li>Uygulama açıkken elle yazılmaz</li><li>Rapor yalnızca açılınca okunur</li></ul></li>
+        <li>Uygulama açıkken elle yazılmaz</li><li>Silmeden önce kimlik ve özet denetlenir</li></ul></li>
     </ul>
     <figcaption>Zihin haritası 3 — uygulamanın hatırladıkları.</figcaption>
   </figure>
@@ -541,17 +830,21 @@ C:\Örnek\Dokunma</div>
 
 <section id="kurallar">
   <h2>Değişmeyen kurallar</h2>
-  <p class="lead">Kod değişse de bunlar değişmez; her biri bir testle ya da açık bir istekle korunur.</p>
+  <p class="lead">RomRedux seçimden kurtarmaya kadar dosya kimliğini, erişim durumunu ve kullanılabilir alanı denetler.</p>
   <ol class="rules">
     <li><b>İçerik değişmez</b>Sıkıştırılan dosya bayt bayt aynı okunur.</li>
-    <li><b>Korunana girilmez</b>Windows, WindowsApps ve senin listen; ölçmede, taramada, sıkıştırmada.</li>
-    <li><b>Video ve müzik yok</b>Sıkıştırılmamış ses de dahil; liste <a href="#turler">Dosya türleri</a>nde.</li>
-    <li><b>Bulut ve bağlantı yok</b>İndirilmemiş dosya okunmaz, bağlantı izlenmez.</li>
+    <li><b>Korunan yollar atlanır</b>Klasör kimliği, üst dizinler ve bağlantılar da denetlenir. Önizleme, öneriler ve haftalık görev aynı kurala uyar.</li>
+    <li><b>Güncel ayarla çalışılır</b>Başka bir pencere kayıt yaptıysa eski oturum korumayı değiştiremez. Hasarlı ayarlar için onay gerekir.</li>
+    <li><b>Rapor doğrulanır</b>Geçmiş temizliği öncesi klasör ve dosya kimlikleri, bağlantı sayısı ve içerik özeti kontrol edilir. Belirsiz dosyalar kalır.</li>
+    <li><b>Medya iki yönde de atlanır</b>Sıkıştırma ve geri açma <a href="#turler">aynı uzantı listesini</a> kullanır.</li>
+    <li><b>Çevrimdışı dosyalar atlanır</b>Bağlantılı hedefler işlenmez. Windows’ta gizli veya salt okunur işareti sıkıştırmayı tek başına engellemez.</li>
     <li><b>Tarama yalnızca okur</b>Hiçbir dosyayı değiştirmez.</li>
-    <li><b>Durdur güvenlidir</b>Her dosya ya bitmiştir ya dokunulmamıştır.</li>
-    <li><b>Yer yoksa geri açılmaz</b>Gereken yer ve 512 MB pay aranır.</li>
-    <li><b>Veri exe'nin yanında kalır</b>Hafıza ve raporlar uygulamanın klasöründe (flash'taysa flash'ta) durur, depoya girmez; uygulama internete yalnızca GitHub'daki son sürüme bakmak ve onayla güncellemeyi indirmek için çıkar.</li>
-    <li><b>Doğrulanmayan güncelleme kurulmaz</b>İnen paket GitHub'ın verdiği SHA-256 özetiyle tutmazsa hiçbir dosyaya dokunulmaz. Yazılamayan klasörde ya da geliştirici derlemesinde indirme sayfası açılır.</li>
+    <li><b>Kuyruktaki dosya yeniden kontrol edilir</b>Dosya değişirse o dosya için işlem durur. Aynı boyda yeni bir dosya da yeniden ölçülmelidir.</li>
+    <li><b>Açık dosya beklenir</b>100, 200, 400 ve 800 ms arayla yeniden kontrol edilir. Toplam bekleme en fazla 1,5 saniyedir. Dosya değişirse işlem durur.</li>
+    <li><b>Boş alan önce denetlenir</b>Mac ve Linux’ta geri açma için aynı anda gereken tam kopyalar ve 512 MiB ek alan hesaba katılır. Windows’ta WOF dosyayı yerinde işler.</li>
+    <li><b>Çakışan düzenlemeler saklanır</b>Mac ve Linux’ta iki dosyanın kimlikleri ve doğrulanmış içerik özeti kaydedilir. Hangi sürümün korunacağı belirsizse iki kopya da kalır.</li>
+    <li><b>Güncelleme doğrulanır</b>GitHub'daki paket boyutu ve SHA-256 özeti uyuşmazsa uygulama kurulumu durdurur. Hedef listesi, geçmiş ve Korunanlar bilgisayarında kalır.</li>
+    <li><b>Önceki uygulama korunur</b>Güncelleyici yeni sürümün açıldığını doğrulayana kadar önceki sürümü saklar. Kesinti sonrası yedeği otomatik temizlemeden önce yeniden denetler.</li>
   </ol>
 </section>
 
@@ -565,7 +858,7 @@ C:\Örnek\Dokunma</div>
     <li class="day"><time datetime="2026-11-16">16 Kasım 2026</time></li>
     <li><h3>Öneriler ve tarama</h3><p>Bilgisayarı tarar, kazancı tahmin eder; simge piksel bir küp olur.</p></li>
     <li><h3>Karar sütunu</h3><p>Okunmayan notlar yerine "Uygun · Kısmen · Önerilmez"; sıralama, toplu seçim, toplam.</p></li>
-    <li><h3>Video ve müzik</h3><p>Hiç dokunulmayanlar listesine alınır.</p></li>
+    <li><h3>Video ve müzik</h3><p>Bilinen medya uzantıları işlem dışında tutulur.</p></li>
     <li><h3>İlk büyük kullanım</h3><p>Onlarca klasör pencereden sıkıştırılır; yönetici olmadan çalışmanın bedeli görülür.</p></li>
     <li><h3>Görev çubuğu simgesi</h3><p>Uygulamaya kendi kimliği verilir, küp görev çubuğunda da görünür.</p></li>
     <li><h3>Raporlar</h3><p>Hafıza açılıp kapanan bir ağaç olur; her işlemin raporu, son sıkıştırma tarihi.</p></li>
@@ -578,11 +871,14 @@ C:\Örnek\Dokunma</div>
     <li><h3>Taşınabilir kopya</h3><p>Flash bellekte taşınan tek kopyada her bilgisayarın listesi, geçmişi ve raporları ayrı tutulur: <code>RomRedux-Data\&lt;bilgisayar adı&gt;\</code>. Eski hafıza onu ilk açan bilgisayarın klasörüne geçer. Sürüm 0.3.0.</p></li>
     <li class="day"><time datetime="2026-12-14">14 Aralık 2026</time></li>
     <li><h3>Dosya türleri ve Mac/Linux denemesi</h3><p>Hangi uzantıların atlandığı bu sayfaya girer. Pencere GitHub'ın macOS ve Ubuntu makinelerinde açılır; tablolar ve Yöntem kutusu sığacak hâle gelir. Sürüm 0.3.1.</p></li>
-    <li><h3>Geçmişi temizle</h3><p>Bütün kayıtlar ve raporlar tek düğmeyle silinir; liste, Korunanlar ve dosyalar kalır. Sürüm 0.3.2.</p></li>
+    <li><h3>Geçmişi temizle</h3><p>0.3.2 ile gelen geçmiş temizliği, 0.6.2’de yalnızca doğrulanmış raporları kaldırır.</p></li>
     <li><h3>Kendini günceller</h3><p>Açılışta GitHub'daki son sürüme bakar, sorar, paketi özetle denetleyip yerine koyar ve yeniden açılır. Depo herkese açık olur; bu sayfa Vercel'de yayımlanır. Sürüm 0.4.0'dan beri.</p></li>
     <li class="day"><time datetime="2026-12-15">15 Aralık 2026</time></li>
     <li><h3>Sekiz dil</h3><p>Pencere Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca, Lehçe ve Portekizce; sayı ve tarih biçimi dile göre.</p></li>
-    <li><h3>Gevşeyenler</h3><p>Güncellenen oyunların sıkışmamış dosyaları bulunur, tek düğmeyle ya da haftada bir kendiliğinden yeniden sıkıştırılır. Güncellemeye bakılamazsa sebebi söylenir; güncelleme açılıştaki kendi kendini sıkıştırmayı bekler.</p></li>
+    <li><h3>Yeniden sıkıştırma</h3><p>Yeni veya güncellenen dosyalar ile daha önce atlananların uygun olanlarını elle ya da haftalık olarak tekrar işleyebilirsin.</p></li>
+    <li class="day"><time datetime="2026-12-19">19 Aralık 2026</time></li>
+    <li><h3>Ölçüm ve kazanç grafikleri</h3><p>Değişmeyen hedefler için tahmin yeniden kullanılabiliyor. Açılış ölçümü isteğe bağlı. İki tema, ilerleme bilgisi ve Hafıza grafikleri beş ortamda sınandı.</p></li>
+    <li><h3>0.6.2 hazırlandı</h3><p>Toplam boyut ve tahmini kazanç işlem düğmelerine taşındı. Hafıza sekmesinde alan değişimi ve hedef filtresi eklendi. <a href="#yedi-duzeltme">Yedi koruma sorunu</a> düzeltildi. İki Mac arşivi ad hoc imzalı. <a href="#mac-gecis">0.6.1’den geçiş</a> bir kez elle yapılacak. İlk Mac açılışı bekliyor. <a href="#sonuclar">Sonuçları incele</a>.</p></li>
   </ol>
 </section>
 
@@ -590,6 +886,7 @@ C:\Örnek\Dokunma</div>
   <h2>Belgeler</h2>
   <p class="lead">Bu sayfa özet içindir. Ayrıntı aynı klasördeki dosyalardadır.</p>
   <div class="cards docs">
+    <a class="card" href="RomRedux-Guide.html"><b>Kullanıcı kılavuzu</b><p>Sekiz dilde kurulum ve kullanım. Tek dosya olarak paylaşılabilir.</p></a>
     <a class="card" href="README.tr.md"><b>README.tr.md</b><p>Kurulum, kullanım, kurallar, dosyalar, derleme.</p></a>
     <a class="card" href="PROMPT.md"><b>PROMPT.md</b><p>Projeyi tek promptla yeniden kurdurmak için şartname.</p></a>
     <a class="card" href="HANDOVER.md"><b>HANDOVER.md</b><p>Projeye ilk kez bakan bir yapay zekâ için: mimari, kurallar, tuzaklar.</p></a>
@@ -601,7 +898,7 @@ C:\Örnek\Dokunma</div>
 
 </main>
 
-<footer><div class="wrap">RomRedux 0.6.1 · Bu sayfa tek dosyadır ve internet istemez.</div></footer>
+<footer><div class="wrap">RomRedux 0.6.2 · Bu sayfa çevrimdışı okunabilir. İndirme bağlantısı GitHub'daki son yayımlanan sürümü açar.</div></footer>
 
 <noscript><p style="text-align:center">Zihin haritaları ve simge çizimi için JavaScript gerekir; haritaların içeriği yukarıda liste olarak durur.</p></noscript>
 
@@ -694,6 +991,321 @@ C:\Örnek\Dokunma</div>
       });
     });
   });
+
+  // A local illustration with three sample files. The fourth row selects the first file again.
+  var demo = function (id) { return document.getElementById('demo-' + id); };
+  demo('find').addEventListener('input', function () {
+    var count = 0, filter = this.value.trim().toLocaleLowerCase('tr-TR');
+    demo('targets').querySelectorAll('li').forEach(function (item) {
+      item.hidden = !item.querySelector('b').textContent.toLocaleLowerCase('tr-TR').includes(filter);
+      if (!item.hidden) count++;
+    });
+    demo('found').textContent = count ? count + ' hedef' : 'Eşleşen hedef yok.';
+  });
+  var demoRows = Array.from(demo('rows').tBodies[0].rows);
+  var sample = [{size:6144, gain:6080}, {size:4096, gain:4060}, {size:1024, gain:32}];
+  var disks = document.getElementById('demo-disks');
+  var systemDisk = disks.children[0], sampleDisk = disks.children[1];
+  function selection() {
+    var shown = demoRows.filter(function (row) { return !row.hidden; });
+    var marked = shown.filter(function (row) { return row.querySelector('input').checked; });
+    var keys = new Set(marked.map(function (row) { return Number(row.dataset.key); }));
+    return {shown:shown, count:marked.length, files:Array.from(keys, function (n) { return sample[n]; })};
+  }
+  function fmtSample(kib) {
+    if (!kib) return '0 B';
+    return kib < 1024 ? kib + ' KB' : (kib/1024).toFixed(1).replace('.', ',') + ' MB';
+  }
+  function showDemo(note) {
+    var picked = selection();
+    var files = picked.files;
+    var active = picked.shown.length > 0;
+    demo('empty').hidden = active;
+    demo('active').hidden = !active;
+    var first = files.length ? sampleDisk : systemDisk;
+    if (disks.firstElementChild !== first) disks.prepend(first);
+    win.querySelector('.strip').hidden = !active;
+    Array.from(demo('active').querySelectorAll('[data-add]')).forEach(function (b) {
+      b.disabled = !demoRows[b.dataset.add === 'file' ? 3 : 0].hidden;
+    });
+    function sum(fn) { return files.reduce(function (a,f) { return a + fn(f); },0); }
+    demo('count').textContent = picked.count + ' / ' + picked.shown.length;
+    demo('size').textContent = files.length ? fmtSample(sum(function(f){return f.size;})) : '–';
+    demo('gain').textContent = files.length ? '≈ ' + fmtSample(sum(function(f){return f.packed ? 0 : f.gain;})) : '–';
+    var linux = win.dataset.os === 'linux';
+    var previous = files.some(function(f) {return f.historical;});
+    if (files.some(function(f) {return f.pending;})) {
+      demo('size').textContent = '–';
+      demo('gain').textContent = 'Ölç ile güncelle';
+    }
+    demo('reading').textContent = previous ? 'Önceki ölçümler gösteriliyor. Değişiklikleri denetlemek için Ölç’e bas.' :
+      demo('auto').checked ? 'Açılışta kayıtlı hedefler denetlenecek.' : 'Açılışta otomatik ölçüm kapalı.';
+    picked.shown.forEach(function (row) {
+      var f = sample[Number(row.dataset.key)];
+      row.cells[2].textContent = linux && !f.packed ? '–' : (linux ? '≈ ' : '') + fmtSample(f.size - (f.packed ? f.gain : 0));
+      row.cells[3].textContent = f.packed ? (linux ? '≈ ' : '') + fmtSample(f.gain) : '–';
+      row.cells[4].textContent = f.historical ? 'Son ölçüm · 19.12.2026 10:30' : f.packed ? 'Sıkıştırıldı' : f.restored ? 'Geri açıldı' : 'Sıkıştırılmamış';
+      if (f.pending) {
+        row.cells[1].textContent = row.cells[2].textContent = row.cells[3].textContent = '–';
+        row.cells[4].textContent = 'Ölçülmedi';
+      } else row.cells[1].textContent = fmtSample(f.size);
+    });
+    demo('measure').disabled = files.length === 0;
+    demo('compress').disabled = !files.some(function (f) { return !f.packed; });
+    demo('restore').disabled = !files.some(function (f) { return f.packed; });
+    var nested = picked.count > files.length;
+    var hint = nested ? 'Oyunlar içindeki örnek.bin, ana klasörle birlikte yalnızca bir kez sayıldı.' :
+      !files.length ? 'Hesaplamak için bir satırı işaretle.' :
+      demoRows[3].hidden ? 'Dosya ekle ile Oyunlar içindeki örneği ayrı bir satırda seçebilirsin.' :
+      demoRows[0].hidden ? 'Klasör ekle ile aynı dosyayı içeren Oyunlar klasörünü de seçebilirsin.' :
+      'Toplama yalnızca işaretli satırlar katılır.';
+    demo('status').textContent = note ? note + ' ' + hint : hint;
+  }
+  win.querySelectorAll('[data-add]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var indices = button.dataset.add === 'file' ? [3] : [0,1,2];
+      indices.forEach(function (i) {
+        demoRows[i].hidden = false;
+        var added = sample[Number(demoRows[i].dataset.key)];
+        added.cached = true;
+        added.historical = added.pending = false;
+        demoRows[i].querySelector('input').checked = i !== 2;
+      });
+      showDemo();
+      demoRows[indices[0]].querySelector('input').focus({preventScroll:true});
+    });
+  });
+  demo('rows').addEventListener('change', function () { showDemo(); });
+  demo('clear').addEventListener('click', function () {
+    demoRows.forEach(function (r) { r.hidden = true; r.querySelector('input').checked = false; });
+    sample.forEach(function (f) { f.restored = f.packed = f.historical = f.cached = f.pending = false; });
+    demo('auto').checked = false;
+    history.length = initialCount;
+    paused = false;
+    demo('percent').value = '60';
+    paintTime();
+    refreshGraph();
+    showDemo();
+    demo('empty').querySelector('button').focus({preventScroll:true});
+  });
+  demo('measure').addEventListener('click', function () {
+    var reused = selection().files.filter(function (f) {return f.cached;}).length;
+    selection().files.forEach(function(f) { f.cached = true; f.historical = f.pending = false; });
+    showDemo('Ölçüm tamamlandı. ' + (reused ? reused + ' hedefte değişiklik yok, önceki tahmin kullanıldı.' : 'Örnekler yeniden ölçüldü.'));
+  });
+  demo('compress').addEventListener('click', function () {
+    recordExample(false);
+    showDemo('Sıkıştırma örneği tamamlandı. Dosya boyutu aynı kaldı, diskteki alan azaldı.');
+  });
+  demo('restore').addEventListener('click', function () {
+    recordExample(true);
+    showDemo('Geri açma örneği tamamlandı. Kazanç tahmini yenilendi.');
+  });
+  // Everything below uses fixed example data. Never load a local profile.
+  demo('auto').addEventListener('change', function () {
+    showDemo(this.checked ? 'Örneği yeniden açtığında kayıtlı satırlar denetlenecek.' :
+      'Örneği yeniden açtığında önceki ölçümler gösterilecek.');
+  });
+  demo('reopen').addEventListener('click', function () {
+    var automatic = demo('auto').checked;
+    demoRows.forEach(function (row) {
+      if (row.hidden) return;
+      row.querySelector('input').checked = true;
+      var f = sample[Number(row.dataset.key)];
+      f.historical = !automatic && f.cached;
+      f.pending = !automatic && !f.cached;
+    });
+    if (automatic) {
+      sample.forEach(function (f) { f.cached = true; });
+      showDemo('Açılış ölçümü tamamlandı. Koruma listesi ve dosya bilgileri denetlendi.');
+    } else showDemo('Ölçüm başlamadı. Eski değerleri kontrol etmek için Ölç’e bas.');
+  });
+  var paused = false;
+  function paintTime() {
+    var percent = Number(demo('percent').value), done = percent === 100;
+    var state = paused ? 'Duraklatıldı' : done ? 'Bitti' : 'Sıkıştırılıyor';
+    var eta = !paused && !done && percent >= 2 ? ' · kalan ≈ ' + (100 - percent) + ' sn' : '';
+    var speed = !paused && !done && percent > 0 ? ' · 102,4 MB/sn' : '';
+    demo('progress').textContent = state + ' · %' + percent + ' · geçen ' + percent + ' sn' + eta + ' · ' +
+      (percent / 10).toFixed(2).replace('.', ',') + ' / 10,00 GB · ' + Math.floor(12.5 * percent).toLocaleString('tr-TR') +
+      ' / 1.250 dosya' + speed;
+    demo('percent').disabled = paused;
+    demo('pause').disabled = done;
+    demo('pause').textContent = paused ? 'Devam et' : 'Duraklat';
+    demo('pause').setAttribute('aria-pressed', String(paused));
+    demo('file').hidden = done || paused;
+  }
+  demo('percent').addEventListener('input', paintTime);
+  demo('pause').addEventListener('click', function () { paused = !paused; paintTime(); });
+  paintTime();
+
+  // A fixed reference date keeps the offline example reproducible. Values are in KiB.
+  var dayMs = 86400000, today = Date.UTC(2026, 11, 19);
+  var history = [{ago:33, change:Math.round(12.3 * 1048576)}];
+  [412,-128,286,302,-205,680,110,-360,512,291,-103,398].forEach(function (n, i) {
+    history.push({ago:11-i, change:n*1024});
+  });
+  var initialCount = history.length;
+  var chart = demo('chart'), points = [], selectedPoint = -1;
+  var chartLeft = 83, chartStep = 1, chartWidth = 0;
+  function shortDate(ago) {
+    var value = new Date(today - ago * dayMs);
+    return String(value.getUTCDate()).padStart(2,'0') + '.' + String(value.getUTCMonth()+1).padStart(2,'0') + '.' + value.getUTCFullYear();
+  }
+  function chartAmount(kib, signed) {
+    var abs = Math.abs(kib);
+    var magnitude = abs >= 1048576 ? (abs / 1048576).toFixed(2).replace('.', ',') + ' GB' : fmtSample(abs);
+    return (signed && win.dataset.os === 'linux' ? '≈ ' : '') +
+      (kib < 0 ? '−' : signed && kib > 0 ? '+' : '') + magnitude;
+  }
+  function refreshGraph() {
+    var range = Number(demo('period').value) || history[0].ago + 1;
+    var step = Math.ceil(range / 45), total = 0, running = 0;
+    var bars = demo('mode').value === 'delta';
+    points = [];
+    selectedPoint = -1;
+    for (var i = 0; i < range; i += step) {
+      var oldest = range - 1 - i, newest = Math.max(0, oldest - step + 1);
+      points.push({label:shortDate(oldest) + (oldest === newest ? '' : ' – ' + shortDate(newest)), value:0});
+    }
+    history.forEach(function (item) {
+      total += item.change;
+      if (item.ago < range) points[Math.floor((range - 1 - item.ago) / step)].value += item.change;
+    });
+    points.forEach(function (point) { running += point.value; if (!bars) point.value = running; });
+    demo('history-total').textContent = 'Örnek işlem geçmişi · ' + history.length + ' işlem · ' + chartAmount(total, true);
+    demo('log').replaceChildren();
+    history.slice(1).reverse().forEach(function (event) {
+      var row = document.createElement('li'), amount = document.createElement('b');
+      amount.textContent = chartAmount(event.change, true);
+      if (event.change < 0) amount.className = 'loss';
+      row.append(shortDate(event.ago) + ' · ' + (event.change < 0 ? 'Geri açma' : 'Sıkıştırma') + ' · ', amount);
+      demo('log').appendChild(row);
+    });
+    chart.setAttribute('aria-valuemax', String(points.length));
+    chart.dataset.total = String(running);
+    chart.dataset.period = String(range);
+    drawGraph();
+  }
+  function drawGraph() {
+    var w = chart.clientWidth || 780, height = 192, base = height - 33, top = 19;
+    var bars = demo('mode').value === 'delta';
+    chartWidth = w;
+    chart.replaceChildren();
+    chart.setAttribute('viewBox', '0 0 ' + w + ' ' + height);
+    var values = points.map(function (p) {return p.value;});
+    var hi = Math.max(0, ...values), lo = Math.min(0, ...values);
+    chartLeft = w < 360 ? 69 : 83;
+    var right = w - 13;
+    chartStep = Math.max(1, (right-chartLeft)/points.length);
+    function x(i) { return chartLeft + chartStep*(i+.5); }
+    function y(n) { return hi === lo ? (base+top)/2 : top + (hi-n)*(base-top)/(hi-lo); }
+    function label(text, left, y, align) {
+      el('text', {x:left, y:y, 'text-anchor':align}, chart).textContent = text;
+    }
+    function line(x1, y1, x2, y2, color) {
+      el('line',{x1:x1,y1:y1,x2:x2,y2:y2,stroke:color,'stroke-width':1},chart);
+    }
+    var axis = hi === lo ? [0] : [hi,lo];
+    if (hi && lo && Math.min(Math.abs(y(hi)-y(0)), Math.abs(y(lo)-y(0))) > 18) axis.push(0);
+    axis.forEach(function(n) {
+      line(chartLeft,y(n),right,y(n),'var(--line)');
+      label(chartAmount(n,false),chartLeft-7,y(n)+4,'end');
+    });
+    line(chartLeft,y(0),right,y(0),'var(--muted)');
+    if (bars) {
+      var width = Math.min(32,chartStep*.66);
+      points.forEach(function (p, i) {
+        if (p.value === 0) return;
+        el('rect',{x:x(i)-width/2,y:Math.min(y(p.value),y(0)),width:width,height:Math.max(1,Math.abs(y(p.value)-y(0))),
+          fill:p.value>0?'var(--ok)':'var(--warn)',rx:2,'data-sign':p.value>0?'gain':'loss'},chart);
+      });
+    } else {
+      var coords = values.map(function(n,i){return x(i)+','+y(n);}).join(' ');
+      el('polygon',{points:x(0)+','+y(0)+' '+coords+' '+x(values.length-1)+','+y(0),fill:'var(--accent)',opacity:.13},chart);
+      el('polyline',{points:coords,fill:'none',stroke:'var(--accent)','stroke-width':2.4,'stroke-linejoin':'round'},chart);
+      values.forEach(function(n,i){
+        if (values.length<=18 || i===values.length-1) el('circle',{cx:x(i),cy:y(n),r:i===values.length-1?4:3,fill:'var(--accent)'},chart);
+      });
+    }
+    label(points[0].label.slice(0,10),w<360?10:chartLeft,height-10,'start');
+    label(shortDate(0),right,height-10,'end');
+    var index = selectedPoint < 0 ? points.length-1 : selectedPoint;
+    var item = points[index], caption = item.label+'   '+chartAmount(item.value,true);
+    chart.setAttribute('aria-valuenow',String(index+1));
+    chart.setAttribute('aria-valuetext',caption);
+    if (selectedPoint>=0) {
+      line(x(index),top,x(index),base,'var(--muted)');
+      el('circle',{cx:x(index),cy:y(item.value),r:5,fill:'var(--accent)',stroke:'var(--surface)','stroke-width':1.5},chart);
+    }
+    demo('chart-caption').textContent = selectedPoint>=0 ? caption : 'Net kazanç  ' + chartAmount(Number(chart.dataset.total),true);
+  }
+  function focusPoint(index) {
+    var next = Math.max(-1,Math.min(points.length-1,index));
+    if (next !== selectedPoint) { selectedPoint = next; drawGraph(); }
+  }
+  function pointAt(e) {
+    var left = e.clientX - chart.getBoundingClientRect().left;
+    focusPoint(left<chartLeft || left>chartWidth-13 ? -1 : Math.floor((left-chartLeft)/chartStep));
+  }
+  chart.addEventListener('pointermove',pointAt);
+  chart.addEventListener('pointerdown',pointAt);
+  chart.addEventListener('pointerleave',function(e) {if (e.pointerType !== 'touch') focusPoint(-1);});
+  chart.addEventListener('blur',function(){focusPoint(-1);});
+  chart.addEventListener('keydown', function(e) {
+    var last = points.length - 1;
+    var pick = {Home:0,End:last,ArrowLeft:selectedPoint<0?last:Math.max(0,selectedPoint-1),
+      ArrowRight:selectedPoint+1,ArrowDown:selectedPoint<0?last:Math.max(0,selectedPoint-1),
+      ArrowUp:selectedPoint+1,Escape:-1};
+    if (Object.hasOwn(pick,e.key)) { e.preventDefault(); focusPoint(pick[e.key]); }
+  });
+  demo('period').addEventListener('change',refreshGraph);
+  demo('mode').addEventListener('change',refreshGraph);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(function () { if (chart.clientWidth && chart.clientWidth!==chartWidth) drawGraph(); }).observe(chart);
+  }
+  document.getElementById('t2').addEventListener('click',drawGraph);
+  window.addEventListener('resize',function () {if (chart.clientWidth) drawGraph();});
+  function recordExample(open) {
+    var delta = 0;
+    selection().files.forEach(function (f) {
+      f.pending = false;
+      if (Boolean(f.packed) !== open) return;
+      delta += (open ? -1 : 1)*f.gain;
+      f.packed = !open;
+      f.restored = open;
+      f.cached = f.historical = false;
+    });
+    if (delta) history.push({ago:0,change:delta});
+    refreshGraph();
+  }
+  refreshGraph();
+  osButtons.forEach(function (button) { button.addEventListener('click', function () { showDemo(); refreshGraph(); }); });
+  showDemo();
+
+  // The checked-in guide and the public site also work without any local test artifacts.
+  if (location.protocol === 'file:') {
+    var folder = 'cross/bin/Release/RomRedux-0.6.2';
+    var proof = folder + '-Testler/';
+    var preview = new Image();
+    preview.onload = function () {
+      var links = document.getElementById('local-test-links');
+      [
+        [folder + '-Koruma/KorumaDenetimi.html', 'Koruma denetimi'],
+        [proof + 'Sonuclar.html', 'Yerel paketler ve ekranlar'],
+        [folder + '-Alan/AlanAnalizi.html', 'Yerel alan analizi ve karşılaştırma'],
+        [proof + 'mac-imza.json', 'Mac imza ve CMS kaydı'],
+        [folder + '/SHA256SUMS.txt', 'Paket özetleri']
+      ].forEach(function (item) {
+        var link = document.createElement('a');
+        link.href = item[0];
+        link.textContent = item[1];
+        links.appendChild(link);
+      });
+      links.hidden = false;
+    };
+    preview.src = proof + 'win-x64/light/01-start.png';
+  }
 
   // Mind maps: each nested list is drawn as a two-sided tree; the list stays below as text.
   var ctx = document.createElement('canvas').getContext('2d');

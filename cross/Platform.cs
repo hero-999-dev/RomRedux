@@ -107,6 +107,7 @@ static class Platform
     {
         try
         {
+            if (engine.IsProtected(path)) return L.T("Bu yol Korunanlar listesinde.");
 #if MAC
             string format = new DriveInfo(Native.VolumeOf(path)).DriveFormat;
             if (!format.Equals("apfs", StringComparison.OrdinalIgnoreCase))
@@ -125,36 +126,39 @@ static class Platform
         {
             return L.T("Disk okunamadı.");
         }
-        return engine.IsProtected(path) ? L.T("Bu yol Korunanlar listesinde.") : null;
+        return null;
     }
 
     /// <summary>Cleans away what a run cut short by a crash left beside the files.</summary>
-    public static List<string> Recover()
+    public static List<string> Recover(Engine? protection = null)
     {
 #if MAC || LINUX
-        return Native.Recover();
+        return Native.Recover(protection);
 #else
         return [];
 #endif
     }
 
     /// <summary>The disks the top of the window shows: name, size, free space.</summary>
-    public static List<(string Name, long Total, long Free)> Disks()
+    public static List<(string Name, long Total, long Free)> Disks(string[] preferred)
     {
         var rows = new List<(string Name, long Total, long Free)>();
         var seen = new HashSet<(long, long)>();
-        foreach (DriveInfo drive in DriveInfo.GetDrives())
+        foreach (DriveInfo drive in DriveInfo.GetDrives().OrderBy(d => SelectionPreview.Rank(d.Name, preferred)))
         {
             try
             {
-                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable) || !drive.IsReady || drive.TotalSize < 1L << 30) continue;
+                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable) || !drive.IsReady ||
+                    (drive.TotalSize < 1L << 30 && !preferred.Contains(drive.Name, Paths))) continue;
                 string root = drive.RootDirectory.FullName;
 #if MAC
                 // The system's own volumes share the one container of the main disk.
-                if (root != "/" && !root.StartsWith("/Volumes/", StringComparison.Ordinal)) continue;
+                if (root != "/" && !root.StartsWith("/Volumes/", StringComparison.Ordinal) &&
+                    !preferred.Contains(drive.Name, Paths)) continue;
                 string name = root == "/" ? L.T("Ana disk") : Path.GetFileName(root.TrimEnd('/'));
 #elif LINUX
                 if (root.StartsWith("/boot", StringComparison.Ordinal) || root.StartsWith("/snap", StringComparison.Ordinal)
+                    || root.StartsWith("/usr/lib/modules/", StringComparison.Ordinal) || root.StartsWith("/mnt/wslg/", StringComparison.Ordinal)
                     || root.StartsWith("/run", StringComparison.Ordinal) && !root.StartsWith("/run/media", StringComparison.Ordinal)
                     || root.StartsWith("/var/lib/docker", StringComparison.Ordinal)) continue;
                 string name = root + "  " + drive.DriveFormat;

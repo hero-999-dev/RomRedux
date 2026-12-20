@@ -11,7 +11,7 @@ namespace RomRedux;
 // the kernel. So RomRedux never changes a file in place. It writes the compressed form into a new file beside it,
 // has the kernel read that back and compares it byte for byte with the original, and only then lets the two
 // change places in one step. See MAC.md.
-static class Native
+static partial class Native
 {
     // ---------------------------------------------------------------- what the engine asks
 
@@ -68,9 +68,14 @@ static class Native
 
     public static void Flush(string volume) { }
 
-    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length)
+    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
+        Inspect(path, length, out _);
+
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
     {
-        if (!Stat(path, out FileStat st)) return (length, false, true);
+        version = default;
+        if (!Stat(path, out FileStat st) || st.Size != length) return (length, false, true);
+        version = st.Version;
         var (allocated, ext) = Attributes(path);
         bool compressed = (st.Flags & UF_COMPRESSED) != 0;
         return (allocated >= 0 ? allocated : st.Blocks * 512, compressed, Untouchable(st, ext) != null);
@@ -89,17 +94,20 @@ static class Native
         return null;
     }
 
-    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm)
+    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null)
     {
         try
         {
             if (!Stat(path, out FileStat st)) return Unix.Outcome(Unix.Errno);
+            if (expected is { } queued && st.Version != queued)
+                return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             var (_, ext) = Attributes(path);
             if ((st.Flags & UF_COMPRESSED) != 0 || Untouchable(st, ext) != null || st.Size <= ClusterSize) return (Outcome.Skipped, null);
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
             if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             if (HasAttribute(path, ResourceForkName)) return (Outcome.Skipped, null);
-            return Rewrite(path, st, compress: true);
+            return Rewrite(path, st, compress: true, ct, protection);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -107,16 +115,19 @@ static class Native
         }
     }
 
-    internal static (Outcome, string?) DecompressFile(string path)
+    internal static (Outcome, string?) DecompressFile(string path, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null)
     {
         try
         {
             if (!Stat(path, out FileStat st)) return Unix.Outcome(Unix.Errno);
+            if (expected is { } queued && st.Version != queued)
+                return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             var (_, ext) = Attributes(path);
             if ((st.Flags & UF_COMPRESSED) == 0 || Untouchable(st, ext) != null) return (Outcome.Skipped, null);
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
             if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
-            return Rewrite(path, st, compress: false);
+            return Rewrite(path, st, compress: false, ct, protection);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -125,7 +136,9 @@ static class Native
     }
 
     /// <summary>Everything RomRedux has to say after a crash: what it cleaned away.</summary>
-    public static List<string> Recover() => Unix.Journal.Recover();
+    public static List<string> Recover(Engine? protection = null) => Unix.Journal.Recover(protection);
+
+    internal static int Exchange(string a, string b) => renamex_np(Unix.Z(a), Unix.Z(b), RENAME_SWAP);
 
     public static long SizeOnDisk(string path, long fallback) => Probe(path, fallback).OnDisk;
 
@@ -135,10 +148,12 @@ static class Native
     /// Writes the file's other form beside it, checks it, and lets the two change places.
     /// The original is never written to; until the change it stays exactly as it was.
     /// </summary>
-    static (Outcome, string?) Rewrite(string path, FileStat st, bool compress)
+    static (Outcome, string?) Rewrite(string path, FileStat st, bool compress, CancellationToken ct, Protection? protection)
     {
-        string temp = Unix.NewTemp(path);
-        bool keep = false;
+        using var lease = Unix.Journal.Enter();
+        if (!compress) Unix.CheckRoom(path, st.Size);
+        string temp = Unix.NewTemp(path, st, out FileStat cleanup);
+        bool exchanged = false;
         try
         {
             CopyAttributes(path, temp);
@@ -154,6 +169,7 @@ static class Native
                 from.CopyTo(to, 1 << 20);
             }
             if (!Stat(temp, out FileStat made)) throw new UnixError(Unix.Errno, "lstat");
+            if (!cleanup.SameFile(made)) return (Outcome.Failed, L.N("kullanımda"));
             Unix.SetOwner(temp, made, st);
             Unix.SetMode(temp, st.Mode);
             // Flags last but the times: once UF_COMPRESSED is set the kernel reads the file from its decmpfs form.
@@ -162,41 +178,71 @@ static class Native
             SetTimes(temp, st);
             Unix.Sync(temp);
 
-            if (!Stat(temp, out made) || ((made.Flags & UF_COMPRESSED) != 0) != compress) return (Outcome.Failed, L.N("doğrulanamadı"));
-            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (!Stat(temp, out made) || !cleanup.SameFile(made) || ((made.Flags & UF_COMPRESSED) != 0) != compress)
+                return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (!Unix.SameContent(path, temp, out string digest, ct)) return (Outcome.Failed, L.N("doğrulanamadı"));
             // From here RomRedux opens neither file again: every write the kernel reports is another program's.
             using var watch = Watcher.On(path, temp);
-            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, L.N("kullanımda"));
-            if (InUse(path)) return (Outcome.Failed, L.N("kullanımda"));
+            // This records intent, not completion. Recovery distinguishes the two by inode.
+            // A reader can arrive while we wait for the journal lock or flush it to disk.
+            ct.ThrowIfCancellationRequested();
+            Unix.Journal.Swapping(temp, path, made, st, digest);
+            var retry = new BusyRetry();
+            if (!ReadyToSwap(path, st, temp, made, watch, ref retry, ct)) return (Outcome.Failed, L.N("kullanımda"));
+            ct.ThrowIfCancellationRequested();
             watch.Poll();
-            if (watch.Original) return (Outcome.Failed, L.N("kullanımda"));
-
-            Unix.Journal.Swapping(temp, path);
-            Unix.Check(renamex_np(Unix.Z(temp), Unix.Z(path), RENAME_SWAP), "renamex_np");
-            // The original now sits under the copy's name. A program that wrote it, or opened it after the last
-            // look and still holds it, could write to it yet, so it takes its name back.
-            watch.Poll();
-            if (watch.Original || InUse(temp) || !Stat(temp, out FileStat old) || !st.Unchanged(old))
-            {
-                if (watch.Copy || InUse(path))
-                {
-                    // Both are in a program's hands: neither is given up. The journal settles them once no program holds the original.
-                    keep = true;
-                    return (Outcome.Failed, L.N("kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur"));
-                }
-                if (renamex_np(Unix.Z(temp), Unix.Z(path), RENAME_SWAP) != 0)
-                {
-                    keep = true;
-                    return (Outcome.Failed, L.NF("yazıldı, geri değiştirilemedi: {0}", temp));
-                }
-                return (Outcome.Failed, L.N("kullanımda"));
-            }
-            return (Outcome.Changed, null);
+            if (watch.Original || watch.Copy || (protection?.Denies(path) ?? !Engine.SafePath(path)) ||
+                !Stat(path, out FileStat source) || !st.Untouched(source) ||
+                !Stat(temp, out FileStat ready) || !made.Untouched(ready)) return (Outcome.Failed, L.N("kullanımda"));
+            Unix.Check(Exchange(temp, path), "renamex_np");
+            exchanged = true;
+            return Unix.CompleteSwap(path, st, temp, made, watch, ref retry, ct);
         }
         finally
         {
-            if (!keep) Unix.Delete(temp);
+            if (!exchanged) Unix.Delete(temp, cleanup);
         }
+    }
+
+    // Spotlight can acquire the original between the last reader check and the exchange.
+    // Wait only on a known holder, with both unchanged files present and watched. No second rewrite.
+    internal static bool ReleasedAfterSwap(string path, FileStat current, string temp, FileStat old, Watcher watch,
+        ref BusyRetry retry, CancellationToken ct)
+    {
+        while (true)
+        {
+            int holders = HolderBytes(temp);
+            if (holders <= 0) return holders == 0;
+            watch.Poll();
+            if (watch.Original || watch.Copy || !Engine.SafePath(path) || !Stat(path, out var visible) ||
+                !current.Untouched(visible) || !Stat(temp, out var prior) || !old.Untouched(prior)) return false;
+            // Cancellation ends the wait, never the checks needed to restore the original safely.
+            try { if (!retry.Wait(ct)) return false; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return false; }
+        }
+    }
+
+    /// <summary>A short-lived reader (for example Spotlight) can finish while both files stay under watch.
+    /// A write, a replacement, a metadata change or a failed check always ends the attempt.</summary>
+    static bool ReadyToSwap(string path, FileStat original, string temp, FileStat copy, Watcher watch,
+        ref BusyRetry retry, CancellationToken ct)
+    {
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!Engine.SafePath(path) || !StillSame(path, original) || !StillSame(temp, copy)) return false;
+            int copyHolders = HolderBytes(temp);
+            int holders = HolderBytes(path);
+            if (copyHolders < 0 || holders < 0 || !Engine.SafePath(path) ||
+                !StillSame(path, original) || !StillSame(temp, copy)) return false;
+            watch.Poll();
+            if (watch.Original || watch.Copy) return false;
+            if (holders == 0 && copyHolders == 0) return true;
+            if (!retry.Wait(ct)) return false;
+        }
+
+        static bool StillSame(string name, FileStat before) =>
+            Stat(name, out FileStat now) && before.Untouched(now);
     }
 
     const uint LzfseResource = 12, LzfseInline = 11;
@@ -381,12 +427,15 @@ static class Native
         Unix.Check(setattrlist(Unix.Z(path), &list, birth, 16, FSOPT_NOFOLLOW), "setattrlist");
     }
 
-    /// <summary>A program has the file open (as far as this user may see): changing it now could lose its writes.</summary>
-    static unsafe bool InUse(string path)
+    /// <summary>proc_listpidspath returns the number of bytes of process IDs, or -1 on error.</summary>
+    static unsafe int HolderBytes(string path)
     {
         int* pids = stackalloc int[16];
-        return proc_listpidspath(PROC_ALL_PIDS, 0, Unix.Z(path), PROC_LISTPIDSPATH_EXCLUDE_EVTONLY, pids, 16 * sizeof(int)) > 0;
+        return proc_listpidspath(PROC_ALL_PIDS, 0, Unix.Z(path), PROC_LISTPIDSPATH_EXCLUDE_EVTONLY, pids, 16 * sizeof(int));
     }
+
+    // During rollback or recovery, only a successful empty result lets us discard a file.
+    static bool InUse(string path) => HolderBytes(path) != 0;
 
     /// <summary>Some program of this user holds the file open; the journal waits for it before settling a copy.</summary>
     public static bool HeldOpen(string path) => InUse(path);
@@ -395,7 +444,7 @@ static class Native
     /// The kernel's own notice (kqueue) of any program, of any user, writing to the original or the copy.
     /// It holds the files by event-only handles, which follow the files across the change and count as no use.
     /// </summary>
-    sealed class Watcher : IDisposable
+    internal sealed class Watcher : IDisposable
     {
         int kq = -1, original = -1, copy = -1;
         public bool Original { get; private set; }

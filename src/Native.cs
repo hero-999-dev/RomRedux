@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
@@ -10,9 +11,6 @@ namespace RomRedux;
 static class Native
 {
     public const int NotBeneficial = unchecked((int)0x80070158);
-    public const int AccessDenied = unchecked((int)0x80070005);
-    public const int SharingViolation = unchecked((int)0x80070020);
-    public const int UserMappedFile = unchecked((int)0x800704C8);
     public const int NotExternallyBacked = 342;
 
     const uint WofProviderFile = 2;
@@ -75,33 +73,168 @@ static class Native
     /// <summary>Nothing to do: Windows reports a file's new size as soon as it is compressed.</summary>
     public static void Flush(string volume) { }
 
-    /// <summary>
-    /// What a run needs to know of a file before it starts. A file takes less room than its length only
-    /// when it is compressed already (or sparse); Windows has no file the engine must leave alone here.
-    /// </summary>
-    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length)
+    const uint DirectoryAccess = 0x02000000, NoFollow = 0x00200000;
+
+    public static bool Identity(string path, bool follow, out NodeId id, out bool directory, out uint links) =>
+        ReadIdentity(path, follow, false, out id, out directory, out links, out _);
+
+    // Query the volume path and identity through one handle. In particular, a
+    // concurrent rename cannot give us the ID of one folder and the name of another.
+    public static bool ReadIdentity(string path, bool follow, bool readName, out NodeId id, out bool directory,
+        out uint links, out string? name)
     {
-        long onDisk = SizeOnDisk(path, length);
-        return (onDisk, onDisk < length, false);
+        name = null;
+        id = default;
+        directory = false;
+        links = 0;
+        using var h = CreateFileW(LongPath(path), 0, 7, IntPtr.Zero, 3,
+            DirectoryAccess | (follow ? 0 : NoFollow), IntPtr.Zero);
+        if (h.IsInvalid || !GetFileInformationByHandleEx(h, 18, out FileIdInfo key, Marshal.SizeOf<FileIdInfo>()) ||
+            !GetFileInformationByHandleEx(h, 1, out FileStandardInfo size, Marshal.SizeOf<FileStandardInfo>()) ||
+            size.DeletePending != 0) return false;
+        id = new(key.Volume, key.Low, key.High);
+        directory = size.Directory != 0;
+        links = size.Links;
+        if (readName) name = FinalName(h);
+        return true;
     }
 
-    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm) => Compress(path, algorithm) switch
+    // A drive letter may name a subtree of a second drive. Compare kernel volume
+    // names so that a substitution below a protected root still matches that root.
+    static string? FinalName(SafeFileHandle h)
     {
-        0 => (Outcome.Changed, null),
-        NotBeneficial => (Outcome.Skipped, null),
-        AccessDenied => (Outcome.Denied, Engine.DeniedReason),
-        SharingViolation or UserMappedFile => (Outcome.Failed, L.N("kullanımda")),
-        int hr => (Outcome.Failed, L.NF("hata {0}", $"0x{hr:X8}")),
-    };
+        var name = new StringBuilder(512);
+        uint length = GetFinalPathNameByHandleW(h, name, (uint)name.Capacity, 2);
+        if (length >= name.Capacity && length <= 32768)
+        {
+            name.EnsureCapacity((int)length + 1);
+            length = GetFinalPathNameByHandleW(h, name, (uint)name.Capacity, 2);
+        }
+        return length > 0 && length < name.Capacity ? name.ToString().TrimEnd('\\') : null;
+    }
 
-    internal static (Outcome, string?) DecompressFile(string path) => Decompress(path) switch
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle h, StringBuilder name, uint size, uint flags);
+
+    /// <summary>
+    /// Ask for metadata without requesting access to the contents. A second NTFS name may refer
+    /// to a protected file. It must not be sampled for a saving estimate or queued for modification.
+    /// </summary>
+    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
+        Inspect(path, length, out _);
+
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
     {
-        0 => (Outcome.Changed, null),
-        NotExternallyBacked => (Outcome.Skipped, null),
-        5 => (Outcome.Denied, Engine.DeniedReason),
-        32 or 1224 => (Outcome.Failed, L.N("kullanımda")),
-        int error => (Outcome.Failed, L.NF("hata {0}", error)),
-    };
+        version = default;
+        const uint ShareAll = 7, OpenExisting = 3, OpenReparsePoint = 0x00200000;
+        using var meta = CreateFileW(LongPath(path), 0, ShareAll, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero);
+        if (meta.IsInvalid || !TryStamp(meta, out var stamp) || stamp.Length != length)
+            return (length, false, true);
+        version = stamp.Version;
+        long onDisk = SizeOnDisk(path, length);
+        return (onDisk, onDisk < length, stamp.Links != 1 || (stamp.Attributes & FileAttributes.Directory) != 0);
+    }
+
+    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null) =>
+        ChangeFile(path, algorithm, ct, expected, protection);
+
+    internal static (Outcome, string?) DecompressFile(string path, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null) =>
+        ChangeFile(path, null, ct, expected, protection);
+
+    // A zero-access handle can identify even an exclusively opened file. Never hold it while waiting.
+    // Only the exclusive data handle, checked against that identity, is handed to WOF.
+    static (Outcome, string?) ChangeFile(string path, Algorithm? algorithm, CancellationToken ct,
+        FileVersion? expected, Protection? protection)
+    {
+        const uint GenericRead = 0x80000000, ShareAll = 7, OpenExisting = 3, OpenReparsePoint = 0x00200000;
+        const FileAttributes leaveAlone = FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Offline | (FileAttributes)0x400000;
+        var retry = new BusyRetry();
+        FileStamp? original = null;
+        string name = LongPath(path);
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            using (var meta = CreateFileW(name, 0, ShareAll, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero))
+            {
+                if (meta.IsInvalid || !TryStamp(meta, out var stamp)) return Failure(Marshal.GetLastPInvokeError());
+                if (original.HasValue && original.Value != stamp) return (Outcome.Failed, L.N("kullanımda"));
+                if (expected is { } queued && stamp.Version != queued)
+                    return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
+                if ((stamp.Attributes & leaveAlone) != 0 || stamp.Links != 1) return (Outcome.Skipped, null);
+                original = stamp;
+            }
+
+            int error;
+            using (var file = CreateFileW(name, GenericRead, 0, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero))
+            {
+                if (file.IsInvalid) error = Marshal.GetLastPInvokeError();
+                else
+                {
+                    if (!TryStamp(file, out var current)) return Failure(Marshal.GetLastPInvokeError());
+                    if (current != original.Value || (protection?.Denies(path) ?? !Engine.SafePath(path))) return (Outcome.Failed, L.N("kullanımda"));
+                    ct.ThrowIfCancellationRequested();
+                    if (algorithm is { } method)
+                    {
+                        int hr = Compress(file, method);
+                        if (hr == NotBeneficial) return (Outcome.Skipped, null);
+                        // WOF returns HRESULTs. Only unwrap ones produced from Win32 errors.
+                        error = (uint)hr >> 16 == 0x8007 ? hr & 0xFFFF : hr;
+                    }
+                    else
+                    {
+                        error = Decompress(file);
+                        if (error == NotExternallyBacked) return (Outcome.Skipped, null);
+                    }
+                    if (error == 0) return (Outcome.Changed, null);
+                }
+            }
+            // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE.
+            if (error is not (32 or 33 or 1224)) return Failure(error);
+            if (!retry.Wait(ct)) return (Outcome.Failed, L.N("kullanımda"));
+        }
+
+        static (Outcome, string?) Failure(int error) => error switch
+        {
+            2 or 3 => (Outcome.Failed, L.N("artık yok")),
+            5 => (Outcome.Denied, Engine.DeniedReason),
+            _ => (Outcome.Failed, L.NF("hata {0}", error < 0 ? $"0x{error:X8}" : error.ToString())),
+        };
+    }
+
+    readonly record struct FileStamp(NodeId Id, long Length, uint Links, long Created, long Written,
+        long Changed, FileAttributes Attributes)
+    {
+        public FileVersion Version => new(Id, Length, Written, Changed, Created, Links, (uint)Attributes);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileIdInfo { public ulong Volume, Low, High; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileStandardInfo { public long Allocation, Length; public uint Links; public byte DeletePending, Directory; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileBasicInfo { public long Created, Accessed, Written, Changed; public FileAttributes Attributes; }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileIdInfo info, int size);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileStandardInfo info, int size);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileBasicInfo info, int size);
+
+    static bool TryStamp(SafeFileHandle handle, out FileStamp stamp)
+    {
+        stamp = default;
+        if (!GetFileInformationByHandleEx(handle, 18, out FileIdInfo id, Marshal.SizeOf<FileIdInfo>()) ||
+            !GetFileInformationByHandleEx(handle, 1, out FileStandardInfo size, Marshal.SizeOf<FileStandardInfo>()) ||
+            !GetFileInformationByHandleEx(handle, 0, out FileBasicInfo times, Marshal.SizeOf<FileBasicInfo>())) return false;
+        if (size.DeletePending != 0 || size.Directory != 0) return false;
+        stamp = new(new(id.Volume, id.Low, id.High), size.Length, size.Links, times.Created, times.Written, times.Changed, times.Attributes);
+        return true;
+    }
 
     // ---------------------------------------------------------------- WOF
 
@@ -135,15 +268,22 @@ static class Native
     /// <summary>Returns an HRESULT: 0 when the file is now compressed.</summary>
     public static int Compress(string path, Algorithm algorithm)
     {
-        var info = new WofFileCompressionInfoV1 { Algorithm = (uint)algorithm, Flags = 0 };
+        const int accessDenied = unchecked((int)0x80070005);
+        if (!Engine.SafePath(path)) return accessDenied;
         using SafeFileHandle handle = File.OpenHandle(path);
+        if (!TryStamp(handle, out var stamp) || stamp.Links != 1 || !Engine.SafePath(path)) return accessDenied;
+        return Compress(handle, algorithm);
+    }
+
+    static int Compress(SafeFileHandle handle, Algorithm algorithm)
+    {
+        var info = new WofFileCompressionInfoV1 { Algorithm = (uint)algorithm, Flags = 0 };
         return WofSetFileDataLocation(handle, WofProviderFile, ref info, (uint)Marshal.SizeOf<WofFileCompressionInfoV1>());
     }
 
     /// <summary>Returns a Win32 error: 0 when the file is back to its plain form.</summary>
-    public static int Decompress(string path)
+    static int Decompress(SafeFileHandle handle)
     {
-        using SafeFileHandle handle = File.OpenHandle(path);
         return DeviceIoControl(handle, FsctlDeleteExternalBacking, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero)
             ? 0
             : Marshal.GetLastWin32Error();

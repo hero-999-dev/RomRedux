@@ -3,11 +3,9 @@ using System.Diagnostics;
 namespace RomRedux;
 
 /// <summary>
-/// Targets loosen: an updated game or program writes its files anew and the system writes them plain. A target
-/// RomRedux compressed last (its latest history line is a compression) whose measure finds files worth compressing
-/// that are plain again has loosened. Compressing it again touches only those files, since a run skips what is
-/// already compressed. The window offers it with one button; "--recompress" does it with no window, for the
-/// weekly task the window can set up.
+/// Updates may replace compressed files, new files can arrive and previously skipped
+/// files may remain plain. These are candidates, not a measure of lost savings.
+/// Both the manual button and the optional weekly worker skip compressed files.
 /// </summary>
 public static class Recompress
 {
@@ -15,13 +13,15 @@ public static class Recompress
     public static List<string> Candidates(Memory memory)
     {
         var list = new List<string>();
-        StringComparison same = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var guard = memory.CreateEngine();
         foreach (string path in memory.Targets)
         {
-            HistoryEntry? last = memory.History.LastOrDefault(h => string.Equals(h.Path, path, same));
-            if (last is { Action: "compress", Cancelled: false } && (File.Exists(path) || Directory.Exists(path))) list.Add(path);
+            HistoryEntry? last = memory.History.LastOrDefault(h => string.Equals(h.Path, path, Native.PathComparison));
+            if (last is { Action: "compress", Cancelled: false } && Path.IsPathFullyQualified(path)
+                && !guard.IsProtected(path) && Engine.SafePath(path)) list.Add(Engine.Normalize(path));
         }
-        return list;
+        // Both the weekly worker and the confirmation dialog measure exactly the same non-overlapping set.
+        return SelectionPreview.Roots(list);
     }
 
     /// <summary>The measured targets that hold plain files worth compressing.</summary>
@@ -40,6 +40,12 @@ public static class Recompress
             Console.WriteLine("RomRedux is open; the window keeps the memory, nothing was done.");
             return 0;
         }
+        using var lease = memory.BeginOperation();
+        if (lease == null)
+        {
+            Console.Error.WriteLine("The protection list could not be verified. No files were processed.");
+            return 1;
+        }
         List<string> candidates = Candidates(memory);
         if (candidates.Count == 0)
         {
@@ -48,16 +54,17 @@ public static class Recompress
         }
         try
         {
-            List<string> loose = Loose(new Engine(memory.Excluded).Measure(candidates, CancellationToken.None)).Select(r => r.Path).ToList();
+            List<string> loose = Loose(memory.CreateEngine().Measure(candidates, CancellationToken.None)).Select(r => r.Path).ToList();
             if (loose.Count == 0)
             {
                 Console.WriteLine($"{candidates.Count} targets, none loosened.");
                 return 0;
             }
-            var engine = new Engine(memory.Excluded);
+            var engine = memory.CreateEngine();
             var watch = Stopwatch.StartNew();
             List<TargetResult> results = engine.Compress(loose, method, CancellationToken.None);
             watch.Stop();
+            memory.ForgetReadings();
             Record(memory, results, method, engine, watch.Elapsed, new RunReport { Elevated = elevated }, DateTime.Now);
             if (!memory.Save()) return 1;
             Console.WriteLine($"{loose.Count} loosened targets compressed again: {results.Sum(r => r.Changed)} files, {results.Sum(r => r.DiskBefore - r.DiskAfter)} bytes freed.");
@@ -90,6 +97,9 @@ public static class Recompress
                 Algorithm = method.ToString().ToUpperInvariant(),
                 Before = r.DiskBefore,
                 After = r.DiskAfter,
+                LogicalBytes = r.Unavailable ? null : r.Logical,
+                PackedFiles = r.PackedAfter(true),
+                Scope = r.Scope ?? "",
                 Files = r.Files,
                 Changed = r.Changed,
                 Skipped = r.Skipped,

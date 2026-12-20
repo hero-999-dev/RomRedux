@@ -1,0 +1,212 @@
+using System.Text;
+
+namespace RomRedux;
+
+// Count current bytes by timestamp, not bytes "lost". Copies can retain their
+// timestamps and a writable open alone may remove WOF without changing mtime.
+// The existing protected inventory supplies every field. No samples or file list.
+internal sealed class FileActivity
+{
+    readonly long since;
+    internal long NewBytes { get; private set; }
+    internal long EditedBytes { get; private set; }
+    internal long RecentCandidates { get; private set; }
+    internal int Unknown { get; private set; }
+
+    internal FileActivity(DateTime local)
+    {
+        DateTime utc = local.ToUniversalTime();
+#if MAC || LINUX
+        since = new DateTimeOffset(utc).ToUnixTimeSeconds();
+#else
+        since = utc.ToFileTimeUtc();
+#endif
+    }
+
+    internal void Include(FileVersion version, long length, bool candidate)
+    {
+        if (version.Id == default || version.Length != length || length < 0) { Unknown++; return; }
+        if (version.Created > since) NewBytes += length;
+        else if (version.Written > since) EditedBytes += length;
+        else
+        {
+            if (version.Written <= 0) Unknown++;
+            return;
+        }
+        if (candidate) RecentCandidates += length;
+    }
+}
+
+// One comparison per currently listed, accessible root. History provides numbers,
+// never a path for enumeration or a destination for I/O.
+internal sealed class SpaceReview
+{
+    static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
+    internal sealed record Row(TargetResult Current, HistoryEntry Previous, bool Comparable)
+    {
+        internal long? DiskChange => Comparable && Native.PerFileSizes ? Current.DiskBefore - Previous.After : null;
+        internal long? LogicalChange => Comparable && Previous.LogicalBytes is >= 0 and long bytes
+            ? Current.Logical - bytes : null;
+        internal long? SavingsChange => LogicalChange is long logical && DiskChange is long disk
+            ? Savings.Clamp((decimal)logical - disk) : null;
+        internal int? PackedChange => Comparable && Previous.PackedFiles is >= 0 and int count && count <= Previous.Files
+            ? Current.AlreadyCompressed - count : null;
+    }
+
+    internal IReadOnlyList<Row> Rows { get; }
+    internal string Summary { get; }
+    internal string Overview { get; }
+    internal readonly record struct Metric(string Label, string Value);
+    internal Metric[] Metrics { get; } = [];
+    internal static string Filter => L.T("Hedeflerde ara");
+    internal static string Order => L.T("Hedefler · en çok büyüyenler önce");
+    internal static string Title => L.T("Alan değişimi");
+    internal static string Hint => L.T("Listedeki hedefleri son sıkıştırmalarıyla karşılaştır. Dosya içerikleri okunmaz.");
+    static string Signed(long n) => (n > 0 ? "+" : "") + Fmt.Bytes(n);
+    static string Name(string path) => new(path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+
+    internal static SpaceReview Measure(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
+    {
+        var last = new Dictionary<string, HistoryEntry>(Paths);
+        foreach (var h in memory.History) last[h.Path] = h;
+        // Count omitted entries without probing them again or showing their paths.
+        // Selection is authoritative. History alone may never trigger a file lookup.
+        var listed = memory.Targets.Where(path => last.TryGetValue(path, out var h) &&
+            h is { Action: "compress", Cancelled: false }).ToHashSet(Paths);
+        var since = new Dictionary<string, DateTime>(Paths);
+        DateTime now = DateTime.Now;
+        foreach (string path in candidates)
+        {
+            if (!listed.Contains(path) || !Path.IsPathFullyQualified(path)) continue;
+            var h = last[path];
+            if (h.After >= 0 && h.Files >= 0 && h.When.Year >= 2000 && h.When <= now) since[path] = h.When;
+        }
+        var measured = engine.Review(SelectionPreview.Roots(since.Keys), ct, since);
+        ct.ThrowIfCancellationRequested();
+        List<Row> rows = [];
+        foreach (var current in measured)
+        {
+            if (!since.ContainsKey(current.Path) || current.Unavailable) continue;
+            var old = last[current.Path];
+            bool same = current.Scope != null && (old.Scope is null || old.Scope == current.Scope);
+            rows.Add(new Row(current, old, same));
+        }
+        return new SpaceReview(memory, rows, listed.Count - rows.Count);
+    }
+
+    // The volume total is only meaningful for one common baseline on that
+    // volume. Never query a drive whose name came from a report.
+    static IEnumerable<string> Volumes(Memory memory, List<Row> rows)
+    {
+        if (rows.Count == 0) yield break;
+        var runs = rows.Select(r => r.Previous.Run).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+        if (runs.Length != 1 || string.IsNullOrEmpty(runs[0])) yield break;
+        var report = memory.LoadReport(runs[0]);
+        if (report == null) yield break;
+        foreach (string volume in rows.Select(r => Native.VolumeOf(r.Current.Path)).Distinct(Paths))
+        {
+            var samples = report.Free.Where(f => Paths.Equals(f.Drive, volume)).Take(2).ToArray();
+            if (samples.Length != 1 || samples[0].After <= 0) continue;
+            long free;
+            try
+            {
+                var drive = new DriveInfo(volume);
+                if (samples[0].After > drive.TotalSize) continue;
+                free = drive.AvailableFreeSpace;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { continue; }
+            yield return L.F("Tüm sürücüde boş alan ({0})  {1} → {2}", Name(volume),
+                Fmt.Bytes(samples[0].After), Fmt.Bytes(free));
+        }
+    }
+
+    internal SpaceReview(Memory memory, List<Row> rows, int omitted)
+    {
+        Rows = rows.OrderByDescending(r => r.DiskChange ?? r.LogicalChange ?? long.MinValue)
+            .ThenByDescending(r => r.Current.Loose).ToArray();
+        var body = new StringBuilder();
+        var same = rows.Where(r => r.Comparable).ToList();
+        if (same.Count == 0)
+        {
+            Overview = Summary = L.T("Karşılaştırılabilir kayıt yok. Hedef veya koruma kapsamı değişmiş olabilir.");
+            return;
+        }
+        long Total(Func<Row, long> field) => Savings.Clamp(same.Sum(row => (decimal)field(row)));
+        string first = Fmt.When(same.Min(r => r.Previous.When)), last = Fmt.When(same.Max(r => r.Previous.When));
+        body.AppendLine(L.F("Son sıkıştırmaya göre  ·  {0:N0} hedef  ·  {1}", same.Count,
+            first == last ? first : first + " – " + last));
+        bool known = same.All(r => r.LogicalChange.HasValue);
+        var count = new Metric(L.T("Dosya sayısı"), Total(r => r.Current.Files).ToString("N0", Fmt.Culture));
+        var packed = new Metric(L.T("Sıkıştırılmış görünen dosyalar"),
+            Total(r => r.Current.AlreadyCompressed).ToString("N0", Fmt.Culture));
+        var logical = known
+            ? new Metric(L.T("Dosya boyutlarındaki değişim"), Signed(Total(r => r.LogicalChange!.Value)))
+            : new Metric(L.T("Toplam boyut"), Fmt.Bytes(Total(r => r.Current.Logical)));
+        Metrics = Native.PerFileSizes ?
+        [
+            new Metric(L.T("Diskteki değişim"), Signed(Total(r => r.DiskChange!.Value))),
+            logical,
+            known ? new Metric(L.T("Disk tasarrufundaki değişim"), Signed(Total(r => r.SavingsChange!.Value))) : packed,
+        ] : [logical, count, packed];
+        if (!known) body.AppendLine(L.T("Eski kayıtlarda dosyaların toplam boyutu bilinmiyor."));
+        body.AppendLine(L.F("Dosya sayısı  {0:N0} → {1:N0}", Total(r => r.Previous.Files), Total(r => r.Current.Files)));
+        body.AppendLine(same.All(r => r.PackedChange.HasValue)
+            ? L.F("Sıkıştırılmış görünen dosyalar  {0:N0} → {1:N0}", Total(r => r.Previous.PackedFiles!.Value), Total(r => r.Current.AlreadyCompressed))
+            : L.F("Sıkıştırılmış görünen dosyalar  {0:N0}", Total(r => r.Current.AlreadyCompressed)));
+#if LINUX
+        body.AppendLine(L.T("Btrfs tek tek dosyaların fiziksel kazancını güvenilir biçimde bildirmiyor."));
+#endif
+        foreach (string line in Volumes(memory, same)) body.AppendLine(line);
+        body.AppendLine();
+        body.AppendLine(L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}",
+            Total(r => r.Current.LooseFiles), Fmt.Bytes(Total(r => r.Current.Loose))));
+        body.AppendLine(L.F("Adaylar içinde yeni veya değişmiş görünen  {0}", Fmt.Bytes(Total(r => r.Current.Activity?.RecentCandidates ?? 0))));
+        body.AppendLine(L.F("Dosya tarihlerine göre yeni {0} · sonradan yazılmış {1}",
+            Fmt.Bytes(Total(r => r.Current.Activity?.NewBytes ?? 0)), Fmt.Bytes(Total(r => r.Current.Activity?.EditedBytes ?? 0))));
+        body.AppendLine();
+        body.AppendLine(L.T("Aday boyutu dosyaların tamamını gösterir. Tahmini kazanç için Sıkıştır sekmesinde Ölç’e bas."));
+        body.AppendLine();
+        body.AppendLine(L.T("Tarihler ve boyutlar hangi programın yazdığını göstermez. Sürücüdeki değişime diğer klasörler, arama indeksleri ve çöp kutusu da dahildir."));
+        body.AppendLine();
+        if (OperatingSystem.IsWindows())
+            body.AppendLine(L.T("Salt okunur arama WOF sıkıştırmasını korur. Yazma yetkisiyle açmak, içerik değişmese bile sıkıştırmayı kaldırabilir."));
+        body.AppendLine(L.T("Yalnızca erişilebilen dosyalar sayılır. Kopyalar, silmeler ve koruma değişiklikleri sonucu etkileyebilir."));
+        if (same.Any(r => r.Current.Activity is { Unknown: > 0 }))
+            body.AppendLine(L.T("Bazı dosyaların tarihleri okunamadı."));
+        if (same.Any(r => r.Previous.Scope is null))
+            body.AppendLine(L.T("Eski kayıtlar için karşılaştırma yalnızca klasör yoluna dayanır."));
+        if (omitted + rows.Count - same.Count > 0)
+            body.AppendLine(L.F("Ayrı karşılaştırılamayan hedefler  {0:N0} (iç içe, erişilemiyor veya kapsam değişti)", omitted + rows.Count - same.Count));
+        Overview = body.ToString().TrimEnd();
+        Summary = string.Join(Environment.NewLine, Metrics.Select(metric => metric.Label + "   " + metric.Value)) +
+            Environment.NewLine + Environment.NewLine + Overview;
+    }
+
+    // Searching here only filters the already collected folder summaries.
+    internal string Details(string? filter = null)
+    {
+        var body = new StringBuilder();
+        foreach (var row in Rows.Where(r => r.Comparable))
+        {
+            var r = row.Current;
+            if (!string.IsNullOrWhiteSpace(filter) &&
+                !r.Path.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase)) continue;
+            if (body.Length > 0) body.AppendLine();
+            body.AppendLine(Name(r.Path));
+            body.Append(Fmt.When(row.Previous.When));
+            if (row.DiskChange is long d) body.Append("   ·   ").Append(L.F("Diskteki değişim  {0}", Signed(d)));
+            if (row.LogicalChange is long b) body.Append("   ·   ").Append(L.F("Dosya boyutlarındaki değişim  {0}", Signed(b)));
+            body.AppendLine();
+            body.Append(L.F("Dosya sayısı  {0:N0} → {1:N0}", row.Previous.Files, r.Files));
+            body.Append("   ·   ").AppendLine(row.PackedChange.HasValue
+                ? L.F("Sıkıştırılmış görünen dosyalar  {0:N0} → {1:N0}", row.Previous.PackedFiles!.Value, r.AlreadyCompressed)
+                : L.F("Sıkıştırılmış görünen dosyalar  {0:N0}", r.AlreadyCompressed));
+            if (row.SavingsChange is long gain)
+                body.Append(L.T("Disk tasarrufundaki değişim")).Append("  ").AppendLine(Signed(gain));
+            body.AppendLine(L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", r.LooseFiles, Fmt.Bytes(r.Loose)));
+            body.AppendLine(L.F("Dosya tarihlerine göre yeni {0} · sonradan yazılmış {1}",
+                Fmt.Bytes(r.Activity?.NewBytes ?? 0), Fmt.Bytes(r.Activity?.EditedBytes ?? 0)));
+        }
+        return body.Length == 0 ? L.T("Eşleşen hedef yok.") : body.ToString().TrimEnd();
+    }
+}

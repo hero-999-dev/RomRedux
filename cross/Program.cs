@@ -18,7 +18,9 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+#if MAC || LINUX
         SudoUser.Share();
+#endif
         args = Updater.AfterStart(args);
         if (args.Length >= 1 && args[0] == "--recompress")
         {
@@ -32,8 +34,18 @@ static class Program
         return 0;
     }
 
+#if MAC
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        string? native = MacLibraries.AvaloniaPath;
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+        if (native != null) builder.With(new AvaloniaNativePlatformOptions { AvaloniaNativeLibraryPath = native });
+        return builder;
+    }
+#else
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+#endif
 }
 
 sealed class App : Application
@@ -60,7 +72,8 @@ sealed class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        Look.Dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        Look.Apply(ActualThemeVariant);
+        ActualThemeVariantChanged += (_, _) => Look.Apply(ActualThemeVariant);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new MainWindow();
         base.OnFrameworkInitializationCompleted();
     }

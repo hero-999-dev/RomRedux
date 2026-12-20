@@ -14,15 +14,23 @@ static class SelfTest
     public static int Run(string parent)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        string folder = Path.Combine(Engine.Normalize(parent), "run-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
+        if (new Engine().IsProtected(parent))
+        {
+            Console.WriteLine("HATA: " + L.T("Bu yol Korunanlar listesinde."));
+            return 2;
+        }
+        string folder = Path.Combine(Engine.Normalize(parent), $"run-{Guid.NewGuid():N}");
         Directory.CreateDirectory(folder);
         Console.WriteLine($"RomRedux deneme · {Platform.System} · {folder}");
         if (Platform.Refusal(folder, new Engine()) is { } why)
         {
             Console.WriteLine("HATA: " + why);
-            Directory.Delete(folder, true);
+            Directory.Delete(folder);
             return 2;
         }
+#if MAC || LINUX
+        Unix.Journal.TestFolder = Path.Combine(folder, Unix.TempPrefix + "selftest");
+#endif
 
         var files = new Dictionary<string, byte[]>
         {
@@ -45,6 +53,11 @@ static class SelfTest
         }
         var before = files.ToDictionary(f => f.Key, f => Facts(Path.Combine(folder, f.Key)));
 
+        TargetResult preview = new Engine().Preview([folder], CancellationToken.None)[0];
+        Expect(preview.Logical == files.Values.Sum(f => f.LongLength), "önizlemede toplam boyut doğru");
+        Expect(preview.EstimatedGain > 0 && preview.EstimatedGain <= preview.Loose, "örneklerden kazanç tahmini alındı");
+        Same(folder, before, "önizlemeden sonra");
+
         Algorithm method = Platform.Algorithms[0].Value;
         Console.WriteLine($"Sıkıştırılıyor ({method})…");
         TargetResult packed = new Engine().Compress([folder], method, CancellationToken.None)[0];
@@ -57,10 +70,20 @@ static class SelfTest
         Same(folder, before, "sıkıştırmadan sonra");
 
         Console.WriteLine("Geri açılıyor…");
-        TargetResult opened = new Engine().Decompress([folder], CancellationToken.None)[0];
+        TargetResult opened;
+        try { opened = new Engine().Decompress([folder], CancellationToken.None, preview: true)[0]; }
+        catch (InvalidOperationException e)
+        {
+            Console.WriteLine($"HATA: {e.Message}");
+            return 1;
+        }
         Console.WriteLine($"  {opened.Changed} geri açıldı · {opened.Skipped} atlandı · {opened.Failed} başarısız");
         foreach (Failure f in opened.Failures) Console.WriteLine($"  başarısız: {f.Path}: {f.Reason}");
         Expect(opened.Failed == 0, "geri açmada hiçbir dosya başarısız olmadı");
+        Expect(opened.EstimatedGain > 0 && opened.EstimatedGain <= opened.Logical, "geri açmadan sonra tahmin yenilendi");
+        if (!Native.PerFileSizes)
+            Expect(Math.Abs(opened.DiskAfter - preview.DiskBefore) <= opened.Files * Native.ClusterSize,
+                "geri açılan alan diskteki boyuta ikinci kez eklenmedi");
         Expect(!Compressed(folder, "metin.txt"), "metin.txt artık sıkıştırılmamış");
         Same(folder, before, "geri açmadan sonra");
 

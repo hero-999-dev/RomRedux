@@ -18,16 +18,25 @@ static class Look
         _ => ThemeVariant.Default,
     };
 
-    /// <summary>Whether the window is dark; set once the app knows its actual theme.</summary>
-    public static bool Dark { get; set; }
+    public static readonly SolidColorBrush Gray = new(), Warn = new(), Bad = new(), Link = new(), Gain = new();
+    public static readonly SolidColorBrush Line = new(), BarBack = new(), BarText = new();
+    public static readonly SolidColorBrush Canvas = new(), Surface = new(), Soft = new(), Accent = new();
 
-    static IBrush Rgb(byte r, byte g, byte b) => new SolidColorBrush(Color.FromRgb(r, g, b));
-
-    public static IBrush Gray => Dark ? Rgb(0x9A, 0xA1, 0xA9) : Rgb(0x6B, 0x72, 0x7A);
-    public static IBrush Warn => Dark ? Rgb(0xE8, 0xB0, 0x4A) : Rgb(0x8A, 0x5A, 0x00);
-    public static IBrush Bad => Dark ? Rgb(0xFF, 0x80, 0x66) : Rgb(0xB0, 0x3A, 0x1E);
-    public static IBrush Link => Dark ? Rgb(0x6C, 0xB4, 0xFF) : Rgb(0x1F, 0x5F, 0x9E);
-    public static IBrush Line => Dark ? Rgb(0x45, 0x4B, 0x53) : Rgb(0xD5, 0xD9, 0xDE);
-    public static IBrush BarBack => Dark ? Rgb(0x3A, 0x3F, 0x46) : Rgb(0xE3, 0xE6, 0xEA);
-    public static IBrush BarText => Dark ? Rgb(0xE6, 0xE8, 0xEB) : Rgb(0x30, 0x36, 0x3D);
+    // Fluent follows system changes while the window is open. Update existing rows and labels too.
+    public static void Apply(ThemeVariant variant)
+    {
+        bool dark = variant == ThemeVariant.Dark;
+        Canvas.Color = Color.Parse(dark ? "#111722" : "#f1f5fb");
+        Surface.Color = Color.Parse(dark ? "#1b2432" : "#ffffff");
+        Soft.Color = Color.Parse(dark ? "#212f44" : "#eef5ff");
+        Accent.Color = Color.Parse(dark ? "#78b5ff" : "#175ed0");
+        Gray.Color = Color.Parse(dark ? "#c0ccdc" : "#505f76");
+        Warn.Color = Color.Parse(dark ? "#E8B04A" : "#805300");
+        Bad.Color = Color.Parse(dark ? "#FF8066" : "#A5361B");
+        Link.Color = Accent.Color;
+        Gain.Color = Color.Parse(dark ? "#6BDDAC" : "#00704C");
+        Line.Color = Color.Parse(dark ? "#405169" : "#c8d7e9");
+        BarBack.Color = Color.Parse(dark ? "#354459" : "#dce6f3");
+        BarText.Color = Color.Parse(dark ? "#ecf3ff" : "#192d48");
+    }
 }

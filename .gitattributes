@@ -1,0 +1,12 @@
+# Multiline C# strings (including the launch agent in Recompress.cs) are embedded
+# verbatim. Give every checkout and source archive the same text bytes.
+* text=auto eol=lf
+*.dll binary
+*.exe binary
+*.ico binary
+*.png binary
+
+# These match the embedded catalog and the JSON emitted by the Windows SDK.
+lang/*.json text eol=crlf
+app/*.json text eol=crlf
+RomRedux*.html text eol=lf

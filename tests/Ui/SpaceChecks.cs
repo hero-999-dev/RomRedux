@@ -1,0 +1,187 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using RomRedux;
+
+// Exercise real inventory and the shared window in a private test area. Only
+// display fixtures use invented sizes. No background task or external service.
+static class SpaceChecks
+{
+    internal static void Run(string root)
+    {
+        if (!Path.IsPathFullyQualified(root) || Path.Exists(root)) throw new IOException("Supply a new test folder.");
+        Directory.CreateDirectory(root);
+        Memory.SharedFolder = Path.Combine(root, "profile");
+        string profile = Path.Combine(Memory.SharedFolder, "memory.json");
+        var memory = Memory.Load(profile);
+        int checks = 0;
+        void Require(bool ok, string detail)
+        {
+            if (!ok) throw new InvalidOperationException(detail);
+            checks++;
+        }
+        static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+        string docs = Directory.CreateDirectory(Path.Combine(root, "Library")).FullName;
+        string child = Directory.CreateDirectory(Path.Combine(docs, "Daily")).FullName;
+        string spare = Directory.CreateDirectory(Path.Combine(root, "Library2")).FullName;
+        string secret = Directory.CreateDirectory(Path.Combine(docs, "Private")).FullName;
+        string file = Path.Combine(child, "private-file.bin");
+        string forbidden = Path.Combine(secret, "excluded.bin");
+        File.WriteAllBytes(file, new byte[64 << 10]);
+        File.WriteAllBytes(forbidden, new byte[1 << 20]);
+        File.WriteAllBytes(Path.Combine(spare, "sample.bin"), new byte[32 << 10]);
+        string original = Hash(file), untouched = Hash(forbidden);
+        var yesterday = DateTime.Now.AddDays(-1);
+        memory.Targets.AddRange([child, docs, spare, secret]);
+        memory.Excluded.Add(secret);
+        foreach (string path in memory.Targets)
+            memory.History.Add(new HistoryEntry { When = yesterday, Path = path, Action = "compress", Files = 1, After = 4096 });
+        memory.History.Add(new HistoryEntry { Path = Path.Combine(root, "history-only"), Action = "compress", When = yesterday });
+        Require(memory.Save(), "save fixture");
+        memory = Memory.Load(profile);
+        SpaceReview Inspect(CancellationToken token = default)
+        {
+            using var lease = memory.BeginOperation() ?? throw new IOException("No review lease");
+            return SpaceReview.Measure(memory, memory.CreateEngine(), Recompress.Candidates(memory), token);
+        }
+        var previous = Hash(profile);
+        var first = Inspect();
+        Require(first.Rows.Count == 2 && first.Rows.All(r => r.Comparable), "only accessible listed roots");
+        Require(first.Summary.Contains(L.F("Ayrı karşılaştırılamayan hedefler  {0:N0} (iç içe, erişilemiyor veya kapsam değişti)", 2)) &&
+            !first.Summary.Contains(secret), "count omitted targets without listing names");
+        using (var lease = memory.BeginOperation() ?? throw new IOException("No review lease"))
+        {
+            var extra = memory.CreateEngine();
+            var filtered = SpaceReview.Measure(memory, extra, [docs, docs, child, memory.History.Last().Path], default);
+            Require(filtered.Rows.Count == 1 && extra.TotalTargets == 1 &&
+                filtered.Rows[0].Current.Path == docs, "ignore history-only, duplicate and overlapping paths");
+        }
+        var one = first.Rows.Single(r => r.Current.Path == docs);
+        Require(one.Current is { Logical: 65536, Files: 1, Reading: null, EstimatedGain: null } &&
+                one.Current.Scope?.Length == 64, "metadata without excluded child, samples or cache");
+        Require(one.LogicalChange == null && one.SavingsChange == null && one.PackedChange == null,
+            "old missing fields remain unknown");
+        Require(first.Rows.All(r => r.Current.Path != child && r.Current.Path != secret), "no overlap");
+        Require(first.Details("LiBrArY2").Contains(spare) && !first.Details("Daily").Contains(child) &&
+            first.Details("no such target") == L.T("Eşleşen hedef yok."), "in-memory search");
+        Require(!first.Details().Contains("excluded.bin") && !first.Details().Contains("private-file.bin") &&
+            !File.ReadAllText(profile).Contains("private-file.bin"), "no child inventory saved or displayed");
+        Require(previous == Hash(profile) && memory.CanProcess, "review did not write profile");
+        bool cancelled = false;
+        try { Inspect(new CancellationToken(true)); } catch (OperationCanceledException) { cancelled = true; }
+        Require(cancelled && previous == Hash(profile), "cancel releases review lock");
+        string legacyDetails = first.Details();
+        foreach (var row in first.Rows)
+        {
+            row.Previous.Scope = row.Current.Scope;
+            row.Previous.LogicalBytes = row.Current.Logical;
+            row.Previous.PackedFiles = row.Current.AlreadyCompressed;
+            row.Previous.After = row.Current.DiskBefore;
+        }
+        Require(memory.Save(), "history measurements");
+        memory = Memory.Load(profile);
+        var stable = Inspect();
+        Require(stable.Rows.All(r => r.Comparable && r.LogicalChange == 0 && r.PackedChange == 0 &&
+            (!Native.PerFileSizes || r.DiskChange == 0 && r.SavingsChange == 0)), "no drift on repeat");
+        Require(stable.Rows.All(r => r.Current.Activity is { Unknown: 0 }), "valid timestamp records");
+        Require(stable.Details().Contains(L.F("Dosya sayısı  {0:N0} → {1:N0}", 1, 1)) &&
+            stable.Details().Contains(L.F("Sıkıştırılmış görünen dosyalar  {0:N0} → {1:N0}", one.Current.AlreadyCompressed, one.Current.AlreadyCompressed)) &&
+            stable.Details().Contains(L.T("Disk tasarrufundaki değişim")) == Native.PerFileSizes &&
+            !legacyDetails.Contains(L.T("Disk tasarrufundaki değişim")), "per-target changes only with a baseline");
+        File.WriteAllBytes(Path.Combine(child, "index.bin"), new byte[512 << 10]);
+        var added = Inspect().Rows.Single(r => r.Current.Path == docs);
+        Require(added.LogicalChange == 512 << 10 && added.Current.Activity is { } a &&
+            a.NewBytes + a.EditedBytes == added.Current.Logical, "growth and disjoint time buckets");
+        Require(added.Current.Activity!.RecentCandidates <= added.Current.Loose &&
+            added.Current.Loose <= added.Current.Logical, "candidate upper bound");
+        Require(Hash(file) == original && Hash(forbidden) == untouched, "read-only review");
+        memory.Excluded.Add(child);
+        Require(memory.Save() && Inspect().Rows.All(r => !r.Comparable), "scope change invalidates trend");
+        memory.Excluded.Remove(child);
+        Require(memory.Save(), "remove fixture exclusion");
+        Directory.Move(spare, spare + "-old");
+        Directory.CreateDirectory(spare);
+        Require(!Inspect().Rows.Single(r => r.Current.Path == spare).Comparable, "replaced folder invalidates trend");
+        memory.History.Add(new HistoryEntry { Path = docs, Action = "decompress", When = DateTime.Now });
+        memory.History.Add(new HistoryEntry { Path = child, Action = "compress", Cancelled = true, When = DateTime.Now });
+        Require(!Inspect().Rows.Any(r => r.Current.Path == docs || r.Current.Path == child), "no restored or cancelled target");
+        var before = new HistoryEntry { Files = 1, PackedFiles = 1, LogicalBytes = 1 << 20, After = 4096, When = yesterday };
+        var after = new TargetResult { Path = "Library", Files = 1, DiskBefore = 1 << 20, Logical = 1 << 20,
+            Loose = 1 << 20, LooseFiles = 1 };
+        var loss = new SpaceReview.Row(after, before, true);
+        Require(loss.LogicalChange == 0 && loss.PackedChange == -1 &&
+            (Native.PerFileSizes ? loss.DiskChange == 1044480 && loss.SavingsChange == -1044480 : loss.DiskChange == null && loss.SavingsChange == null),
+            "stable contents with changed storage");
+        var unsupported = new SpaceReview.Row(after, before, false);
+        Require(unsupported.LogicalChange == null && unsupported.DiskChange == null && unsupported.PackedChange == null,
+            "incomparable means unknown");
+        var malformed = new SpaceReview.Row(after, new HistoryEntry { LogicalBytes = -1, PackedFiles = int.MaxValue, Files = 1 }, true);
+        Require(malformed.PackedChange == null && malformed.LogicalChange == null, "invalid optional data");
+        Require(new TargetResult { Unavailable = true }.PackedAfter(true) == null &&
+            new TargetResult { Files = 8, Changed = 3, AlreadyCompressed = 2 }.PackedAfter(true) == 5,
+            "baseline accounts for previous compression");
+        ValidateWindow(profile, yesterday, memory, Require);
+        Console.WriteLine($"Space review passed. {checks} checks.");
+    }
+
+    static void ValidateWindow(string profile, DateTime when, Memory memory, Action<bool, string> require)
+    {
+        AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithInterFont().SetupWithoutStarting();
+        foreach (var (language, _) in L.Languages)
+        {
+            Environment.SetEnvironmentVariable("ROMREDUX_LANG", language);
+            var main = new MainWindow(profile) { Width = 860, Height = 580 };
+            main.Show();
+            Dispatcher.UIThread.RunJobs();
+            var data = Enumerable.Range(1, 25).Select(n => new SpaceReview.Row(
+                new TargetResult { Path = "Example " + n, Files = 12, DiskBefore = n * (1L << 30), Logical = n * (1L << 30), Loose = n * 8192, LooseFiles = n % 6 },
+                new HistoryEntry { When = when, Files = 10, LogicalBytes = 8192, After = 8192, PackedFiles = 3 }, true)).ToList();
+            var review = new SpaceReview(memory, data, 0);
+            require(review.Rows.First().Current.Path == "Example 25", "largest growth first");
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                var box = (Window)typeof(MainWindow).GetMethod("ReviewDialog", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(main, [review])!;
+                box.Width = 430;
+                box.Height = 340;
+                box.Show();
+                void Layout() { Dispatcher.UIThread.RunJobs(); box.UpdateLayout(); }
+                Layout();
+                var tabs = box.GetVisualDescendants().OfType<TabControl>().Single();
+                var summary = box.GetVisualDescendants().OfType<TextBox>().First(c => c.IsEffectivelyVisible && c.IsReadOnly);
+                require(summary.Text == review.Summary && summary.Bounds.Height >= 90, language + " summary");
+                box.Width = 750;
+                box.Height = 520;
+                Layout();
+                require(summary.Text == review.Overview && review.Metrics.Length == 3 &&
+                    review.Metrics.All(metric => box.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(t => t.IsEffectivelyVisible && t.Text == metric.Value && t.TextLayout.Width <= t.Bounds.Width + 1)), language + " metrics");
+                box.Width = 430;
+                box.Height = 340;
+                Layout();
+                require(summary.Text == review.Summary && summary.Bounds.Height >= 90, language + " compact summary");
+                tabs.SelectedIndex = 1;
+                Layout();
+                var controls = box.GetVisualDescendants().OfType<TextBox>().Where(c => c.IsEffectivelyVisible).ToArray();
+                var filter = controls.Single(c => !c.IsReadOnly);
+                var rows = controls.Single(c => c.IsReadOnly);
+                require(rows.Bounds.Height > 65 && filter.Bounds.Height > 0 && rows.Text == review.Details(), language + " list");
+                filter.Text = "Example 23";
+                Layout();
+                require(rows.Text == review.Details(filter.Text) && !rows.Text!.Contains("Example 1"), language + " filter");
+                filter.Text = "";
+                Layout();
+                require(rows.Text == review.Details(), language + " clear filter");
+                box.Close();
+            }
+            main.Close();
+        }
+    }
+}

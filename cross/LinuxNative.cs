@@ -10,7 +10,7 @@ namespace RomRedux;
 // rewrites its blocks compressed (a defragment with compression), the same thing `btrfs filesystem defragment -c`
 // does, and a file being written meanwhile stays whole. Only the way back goes through a copy beside the file.
 // ext4 and xfs have no such compression; RomRedux refuses them.
-static class Native
+static partial class Native
 {
     // ---------------------------------------------------------------- what the engine asks
 
@@ -80,11 +80,16 @@ static class Native
 
     static readonly ConcurrentDictionary<ulong, bool> BtrfsDevices = new();
 
-    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length)
+    public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
+        Inspect(path, length, out _);
+
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
     {
-        if (!Stat(path, out FileStat st)) return (length, false, true);
+        version = default;
+        if (!Stat(path, out FileStat st) || st.Size != length) return (length, false, true);
+        version = st.Version;
         long onDisk = st.Blocks * 512;
-        if (!st.Regular || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0) return (onDisk, false, true);
+        if (!st.Regular || st.Links != 1 || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0) return (onDisk, false, true);
         if (!BtrfsDevices.GetOrAdd(st.Device, _ => IsBtrfs(path))) return (onDisk, false, true);
         try
         {
@@ -99,14 +104,21 @@ static class Native
         }
     }
 
-    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm)
+    internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null)
     {
         try
         {
             if (!Stat(path, out FileStat st)) return Unix.Outcome(Unix.Errno);
-            if (!st.Regular || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0 || st.Size <= ClusterSize) return (Outcome.Skipped, null);
+            if (expected is { } queued && st.Version != queued)
+                return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
+            if (!st.Regular || st.Links != 1 || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0 || st.Size <= ClusterSize) return (Outcome.Skipped, null);
             if (!IsBtrfs(path)) return (Outcome.Skipped, null);
-            using SafeHandleZero file = OpenForDefrag(path);
+            var retry = new BusyRetry();
+            using SafeHandleZero file = OpenWhenReady(path, st, ref retry, ct, () => OpenForDefrag(path));
+            using var watch = Watcher.On(path);
+            if (!Ready(path, st, file.Fd, watch, ref retry, ct)) return (Outcome.Failed, L.N("kullanımda"));
+            // A snapshot or clone may have been created while the file was busy.
             var before = Extents(file.Fd, sync: false);
             // Rewriting a block another file or a snapshot shares would give it a second copy: the disk would fill.
             if (before.Shared || (InodeFlags(file.Fd) & FS_NOCOW_FL) != 0) return (Outcome.Skipped, null);
@@ -118,6 +130,10 @@ static class Native
                 ExtentThreshold = 0,
                 CompressType = algorithm switch { Algorithm.Zlib => 1u, Algorithm.Lzo => 2u, _ => 3u },
             };
+            watch.Poll();
+            if (watch.Original || (protection?.Denies(path) ?? !Engine.SafePath(path)) || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
+            ct.ThrowIfCancellationRequested();
+            // Defragmentation can make partial progress. Never replay it or a later sync.
             if (ioctl(file.Fd, BTRFS_IOC_DEFRAG_RANGE, ref args) != 0) return Unix.Outcome(Unix.Errno);
             Unix.Check(fdatasync(file.Fd), "fdatasync");
             // Btrfs keeps a piece uncompressed when compressing it would not save room; a file with none compressed was not worth it.
@@ -136,25 +152,72 @@ static class Native
     static SafeHandleZero OpenForDefrag(string path)
     {
         try { return OpenPath(path, O_RDONLY | O_NOFOLLOW); }
-        catch (UnixError) { return OpenPath(path, O_RDWR | O_NOFOLLOW); }
+        catch (UnixError e) when (e.Errno is Unix.EPERM or Unix.EACCES) { return OpenPath(path, O_RDWR | O_NOFOLLOW); }
     }
 
-    internal static (Outcome, string?) DecompressFile(string path)
+    // On Linux FileStream's non-blocking shared flock reports an exclusive lock as EWOULDBLOCK
+    // (EAGAIN). Retry only the open, before reading or creating a copy, with the same per-file budget.
+    static T OpenWhenReady<T>(string path, FileStat st, ref BusyRetry retry, CancellationToken ct, Func<T> open)
+    {
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            try { return open(); }
+            catch (Exception e) when (e is UnixError { Errno: Unix.EBUSY or Unix.ETXTBSY }
+                or IOException { HResult: EAGAIN or Unix.EBUSY or Unix.ETXTBSY })
+            {
+                if (!retry.Wait(ct) || !StillSame(path, st)) throw new UnixError(Unix.EBUSY, "open");
+            }
+        }
+    }
+
+    static bool StillSame(string path, FileStat original) =>
+        Stat(path, out FileStat now) && original.Untouched(now);
+
+    static bool SameFile(int fd, FileStat original) =>
+        Stat(fd, "", AT_EMPTY_PATH, out FileStat opened) && original.Untouched(opened);
+
+    // The watch covers new opens and writes, including while /proc is being read. Only a pre-existing
+    // reader can cause a wait. Changes, replacements and missed events always stop this operation.
+    static bool Ready(string path, FileStat original, int fd, Watcher watch, ref BusyRetry retry, CancellationToken ct,
+        string? temp = null, FileStat copy = default)
+    {
+        if (!SameFile(fd, original)) return false;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            bool held = OpenFiles.Has(original, fd, temp == null ? null : copy);
+            if (!StillSame(path, original) || (temp != null && !StillSame(temp, copy))) return false;
+            watch.Poll();
+            if (watch.Original || watch.Copy) return false;
+            if (!held) return true;
+            if (!retry.Wait(ct)) return false;
+        }
+    }
+
+    internal static (Outcome, string?) DecompressFile(string path, CancellationToken ct = default,
+        FileVersion? expected = null, Protection? protection = null)
     {
         try
         {
             if (!Stat(path, out FileStat st)) return Unix.Outcome(Unix.Errno);
+            if (expected is { } queued && st.Version != queued)
+                return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             if (!st.Regular || st.Links > 1 || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0) return (Outcome.Skipped, null);
+            var retry = new BusyRetry();
             uint flags;
-            using (SafeHandleZero file = OpenPath(path, O_RDONLY | O_NOFOLLOW))
+            using (SafeHandleZero file = OpenWhenReady(path, st, ref retry, ct, () => OpenPath(path, O_RDONLY | O_NOFOLLOW)))
             {
                 var map = Extents(file.Fd, sync: false);
                 if (!map.Encoded || map.Shared) return (Outcome.Skipped, null);
                 flags = InodeFlags(file.Fd);
+                if ((flags & FS_NOCOW_FL) != 0) return (Outcome.Skipped, null);
             }
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
             if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
-            return Rewrite(path, st, flags);
+            using var from = OpenWhenReady(path, st, ref retry, ct,
+                () => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan));
+            return Rewrite(path, st, flags, from, retry, ct, protection);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -162,7 +225,10 @@ static class Native
         }
     }
 
-    public static List<string> Recover() => Unix.Journal.Recover();
+    public static List<string> Recover(Engine? protection = null) => Unix.Journal.Recover(protection);
+
+    internal static int Exchange(string a, string b) =>
+        renameat2(AT_FDCWD, Unix.Z(a), AT_FDCWD, Unix.Z(b), RENAME_EXCHANGE);
 
     public static long SizeOnDisk(string path, long fallback) => Probe(path, fallback).OnDisk;
 
@@ -170,18 +236,23 @@ static class Native
     /// The way back: a plain copy is written beside the file with compression held off, read back and compared,
     /// and the two change places in one step. The original is never written to.
     /// </summary>
-    static (Outcome, string?) Rewrite(string path, FileStat st, uint flags)
+    static (Outcome, string?) Rewrite(string path, FileStat st, uint flags, FileStream from, BusyRetry retry, CancellationToken ct,
+        Protection? protection)
     {
-        string temp = Unix.NewTemp(path);
-        bool keep = false;
+        int fd = (int)from.SafeFileHandle.DangerousGetHandle();
+        if (!SameFile(fd, st) || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
+        using var lease = Unix.Journal.Enter();
+        Unix.CheckRoom(path, st.Size);
+        string temp = Unix.NewTemp(path, st, out FileStat cleanup);
+        bool exchanged = false;
         try
         {
             using (SafeHandleZero t = OpenPath(temp, O_RDONLY))
                 SetInodeFlags(t.Fd, (InodeFlags(t.Fd) | FS_NOCOMP_FL) & ~FS_COMPR_FL);
-            using (var from = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan))
             using (var to = new FileStream(temp, FileMode.Open, FileAccess.Write, FileShare.None, 1 << 20))
                 from.CopyTo(to, 1 << 20);
             if (!Stat(temp, out FileStat made)) throw new UnixError(Unix.Errno, "statx");
+            if (!cleanup.SameFile(made)) return (Outcome.Failed, L.N("kullanımda"));
             Unix.SetOwner(temp, made, st);
             Unix.SetMode(temp, st.Mode);
             // After the data and the owner: the kernel drops a file's capabilities when it is written to or changes hands.
@@ -195,40 +266,31 @@ static class Native
             }
             SetTimes(temp, st);
 
-            if (!Unix.SameContent(path, temp)) return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (!Stat(temp, out FileStat copy) || !cleanup.SameFile(copy) || !copy.Regular)
+                return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (!Unix.SameContent(path, temp, out string digest, ct)) return (Outcome.Failed, L.N("doğrulanamadı"));
             // From here RomRedux opens neither file again: every open or write the kernel reports is another program's.
             using var watch = Watcher.On(path, temp);
-            if (!Stat(path, out FileStat again) || !st.Untouched(again)) return (Outcome.Failed, L.N("kullanımda"));
-            // Looked at afresh, after the watch began: a program that opens the file later is reported by the watch.
-            if (OpenFiles.Has(st.Device, st.Inode, fresh: true)) return (Outcome.Failed, L.N("kullanımda"));
+            if (!Ready(path, st, fd, watch, ref retry, ct, temp, copy)) return (Outcome.Failed, L.N("kullanımda"));
+            var current = Extents(fd, sync: false);
+            if (!current.Encoded || current.Shared || InodeFlags(fd) != flags) return (Outcome.Skipped, null);
             watch.Poll();
-            if (watch.Original) return (Outcome.Failed, L.N("kullanımda"));
-
-            Unix.Journal.Swapping(temp, path);
-            Unix.Check(renameat2(AT_FDCWD, Unix.Z(temp), AT_FDCWD, Unix.Z(path), RENAME_EXCHANGE), "renameat2");
-            // The original now sits under the copy's name. A program that opened or wrote it since the last look
-            // could still write to it, so it takes its name back.
-            watch.Poll();
-            if (watch.Original || !Stat(temp, out FileStat old) || !st.Unchanged(old))
-            {
-                if (watch.Copy)
-                {
-                    // Both were opened: neither is given up. The journal settles them once no program holds the original.
-                    keep = true;
-                    return (Outcome.Failed, L.N("kullanımda; asıl dosya yanında saklandı, program kapanınca yerine konur"));
-                }
-                if (renameat2(AT_FDCWD, Unix.Z(temp), AT_FDCWD, Unix.Z(path), RENAME_EXCHANGE) != 0)
-                {
-                    keep = true;
-                    return (Outcome.Failed, L.NF("yazıldı, geri değiştirilemedi: {0}", temp));
-                }
+            if (watch.Original || watch.Copy || (protection?.Denies(path) ?? !Engine.SafePath(path)) || !StillSame(path, st) || !StillSame(temp, copy))
                 return (Outcome.Failed, L.N("kullanımda"));
-            }
-            return (Outcome.Changed, null);
+
+            ct.ThrowIfCancellationRequested();
+            Unix.Journal.Swapping(temp, path, copy, st, digest);
+            watch.Poll();
+            if (watch.Original || watch.Copy || (protection?.Denies(path) ?? !Engine.SafePath(path)) || !StillSame(path, st) || !StillSame(temp, copy))
+                return (Outcome.Failed, L.N("kullanımda"));
+            ct.ThrowIfCancellationRequested();
+            Unix.Check(Exchange(temp, path), "renameat2");
+            exchanged = true;
+            return Unix.CompleteSwap(path, st, temp, copy, watch, ref retry, ct);
         }
         finally
         {
-            if (!keep) Unix.Delete(temp);
+            if (!exchanged) Unix.Delete(temp, cleanup);
         }
     }
 
@@ -272,10 +334,12 @@ static class Native
     const long BTRFS_SUPER_MAGIC = 0x9123683E;
 
     /// <summary>statx without following a link; the file flags field holds the statx attributes here.</summary>
-    public static unsafe bool Stat(string path, out FileStat st)
+    public static bool Stat(string path, out FileStat st) => Stat(AT_FDCWD, path, AT_SYMLINK_NOFOLLOW, out st);
+
+    static unsafe bool Stat(int dir, string path, int flags, out FileStat st)
     {
         byte* b = stackalloc byte[256];
-        if (statx(AT_FDCWD, Unix.Z(path), AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS | STATX_BTIME, b) != 0)
+        if (statx(dir, Unix.Z(path), flags, STATX_BASIC_STATS | STATX_BTIME, b) != 0)
         {
             st = default;
             return false;
@@ -342,35 +406,38 @@ static class Native
     }
 
     /// <summary>
-    /// The files some process of this user holds open, by disk and inode. Looked up again at most every two
-    /// seconds: changing places with a file a program writes to could lose its writes.
+    /// The files processes visible to this user hold open, by disk and inode. Concurrent workers can share
+    /// a scan only if it began after they asked. A retry never reuses a stale answer.
     /// </summary>
     static class OpenFiles
     {
         static readonly object Gate = new();
-        static HashSet<(ulong, ulong)> open = [];
-        static DateTime read;
+        static Dictionary<(ulong, ulong), int>? open;
+        static long generation;
 
-        public static bool Has(ulong device, ulong inode, bool fresh = false)
+        public static bool Has(FileStat file, int? ownFd = null, FileStat? copy = null)
         {
+            long previous = Volatile.Read(ref generation);
             lock (Gate)
             {
-                if (fresh || DateTime.UtcNow - read > TimeSpan.FromSeconds(2))
+                if (open == null || previous == generation)
                 {
+                    Interlocked.Increment(ref generation);
+                    open = null;
                     open = Read();
-                    read = DateTime.UtcNow;
                 }
-                return open.Contains((device, inode));
+                return (open.TryGetValue((file.Device, file.Inode), out int holder) && holder != ownFd)
+                    || (copy is { } temp && open.ContainsKey((temp.Device, temp.Inode)));
             }
         }
 
-        static unsafe HashSet<(ulong, ulong)> Read()
+        static unsafe Dictionary<(ulong, ulong), int> Read()
         {
-            var set = new HashSet<(ulong, ulong)>();
+            var set = new Dictionary<(ulong, ulong), int>();
             byte* b = stackalloc byte[256];
             foreach (string proc in Directory.EnumerateDirectories("/proc"))
             {
-                if (!int.TryParse(Path.GetFileName(proc), out _)) continue;
+                if (!int.TryParse(Path.GetFileName(proc), out int pid)) continue;
                 IEnumerable<string> fds;
                 try { fds = Directory.GetFiles(Path.Combine(proc, "fd")); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
@@ -379,7 +446,11 @@ static class Native
                     // Following the link: the file the descriptor stands for.
                     if (statx(AT_FDCWD, Unix.Z(fd), 0, STATX_BASIC_STATS, b) != 0) continue;
                     ulong device = ((ulong)*(uint*)(b + 136) << 32) | *(uint*)(b + 140);
-                    set.Add((device, *(ulong*)(b + 32)));
+                    // Ignore only our operation's own descriptor. A second handle, even in this process,
+                    // or a descriptor belonging to any other process always counts as a holder.
+                    var key = (device, *(ulong*)(b + 32));
+                    if (pid != Environment.ProcessId || !int.TryParse(Path.GetFileName(fd), out int number) ||
+                        !set.TryAdd(key, number)) set[key] = -1;
                 }
             }
             return set;
@@ -387,13 +458,13 @@ static class Native
     }
 
     /// <summary>Some program of this user holds the file open; the journal waits for it before settling a copy.</summary>
-    public static bool HeldOpen(string path) => Stat(path, out FileStat st) && OpenFiles.Has(st.Device, st.Inode, fresh: true);
+    public static bool HeldOpen(string path) => !Stat(path, out FileStat st) || OpenFiles.Has(st);
 
     /// <summary>
     /// The kernel's own notice (inotify) of any program, of any user, opening, writing or closing after a write
     /// the original or the copy. It follows the files, not their names, so it keeps watching across the change.
     /// </summary>
-    sealed class Watcher : IDisposable
+    internal sealed class Watcher : IDisposable
     {
         readonly int fd, original, copy;
         public bool Original { get; private set; }
@@ -401,13 +472,13 @@ static class Native
 
         Watcher(int fd, int original, int copy) => (this.fd, this.original, this.copy) = (fd, original, copy);
 
-        public static Watcher On(string originalPath, string copyPath)
+        public static Watcher On(string originalPath, string? copyPath = null)
         {
             int fd = inotify_init1(IN_NONBLOCK | O_CLOEXEC);
             if (fd < 0) throw new UnixError(Unix.Errno, "inotify_init1");
             int a = inotify_add_watch(fd, Unix.Z(originalPath), IN_OPEN | IN_MODIFY | IN_CLOSE_WRITE | IN_DONT_FOLLOW);
-            int b = a < 0 ? -1 : inotify_add_watch(fd, Unix.Z(copyPath), IN_OPEN | IN_MODIFY | IN_CLOSE_WRITE | IN_DONT_FOLLOW);
-            if (b < 0)
+            int b = a < 0 || copyPath == null ? -1 : inotify_add_watch(fd, Unix.Z(copyPath), IN_OPEN | IN_MODIFY | IN_CLOSE_WRITE | IN_DONT_FOLLOW);
+            if (a < 0 || (copyPath != null && b < 0))
             {
                 int errno = Unix.Errno;
                 close(fd);
@@ -433,7 +504,8 @@ static class Native
                 for (long at = 0; at + 16 <= n; at += 16 + *(uint*)(b + at + 12))
                 {
                     int wd = *(int*)(b + at);
-                    if (wd == original) Original = true;
+                    if (wd < 0) Original = Copy = true; // IN_Q_OVERFLOW
+                    else if (wd == original) Original = true;
                     else if (wd == copy) Copy = true;
                 }
             }
@@ -465,7 +537,7 @@ static class Native
         return new SafeHandleZero(fd);
     }
 
-    const int AT_FDCWD = -100, AT_SYMLINK_NOFOLLOW = 0x100;
+    const int AT_FDCWD = -100, AT_SYMLINK_NOFOLLOW = 0x100, AT_EMPTY_PATH = 0x1000;
     const uint STATX_BASIC_STATS = 0x7FF, STATX_BTIME = 0x800;
     const int O_RDONLY = 0, O_RDWR = 2, O_CLOEXEC = 0x80000, O_NOATIME = 0x40000;
     const uint RENAME_EXCHANGE = 2;

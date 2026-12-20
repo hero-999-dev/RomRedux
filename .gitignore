@@ -10,6 +10,10 @@ src/bin/
 src/obj/
 cross/bin/
 cross/obj/
+tests/Ui/bin/
+tests/Ui/obj/
+tests/Protection/bin/
+tests/Protection/obj/
 *.user
 .vs/
 

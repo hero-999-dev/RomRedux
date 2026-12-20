@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Run against the exact application library in a staging folder or release archive. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <TargetFramework Condition="'$(RuntimeIdentifier)' == 'win-x64'">net10.0-windows</TargetFramework>
+    <UseWindowsForms Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>none</DebugType>
+    <AssemblyName>RomRedux.UiTests</AssemblyName>
+    <RomReduxAssembly Condition="'$(RomReduxAssembly)' == ''">$(MSBuildProjectDirectory)/../../app/RomRedux.dll</RomReduxAssembly>
+    <DefineConstants Condition="'$(RuntimeIdentifier)' != 'win-x64'">$(DefineConstants);UNIX_TESTS</DefineConstants>
+    <DefineConstants Condition="$(RuntimeIdentifier.StartsWith('osx'))">$(DefineConstants);MAC_TESTS</DefineConstants>
+    <InvariantGlobalization Condition="'$(RuntimeIdentifier)' != 'win-x64'">true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="RomRedux"><HintPath>$(RomReduxAssembly)</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' != 'win-x64'">
+    <Compile Include="../Ui/SafetyChecks.cs" Link="SafetyChecks.cs" />
+    <Compile Include="../Ui/ExchangeChecks.cs" Link="ExchangeChecks.cs" />
+    <Compile Include="../Ui/UnixFileUse.cs" Link="UnixFileUse.cs" />
+    <Compile Include="../Ui/MacSwapChecks.cs" Link="MacSwapChecks.cs" />
+  </ItemGroup>
+</Project>

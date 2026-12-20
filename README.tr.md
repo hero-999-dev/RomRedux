@@ -1,28 +1,30 @@
 # RomRedux
 
-Seçilen klasör ve dosyaları Windows'un kendi saydam sıkıştırmasıyla (WOF, `compact /exe` ile aynı
-mekanizma) yerinde küçültür. Dosyalar aynı adla, aynı yerde kalır ve programlar onları eskisi gibi
-açar; yalnızca diskte kapladıkları yer azalır. Arşiv yapmaz, dosya taşımaz, hiçbir şeyi silmez.
+RomRedux seçtiğin klasörleri ve dosyaları bulundukları yerde sıkıştırır. Oyunlarını ve
+programlarını alıştığın konumdan açmaya devam edebilirsin. Başlamadan önce olası kazancı
+ölç. Sonrasında **Hafıza → Alan değişimi** ile hangi klasörlerin büyüdüğünü incele.
 
-Ad bir yanlış anlamadan kaldı: sıkıştırılan şey emülatör ROM'ları değil, bilgisayarın diskidir.
+[Son sürümü indir](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
+[Sekiz dilde çevrimdışı kılavuz](RomRedux-Guide.html) · [English](README.md)
 
-macOS (Apple Silicon ve Intel, APFS) ve Linux (x64 ve arm64, Btrfs) sürümleri de var: aynı pencere,
-aynı motor, sistemin kendi sıkıştırması. Ayrıntısı `MAC.tr.md` ve aşağıda `macOS ve Linux`.
+Bu depodaki kaynak kod **0.6.2** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bazı özellikler o sürümde bulunmayabilir. Örnekleri denemek için HTML dosyasını kaydedip
+tarayıcında aç.
 
-İndirme: https://github.com/hero-999-dev/RomRedux/releases/latest (Windows, macOS ve Linux paketleri). Uygulama sonraki sürümleri
-kendisi bulur; bkz. `Güncelleme`.
+Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
+için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
+[macOS ve Linux belgesine](MAC.tr.md) bak.
 
 Pencere sekiz dilde: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. İlk açılışta
 sistemin dili seçilir (listede yoksa English); pencerenin altındaki `Dil` kutusu değiştirir ve seçimi hafızada
 tutar. Rapor dosyaları her dilde Türkçe yazılır.
-
-English: [README.md](README.md)
 
 ## Belgeler
 
 | Dosya | İçinde ne var |
 |---|---|
 | `README.tr.md` | Bu dosya: kurulum, kullanım, kurallar, dosyalar, derleme. `README.md` İngilizcesi; GitHub'da o görünür. |
+| [RomRedux-Guide.html](RomRedux-Guide.html) | Kurulum, etkileşimli örnekler ve sorun giderme için sekiz dilde kullanıcı kılavuzu. Tek dosyayı indirip tarayıcıda açabilirsin. |
 | `RomRedux.html` | Projenin görsel anlatımı: zihin haritaları, akışlar, pencerenin krokisi. Tarayıcıda çift tıkla açılır, internet istemez. |
 | `PROMPT.md` | Projeyi sıfırdan tek bir promptla yeniden kurdurmak için hazır metin. |
 | `HANDOVER.md` | Projeye ilk kez bakan bir yapay zekâ ya da geliştirici için devir notu: mimari, değişmez kurallar, tuzaklar. |
@@ -61,21 +63,29 @@ Bilinmesi gerekenler:
 
 ## macOS ve Linux
 
-Paketler Windows'ta üretilir: `python tools/package_cross.py <klasör>` (.NET 10 SDK ister). Çıkanlar:
+Windows'ta `python tools/package_cross.py <klasör>` komutuyla dört paketi üretebilirsin.
+.NET 10 SDK ve [Mac imza aracı](TEST.md#mac-paketlerini-hazırlama) gerekir.
 
-| Paket | Nerede çalışır |
+| Yerel 0.6.2 paketi | Nerede çalışır |
 |---|---|
-| `RomRedux-macOS-AppleSilicon.tar.gz` | M1 ve sonrası Mac'ler |
-| `RomRedux-macOS-Intel.tar.gz` | Intel Mac'ler |
+| `RomRedux-macOS-AppleSilicon-App.tar.gz` | M1 ve sonrası Mac'ler |
+| `RomRedux-macOS-Intel-App.tar.gz` | Intel Mac'ler |
 | `RomRedux-Linux-x64.tar.gz` | Sıradan Linux bilgisayarlar |
 | `RomRedux-Linux-arm64.tar.gz` | ARM Linux (Raspberry Pi 4/5 64 bit, ARM dizüstüler) |
 
 Her paketin içinde `OKU-BENI.txt` (Türkçe) ve `README.txt` (İngilizce) adım adım kurulumu anlatır. Kısaca:
 
-- **Mac:** `RomRedux.app`'i Uygulamalar'a sürükle; Terminal'de
-  `xattr -dr com.apple.quarantine /Applications/RomRedux.app` ve
-  `codesign --force --deep -s - /Applications/RomRedux.app`. Yalnızca APFS. Microsoft'un desteklediği
-  sürümler macOS 15, 26, 27.
+- **Mac (APFS).** `RomRedux.app`'i Uygulamalar'a taşı. Yerel 0.6.2 paketindeki ücretsiz ad hoc imza
+  paket bütünlüğünü denetler. Apple Developer ID imzası ve noter onayı yok. macOS ilk açılışı engelleyebilir.
+  İndirdiğin paketi resmî sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır. macOS uyarı verirse
+  [Apple'ın açıklamasını](https://support.apple.com/tr-tr/102445) oku. Hasarlı veya zararlı olarak
+  işaretlenen bir uygulamayı açma.
+- **Mac’te 0.6.1’den geçiş.** 0.6.2 yayımlandığında **Güncellemeye bak** düğmesini kullan.
+  Sorulduğunda resmî GitHub sayfasını açıp işlemcine uygun `-App.tar.gz` dosyasını indir. Devam
+  eden işlemin bitmesini bekle ve RomRedux’u kapat. Finder’da eski uygulamayı ayrı bir klasöre taşı.
+  Yeni uygulamayı bir bütün olarak kur. Klasörleri birleştirme ve yeni kopyayı doğrulayana kadar
+  eski kopyayı sakla. `~/Library/Application Support/RomRedux` klasörünü olduğu yerde bırak.
+  0.6.2’den sonraki GitHub güncellemelerini uygulama içinden alabilirsin.
 - **Linux:** `tar xzf …`, `cd RomRedux`, `./RomRedux`. Yalnızca Btrfs (ext4 ve xfs dosya sıkıştırması
   bilmez). Sistem klasörleri için `sudo -E ./RomRedux`.
 - **İlk iş öz-test:** `RomRedux --selftest`. Ana klasörde kendi yazdığı dosyalarla sıkıştırır, geri açar,
@@ -85,16 +95,44 @@ Farklar: yöntemler Mac'te LZFSE, Linux'ta Zstd, Zlib, LZO. Dosya yerinde deği�
 yanına yazılır, bayt bayt karşılaştırılır, tek adımda yer değiştirir (Linux'ta sıkıştırmayı çekirdek
 yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak yeniden başlat" yerine `sudo`.
 Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
-Pencere ve öz-test 14.12.2026'da GitHub'ın macOS (Apple Silicon, Intel; APFS) ve Ubuntu (Btrfs)
-makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klasörlerinde henüz kullanılmadı.
+19.12.2026'da pencere ve öz-test kontrolleri Apple Silicon ve Intel Mac (APFS) ile Ubuntu x64 ve ARM64
+(Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac'teki ilk “kullanımda” uyarısı
+ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. Bu Mac testleri yeni paket imzasından önce
+yapıldı. Güncellenmiş arşivlerin macOS üzerinde ilk açılış denemesi bekliyor.
 
 ## Hızlı başlangıç
 
-1. `Öneriler` sekmesinde `Bilgisayarı tara`ya bas (birkaç dakika sürer, hiçbir dosyayı değiştirmez).
-2. `Tüm önerilenleri seç`, sonra `İşaretlileri listeye ekle`.
-3. `Sıkıştır` sekmesinde yöntemi seç (LZX en çok yer açar) ve `Sıkıştır`a bas.
-4. Program Files altındaki klasörler için önce `Yönetici olarak yeniden başlat`.
-5. Sonuç `Hafıza` sekmesinde bir rapor olarak durur; istenirse oradan `Seçileni geri aç`.
+1. `Klasör ekle` veya `Dosya ekle` ile başla. Dosya ve klasörleri pencerenin ortasına da sürükleyebilirsin.
+2. İşlem yapacağın satırların kutularını işaretle. Düğmelerin yanında işaretli satır sayısını, toplam boyutu
+   ve tahmini kazancı görürsün. Bir satıra tıklamak, o satırı listeden kaldırmak için seçer.
+3. Tahmini incele. Yöntemi seçip `Sıkıştır`a bastığında işlem başlar. Windows'ta Program Files
+   altındaki klasörler için önce `Yönetici olarak yeniden başlat` düğmesini kullanabilirsin.
+4. Sonucu `Hafıza` sekmesinde incele. Gerekirse oradan `Seçileni geri aç` ile işlemi geri al.
+
+Nereden başlayacağına karar vermek için `Öneriler` sekmesinde `Bilgisayarı tara`ya bas.
+Önerileri incele ve `İşaretlileri listeye ekle` ile seçtiklerini aktar.
+
+### Seçim özeti
+
+Yeni bir klasör ya da dosya eklediğinde RomRedux dosyaları değiştirmeden ölçüm yapar. Sonraki
+açılışlarda varsa önceki değerleri ölçüm tarihiyle gösterir. Değişiklikleri görmek için `Ölç`e bas.
+Kayıtlı yerel hedeflerin her açılışta yeniden kontrol edilmesi için listenin altındaki `Açılışta ölç`
+kutusunu işaretle. Bu ayar başlangıçta kapalıdır. `Durdur` ile ölçümü kesebilirsin.
+
+RomRedux yerel profilde en fazla 512 ölçüm özetini yedi gün saklar. Yeniden ölçerken önce koruma
+kurallarını ve dosyaların güncel bilgilerini kontrol eder. Eşleşme varsa önceki tahmini kullanır,
+değişiklik varsa yeniden örnek alır. Sıkıştırma, geri açma ve haftalık işlem her seferinde dosyaları
+yeniden denetler. Önbelleğe örnek içerik veya klasördeki dosyaların listesi yazılmaz.
+
+
+Toplam boyut, korunan klasörler hariç dosyaların sıkıştırma öncesi boyutudur. Üst klasör ve alt
+klasörü birlikte işaretlersen içerikleri bir kez sayılır ve işlenir. Bir alt klasörün işlem
+dışında kalması için onu `Korunanlar` listesine ekle.
+
+`Tahmini kazanç` yalnızca bundan sonra açılabilecek alanı gösterir. Her hedef için uygun
+dosyaların en fazla 40'ından 256 KB'a kadar örnek okunur. Gerçek kazanç yönteme ve veriye
+göre değişebilir. Eksik ölçümde kısmi toplam gösterilmez. Önerilerden eklediğin klasörler
+taramanın sonucunu kullanır.
 
 ## Ne yapar
 
@@ -102,7 +140,10 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
 - **Sıkıştır sekmesi:** klasör ya da dosya ekle (sürükleyip bırakmak da olur), `Ölç` ile gerçek
   boyutu ve diskte kapladığı yeri gör, `Sıkıştır` ile küçült, `Geri aç` ile eski haline döndür.
   İlerleme çubuğu, geçen ve kalan süre, o an işlenen dosya ve sonunda sonuç özeti gösterilir.
-  `Son sıkıştırma` sütunu her satırın en son ne zaman sıkıştırıldığını yazar.
+  `Son sıkıştırma` sütunu her satırın en son ne zaman sıkıştırıldığını gösterir.
+  Windows’ta başlıklar arasındaki ayraçları sürükleyerek sütunları ayarlayabilirsin.
+  Sıkıştır ve Öneriler tablolarında sağ dış kenar sabit kalır. Pencere genişliğini
+  değiştirdiğinde sütunlar yeni alana uyum sağlar.
 - **Öneriler sekmesi:** `Bilgisayarı tara` sabit NTFS sürücülerdeki büyük klasörlere bakar ve
   sıkıştırmaya değer olanları tahmini kazançla sıralar. Tahmin, her klasörden boyuta göre seçilen
   40 dosyadan parça okuyup bellekte sıkıştırarak yapılır; hiçbir dosya değiştirilmez. Tahmini
@@ -121,22 +162,40 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
   yeniden ölçülmezler. `İşaretlileri korunanlara al` ise
   onları Korunanlar'a taşır: önerilerden ve Sıkıştır listesinden çıkarlar, sonraki taramalar da
   onları önermez. Son taramanın sonucu hatırlanır.
-- **Hafıza sekmesi:** bu bilgisayarda açılan toplam yer, son sıkıştırmanın tarihi ve yapılan her
-  işlem. Her işlem (bir `Sıkıştır` ya da `Geri aç` basışı) kapalı tek satırdır; açılınca kendi
+- **İlerleme** satırı işlenen yolu, dosya sayısını, veri miktarını, hızı ve geçen süreyi gösterir.
+  Yeterli ilerleme olduğunda tahmini kalan süre belirir. Duraklama süresi hesaba katılmaz.
+- **Kazanç grafiği** için Hafıza sekmesinde `Toplam kazanç` ya da `Dönemlik değişim` görünümünü seç.
+  Son 7, 30 veya 90 günü ya da tüm geçmişi inceleyebilirsin. Değerleri görmek için fareyi grafiğin
+  üzerine getir veya ok tuşlarını kullan. `Home` ilk, `End` son noktayı seçer. Geri açtığın dosyalar
+  net kazancı azaltır. Grafik sakladığın işlem kayıtlarına dayanır ve kayıt silince güncellenir.
+  Diskteki anlık boş alanı üstteki çubukta görebilirsin.
+- **Hafıza sekmesinde** kayıtlı işlemlerin net kazancı, son sıkıştırmanın tarihi ve yapılan her
+  işlem gösterilir. Her işlem (bir `Sıkıştır` ya da `Geri aç` basışı) kapalı tek satırdır; açılınca kendi
   raporu görünür: diskteki önce ve sonra, dosya sayıları, boş alanın değişimi, yönetici olarak
   çalışıp çalışmadığı, başarısız dosyalar (önce hedefe göre, açılınca dosya dosya, sebebiyle) ve
   hedeflerin her biri. `Seçileni geri aç` seçili hedefi, işlemin başka bir satırı seçiliyse
-  işlemin bütün hedeflerini geri açar; `Kaydı sil` aynı şekilde kaydı ve raporunu siler.
-  `Geçmişi temizle` onay sorup bütün kayıtları ve raporları siler; liste, Korunanlar ve dosyalar kalır.
-- **Gevşeyenler:** bir oyun ya da program güncellenince yazdığı dosyalar sıkışmamış olarak yeniden yazılır;
-  `Ölç` bu durumda satıra "gevşemiş: N dosya" yazar. Hafıza sekmesindeki `Gevşeyenleri yeniden sıkıştır`,
-  RomRedux'ün en son sıkıştırdığı hedefleri ölçer, gevşemiş olanları söyler ve onayla yeniden sıkıştırır
-  (yalnızca açılmış dosyalar işlenir). `Haftada bir kendiliğinden` aynı işi pazar 12:00'de pencere açmadan
-  yapar: Windows'ta Görev Zamanlayıcı, Mac'te LaunchAgent, Linux'ta crontab; elle `RomRedux --recompress`.
-  Pencere açıkken bu çalışma hiçbir şey yapmaz.
-  Raporlardan önce yazılmış kayıtlarda başarısız dosyaların adı ve sebebi yoktur; orada yalnızca
-  hangi hedefte kaç dosyanın başarısız olduğu listelenir.
+  işlemin bütün hedeflerini geri açar. `Kaydı sil` seçili kaydı, `Geçmişi temizle` onaydan sonra tüm kayıtları kaldırır.
+  Bir raporu ancak son kaydı kaldırıldığında ve klasör, dosya kimliği ve içerik özeti eşleştiğinde siler.
+  Eski sürümlerin doğrulanamayan raporları, değiştirdiğin dosyalar ve kişisel notlar yerinde kalır.
+  Çok eski kayıtlarda her hedef için yalnızca başarısız dosya sayısı bulunur.
+- **Hafıza → Alan değişimi** listedeki hedefleri son tamamlanmış sıkıştırmalarıyla karşılaştırır.
+  Geçerli korumaları uygular, yalnızca dosya üst verilerini ölçer, iç içe klasörleri bir kez sayar.
+  En çok büyüyenler başta görünür. **Hedeflerde ara** açık raporu bellekte süzer, diski yeniden taramaz.
+  Başlangıç kaydı yeterliyse dosya boyutları, diskte kaplanan yer ve tasarruf değişimi ayrı gösterilir.
+  Örneğin dosyaların toplamı 2 MiB, diskteki boyut 3 MiB arttıysa tasarruf 1 MiB azalmıştır.
+  Btrfs’te dosya boyutları ve sayıları gösterilir. Düzenlenen bir dosya hem sıkıştırılmış hem de
+  sıkıştırılmamış bloklar içerebilir ve hâlâ sıkıştırılmış görünebilir. Blokları incelemek için
+  [compsize](https://github.com/kilobyte/compsize) kullanılabilir. Eski kayıtlarda bazı ölçümler
+  eksiktir. Koruma kapsamı değişirse veya klasör değiştirilirse karşılaştırma yapılamayabilir.
+- **Yeniden sıkıştır** uygun dosyaları yeniden ölçüp onay ister. Adayların toplamı yeni dosyaları
+  ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.
+  **Haftada bir kendiliğinden** seçeneği pazar öğlen Windows’ta Görev Zamanlayıcı, Mac’te LaunchAgent,
+  Linux’ta crontab ile çalışır. Elle başlatmak için `RomRedux --recompress` kullan.
+  Pencere açıkken haftalık işlem çalışmaz.
 - **Korunanlar sekmesi:** hiçbir işlemin girmediği klasörler. `C:\Windows` ve `WindowsApps` sabittir.
+  Klasör yolu ve kaydedilebilen dosya sistemi kimliği birlikte korunur. Aynı birimde adı değişen
+  klasör ve eski yolu kullanan yeni klasör koruma altında kalır. İkinci sürücü harfi, Linux bağlama
+  noktası veya aynı APFS adının farklı yazımı üzerinden de koruma uygulanır.
 
 ## Yöntemler
 
@@ -150,44 +209,58 @@ makinelerinde gerçekten çalıştırıldı ve geçti; gerçek kullanıcı klas�
 ## Bilinmesi gerekenler
 
 - Yalnızca NTFS sürücülerde çalışır; ağ yolları kabul edilmez.
-- Sıkıştırılmış bir dosyaya yazılırsa (örneğin bir güncelleme) Windows onu kendiliğinden açar;
-  `Gevşeyenleri yeniden sıkıştır` bunları bulur (bkz. Hafıza sekmesi).
-- Resim, arşiv gibi zaten sıkıştırılmış türler ve 4 KB'tan küçük dosyalar atlanır.
-- Video ve müzik dosyalarına hiç dokunulmaz; `.wav` gibi sıkıştırılmamış ses de buna dahildir.
-  `.ts` uzantısı 16 MB'tan büyükse video sayılır, küçükse kaynak kod (TypeScript) sayılıp işlenir.
+- Windows’ta salt okunur aramalar özgün baytları [WOF üzerinden alır](https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation).
+  Yerel NTFS testinde dosyayı yazma yetkisiyle açmak, içeriği ve değişiklik zamanı aynı kalsa bile
+  sıkıştırmayı kaldırabildi. Arama araçları kendi indekslerini ve önbelleklerini de yazabilir.
+  Diğer klasörler ve Geri Dönüşüm Kutusu da diskte yer kaplar. Dosya boyutları ve tarihler bir
+  değişikliğe hangi uygulamanın yol açtığını göstermez.
+- İlk sıkıştırmada arşivler, sıkıştırılmış resim türleri ve 4 KiB veya daha küçük dosyalar atlanır.
+- Sıkıştırma ve geri açma, bilinen ses ve video uzantılarını atlar. Buna `.wav`, `.midi` ve
+  `.mxf` de dahildir. RomRedux dosya adına bakar. `.ts` için 16 MiB üzerini video sayar.
+  Diğer türleri de korumak için klasörü Korunanlar'a ekle.
 - Yalnızca bulutta duran dosyalar (indirilmemiş OneDrive dosyaları gibi) atlanır; okumak onları indirirdi.
-  Kısayol klasörlerinin (bağlantıların) içine girilmez.
+  Kısayol klasörlerinin (bağlantıların) içine girilmez. Gizli veya salt okunur işaretli Windows dosyaları
+  sıkışabilir. Bir klasörün tamamen işlem dışı kalması için Korunanlar'a ekle.
 - Tarama `Windows`, `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` ve `Microsoft`
   klasörlerini önermez; istenirse elle eklenebilir.
-- Başka bir programın açık tuttuğu dosyalar "kullanımda" diye bildirilir, gerisi yapılır. Windows
-  sıkıştırırken dosyayı kilitler: o sırada başka bir program ona yazamaz, yazılan bir şey kaybolmaz.
+- Windows, Linux ve macOS'ta RomRedux sıkıştırma veya geri açma sırasında kullanımda olduğunu
+  algıladığı dosyayı 100, 200, 400 ve 800 ms arayla yeniden kontrol eder. Dosya başına toplam
+  bekleme en fazla 1,5 saniyedir. Dosya serbest kalırsa yalnızca aynı ve değişmemiş dosyayla
+  devam eder. Kilit sürerse “kullanımda” diye bildirip diğer dosyalara geçer.
+  `Durdur` beklemeyi de keser. Erişim izni yoksa yeniden deneme yapılmaz.
 - Seçilen klasörlerin içinden çalışan bir program varsa (örneğin açık bir oyun), `Sıkıştır` ve
   `Geri aç` başlamadan önce adını söyleyip sorar; en çok yeri program kapalıyken açar.
 - Program Files gibi korumalı klasörler için uygulamadaki `Yönetici olarak yeniden başlat` düğmesi var.
 - `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
 - `Duraklat` işi elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
 - Alttaki `Tema:` Sistem, Açık ya da Koyu seçer; uygulama yeniden açılınca gelir.
-- `Geri aç` başlamadan önce sürücüde yer olup olmadığına bakar (gereken yer + 512 MB); yoksa hiç başlamaz.
+- Seçilen klasörlerin diskleri üstte görünür. Diğer diskler için listeyi kaydır. Kısaltılmış klasör
+  yollarını ve durum açıklamalarını tam okumak için imleci satırın üzerinde beklet.
+- Kuyrukta beklerken dosya değişirse RomRedux o dosyayı atlar. Tekrar ölçüp işlemi yeniden başlat.
+- Korunan klasöre üst dizindeki bir bağlantı üzerinden ulaşılsa da uygulama bu yolu atlar.
+  Önizleme, elle başlatılan işlemler ve haftalık görev aynı kurala uyar. İç içe hedefler bir kez sayılır.
+- `Geri aç` her diskte gereken alanı ve 512 MiB güvenlik payını denetler. Mac ve Linux'ta
+  asıl dosyalar hâlâ dururken yazılacak geçici kopyalar da hesaba katılır. İki kopyada farklı
+  düzenlemeler varsa ikisi de korunur ve pencere dosyaların yerini gösterir.
 - İşlem sürerken uygulama düşük öncelikte çalışır ve iki çekirdeği boş bırakır; bilgisayar kullanılabilir kalır.
 
 ## Güncelleme
 
-- Uygulama açılışta bir kez GitHub'daki son sürüme bakar (`api.github.com/repos/hero-999-dev/RomRedux/releases/latest`).
-  Bakılamazsa pencerenin altında gri bir not çıkar: bağlantı yoksa "GitHub'a ulaşılamadı", GitHub'ın girişsiz
-  soru sınırı (saatte 60) dolmuşsa ne zaman yeniden denenebileceği. `Güncellemeye bak` aynı bakışı elle yapar.
-- Yeni sürüm varsa üstte bir şerit çıkar: `Güncelle`, `Sürüm notları` (sürüm sayfasını açar), `Sonra`.
-- `Güncelle` onay sorar, bu sistemin paketini indirir ve GitHub'ın verdiği SHA-256 özetiyle denetler; tutmazsa
-  hiçbir dosyaya dokunmaz. Sonra dosyaları yerine koyar, yeni sürümü açar ve kendini kapatır. Liste, hafıza
-  ve Korunanlar olduğu gibi kalır (onlar `RomRedux-Data\` ya da sistemin veri klasöründedir).
-  - Windows: çalışan exe `RomRedux.exe.old` adını alır, yenisi yerine geçer; eski dosya bir sonraki açılışta silinir.
-  - macOS: `RomRedux.app` içindeki her dosya önce yanına yazılır, sonra tek adımda eskinin yerine geçer.
-  - Linux: `RomRedux` klasöründe aynı şekilde.
-- Klasör yazılamıyorsa (Program Files, `/Applications` başka kullanıcınınsa, `/opt`) ya da `app\` gibi
-  geliştirici derlemesinden çalışıyorsa indirme sayfası açılır.
-- Açılışta uygulama kendi exe'sini sıkıştırır; güncelleme bunun bitmesini bekler, yeni exe'yi de yerine koymadan
-  önce sıkıştırır.
-- İşlem sürerken güncelleme başlamaz. Uygulamanın internete çıktığı tek yer budur; hiçbir veri gönderilmez
-  (istek yalnızca sürüm numarasını taşıyan bir `User-Agent` ile gider).
+- Alttaki sürüm numarası [resmî GitHub sürümleri sayfasını](https://github.com/hero-999-dev/RomRedux/releases/latest)
+  açar. RomRedux açılışta ve `Güncellemeye bak` düğmesine bastığında bu depoyu denetler.
+  GitHub'a ulaşılamazsa veya istek sınırı dolarsa altta bilgi verir.
+- `Güncelle` onayını alır, ayarları kaydeder ve sistemine uygun paketi indirir. Sürüm, paket boyutu
+  ya da GitHub'ın verdiği SHA-256 özeti uyuşmazsa kurulum durur. Klasörlerin, geçmişin ve
+  Korunanlar listesi GitHub'a gönderilmez.
+- 0.6.2 ile gelen güncelleyici Windows'ta EXE'yi yedek alarak değiştirir. Linux ve macOS'ta
+  doğrulanmış uygulama klasörlerinin tamamı tek adımda yer değiştirir. Eski sürüm, yeni pencere
+  sürümünü doğrulayana kadar saklanır. Açılış başarısız olursa uygulama önceki sürümü geri yüklemeyi
+  dener. Kesinti olursa sonraki başarılı açılışta iki kopyayı doğrulayıp geçici dosyaları temizler.
+- Yazma izni yoksa, `app\` gibi bir geliştirici derlemesi kullanıyorsan veya Mac ya da Linux
+  uygulama klasörüne ek dosyalar konmuşsa uygulama GitHub indirme sayfasını açmayı önerir.
+  Taşınabilir kopyayı taşırken `RomRedux-Data` klasörünü ve kişisel dosyalarını koru.
+- Windows paketinde yayıncı imzası, macOS paketinde Developer ID imzası yok. SHA-256 değeriyle
+  arşivin GitHub'daki dosyayla aynı olup olmadığını denetleyebilirsin.
 
 ## Dosyalar
 
@@ -202,12 +275,16 @@ RomRedux
 │  ├─ Program.cs           giriş: güncelleme sonrası, --recompress, görev çubuğu kimliği, pencere
 │  ├─ MainForm.cs          pencere: dört sekme, işlemler, rapor ağacı
 │  ├─ Engine.cs            motor: ölç, sıkıştır, geri aç, bilgisayarı tara
+│  ├─ SelectionPreview.cs  işaretli satırların boyutu ve tahmini kazancı
 │  ├─ Native.cs            Windows çağrıları (WOF)
-│  ├─ Store.cs             hafıza dosyası, rapor dosyası, sayı biçimleri
+│  ├─ Store.cs             geçmiş, rapor doğrulama ve sayı biçimleri
+│  ├─ Profile.cs           ayar kilidi, kayıt ve koruma kopyası
+│  ├─ Protection.cs        yol ve dosya sistemi kimlikleri
 │  ├─ DiskPanel.cs         disk çubukları
 │  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
 │  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
-│  ├─ Recompress.cs        gevşeyen hedefler, --recompress ve haftalık görev (ortak)
+│  ├─ SpaceReview.cs       güncel ölçümü geçmiş kayıtlarla karşılaştırma (ortak)
+│  ├─ Recompress.cs        uygun hedefler, --recompress ve haftalık görev (ortak)
 │  └─ RomRedux.ico         simge, piksel bir küp
 ├─ cross\                  macOS ve Linux: Avalonia penceresi, MacNative, LinuxNative, öz-test
 ├─ tests\Test-Engine.ps1   motoru ve pencereyi geçici bir klasörde dener
@@ -216,9 +293,9 @@ RomRedux
 ├─ tools\package_cross.py  dört Mac ve Linux paketini üretir
 ├─ lang\                  çeviri tabloları: anahtar Türkçe metin, değer çevirisi; keys.json bütün anahtarlar
 ├─ tools\lang_keys.py     anahtarları koddan çıkarır, eksik ve bozuk ({0}, satır sonu) çevirileri listeler
-├─ tools\build_web.py     RomRedux.html'den Vercel sayfasını (web\index.html) yazar
+├─ tools\build_web.py     RomRedux-Guide.html dosyasını doğrular ve yalnızca web\index.html yazar
 ├─ vercel.json             Vercel: build_web.py çalışır, yalnızca web\ yayımlanır (.md dosyaları değil)
-└─ RomRedux.html, README.md, README.tr.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md, MAC.tr.md
+└─ RomRedux-Guide.html, RomRedux.html, README.md, README.tr.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md, MAC.tr.md
 ```
 
 ## Hafıza dosyaları
@@ -232,13 +309,25 @@ yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörü
 | `Algorithm` | Seçili yöntem (`Lzx`, `Xpress16K`, `Xpress8K`, `Xpress4K`). |
 | `Targets` | Sıkıştır listesindeki yollar. |
 | `Excluded` | Korunanlar'a eklenen yollar. |
+| `ProtectionFormat`, `ReportProofs` | Koruma kayıt biçimi ve yeni raporların kimlikleri ile SHA-256 özetleri. |
 | `History` | Her işlemin her hedefi için bir satır: zaman, işlem, yol, yöntem, önce ve sonra (bayt), dosya sayıları, süre, yarıda kalıp kalmadığı ve işlemin adı (`Run`). |
+| `History[].LogicalBytes`, `PackedFiles`, `Scope` | Karşılaştırma için boyut, sıkıştırılmış görünen dosya sayısı ve kapsamın özeti. Bu özellik tek tek dosya adlarını saklamaz. Eski kayıtlarda bu alanlar olmayabilir. |
 | `ScanDate`, `Suggestions` | Son taramanın tarihi ve bulduğu adaylar. |
 
-Okunamayan bir hafıza dosyası silinmez: `memory.json.bad` olarak saklanır ve boş bir hafızayla başlanır.
+`memory.json.protection.json` korunan yolların ve klasör kimliklerinin ayrı kopyasıdır.
+`memory.json.lock` oturumları sıraya alır ve yarım kalmış koruma değişikliklerini işaretler.
+Yedek alırken uygulamayı kapatıp profil klasörünün tamamını birlikte kopyala.
 
-`app\reports\<işlem>.txt`, işlem adı `yyyyMMdd-HHmmss-compress` ya da `-decompress`. Sekmeyle ayrılmış,
-satır başına bir bilgi:
+- Kayıt başarısız olursa **Yeniden dene** ile kaydı doğrula. Başarıyı görmeden pencereyi kapatırsan
+  özellikle disk tamamen yazmaya kapalıysa son değişiklik kaybolabilir.
+- Diğer pencere ayarları değiştirdiyse bu pencereyi kapatıp yeniden aç.
+- Hasarlı ayar dosyasını RomRedux `.bad` kopyasıyla saklar. Önceki kopyanın üzerine yazmaz.
+  Kullanılabilen korumaları geri getirir ve haftalık çalışmayı da durdurur. **Korunanlar** sekmesinde
+  listeyi gözden geçir, eksikleri ekle ve **Listeyi doğrula** ile onayla. Koruma kopyası yalnızca bu
+  listeyi içerir. Hedefler ve geçmiş için kendi yedeğini sakla.
+
+Raporlar profil klasörünün altındaki `reports\<işlem>.txt` dosyalarındadır. İşlem adı
+`yyyyMMdd-HHmmss-compress` ya da `yyyyMMdd-HHmmss-decompress` ile başlar. Alanları sekme ayırır.
 
 ```
 admin   1
@@ -247,7 +336,7 @@ target  <hedef klasör>
 fail    <sebep>    <dosya yolu>
 ```
 
-Uygulama açıkken `memory.json` elle değiştirilmez: uygulama durumu bellekte tutar ve dosyanın üstüne yazar.
+Eşzamanlı değişiklik algılandığında eski pencere işlem yapmayı ve ayar yazmayı durdurur.
 
 ## Derleme
 
@@ -277,12 +366,24 @@ Simge değişecekse: `pwsh -File tools\Make-Icon.ps1`, ardından yeniden derle; 
 
 ## Test
 
-`pwsh -File tests\Test-Engine.ps1` — ayrıntısı `TEST.md` içinde. Yalnızca `%TEMP%\romredux-test`
-klasörüne dokunur ve "All checks passed." ile biter. Mac ve Linux'ta `RomRedux --selftest`.
+Windows’ta NTFS, Python 3.12+, PowerShell 7 ve .NET 10 SDK ile `python tools/test_local.py` çalıştır.
+Paket içindeki haftalık işlemi ve güncelleyiciyi de sınamak için `--archive yol/RomRedux-Windows.zip` ekle.
+Test kendi geçici klasöründe çalışır ve sonunda bu klasörü kaldırır. Mac ve Linux’ta `RomRedux --selftest`
+kullan. [Test notlarında](TEST.md) ek kontroller ve platform sınırlamaları bulunur.
+
+## Sürüm arşivlerini hazırlama
+
+Windows'ta .NET 10, Python 3.11+ ve PowerShell 7 ile temiz kaynak klasöründe
+`python tools/package_release.py <boş-çıktı-klasörü>` çalıştır. Windows ve ortak arayüz projelerinin
+sürümü aynı olmalı. Komut beş arşivi ve `SHA256SUMS.txt` dosyasını yerel olarak üretir. Windows ZIP'i
+0.6.1'in beklediği `RomRedux/RomRedux.exe` yolunu, Mac ve Linux paketleri sürümle birlikte dosya
+özetlerini içeren `RomRedux.files.json` kaydını taşır. Yalnızca iki Mac paketine ad hoc imza uygulanır.
+[Mac imza aracını](TEST.md#mac-paketlerini-hazırlama) önceden hazırla. Sertifika veya Apple hesabı
+gerekmez. Komut hiçbir şey yüklemez ve sürümü yayımlamaz.
 
 ## Gizlilik
 
-Depoda bu bilgisayara ait hiçbir şey yoktur: `app\RomRedux-Data\` (eski `app\memory.json`, `app\reports\`) ve derleme artıkları
-(`src\bin`, `src\obj`) `.gitignore` ile dışarıda tutulur. Uygulama yalnızca GitHub'daki son sürüme
-bakmak ve onayla güncellemeyi indirmek için internete çıkar, hiçbir yere veri göndermez; yazdığı tek yer
-kendi hafıza ve rapor dosyalarıdır (güncellemede kendi program dosyaları).
+Ayarlar, hedefler, raporlar ve kurtarma kayıtları bilgisayarında kalır. Mac ve Linux'ta seçilen
+dosyanın yanında geçici bir kopya oluşabilir. Kurtarma hangi kopyanın güncel olduğunu doğrulayamazsa
+ikisini de saklar. Sürüm kontrolü ve indirme için GitHub'a yapılan isteklerin tarayıcı kimliğinde
+uygulamanın sürümü bulunur. Hedef listesi, dosya içerikleri ve geçmiş bu isteklere eklenmez.

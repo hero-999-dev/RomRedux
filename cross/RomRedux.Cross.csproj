@@ -13,7 +13,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>RomRedux</AssemblyName>
     <RootNamespace>RomRedux</RootNamespace>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
+    <!-- Release artifacts are built before tagging, including from source ZIPs. -->
+    <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Release'">false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -31,9 +33,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RomRedux.UiTests" />
     <Compile Include="..\src\Engine.cs" Link="Shared\Engine.cs" />
+    <Compile Include="..\src\Protection.cs" Link="Shared\Protection.cs" />
+    <Compile Include="..\src\Profile.cs" Link="Shared\Profile.cs" />
+    <Compile Include="..\src\SelectionPreview.cs" Link="Shared\SelectionPreview.cs" />
+    <Compile Include="..\src\Measurements.cs" Link="Shared\Measurements.cs" />
+    <Compile Include="..\src\Activity.cs" Link="Shared\Activity.cs" />
+    <Compile Include="..\src\Savings.cs" Link="Shared\Savings.cs" />
+    <Compile Include="..\src\SpaceReview.cs" Link="Shared\SpaceReview.cs" />
     <Compile Include="..\src\Store.cs" Link="Shared\Store.cs" />
     <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
+    <Compile Include="..\src\UpdateReceipt.cs" Link="Shared\UpdateReceipt.cs" />
     <Compile Include="..\src\Lang.cs" Link="Shared\Lang.cs" />
     <Compile Include="..\src\Recompress.cs" Link="Shared\Recompress.cs" />
     <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />
@@ -46,6 +57,19 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+  </ItemGroup>
+
+  <!-- The single-file Mac host resolves these from Contents/Frameworks. Keep them out
+       of the SDK's app-local native probing list and publish them as explicit inputs.
+       The packager verifies their digests and signatures before and after signing. -->
+  <ItemGroup Condition="'$(RomReduxOs)' == 'MAC' and '$(PublishSingleFile)' == 'true'">
+    <PackageReference Include="Avalonia.Native" Version="12.1.6" ExcludeAssets="native" GeneratePathProperty="true" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.macOS" Version="8.3.1.3" ExcludeAssets="native" GeneratePathProperty="true" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="3.119.4" ExcludeAssets="native" GeneratePathProperty="true" />
+    <Content Include="$(PkgAvalonia_Native)/runtimes/osx/native/libAvaloniaNative.dylib;
+                      $(PkgHarfBuzzSharp_NativeAssets_macOS)/runtimes/osx/native/libHarfBuzzSharp.dylib;
+                      $(PkgSkiaSharp_NativeAssets_macOS)/runtimes/osx/native/libSkiaSharp.dylib"
+             Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

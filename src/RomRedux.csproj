@@ -8,7 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>RomRedux</AssemblyName>
     <RootNamespace>RomRedux</RootNamespace>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
+    <!-- Release artifacts are built before tagging, including from source ZIPs. -->
+    <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Release'">false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

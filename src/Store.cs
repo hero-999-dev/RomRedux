@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -13,6 +16,13 @@ public sealed class HistoryEntry
     public string Algorithm { get; set; } = "";
     public long Before { get; set; }
     public long After { get; set; }
+    // Older reports have the on-disk total only. Never infer the logical size from it.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? LogicalBytes { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PackedFiles { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Scope { get; set; }
     public int Files { get; set; }
     public int Changed { get; set; }
     public int Skipped { get; set; }
@@ -35,13 +45,15 @@ public sealed class RunReport
     public List<(string Target, List<Failure> Files)> Failed { get; } = [];
 
     // One fact per line, tab separated: "admin 1", "free drive before after", "target path", "fail reason path".
-    public bool Write(string file)
+    internal bool Create(string file, out string digest)
     {
+        digest = "";
         try
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
-            using var writer = new StreamWriter(file, false, new UTF8Encoding(false));
+            using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+            using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
             writer.WriteLine($"admin\t{(Elevated ? 1 : 0)}");
+            writer.WriteLine($"report\t{Guid.NewGuid():N}");
             foreach (var (drive, before, after) in Free)
                 writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"free\t{drive}\t{before}\t{after}"));
             foreach (var (target, files) in Failed)
@@ -49,6 +61,9 @@ public sealed class RunReport
                 writer.WriteLine($"target\t{target}");
                 foreach (Failure f in files) writer.WriteLine($"fail\t{f.Reason}\t{f.Path}");
             }
+            writer.Flush();
+            stream.Position = 0;
+            digest = Convert.ToHexString(SHA256.HashData(stream));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -64,8 +79,11 @@ public sealed class RunReport
         {
             if (!File.Exists(file)) return null;
             var report = new RunReport();
+            bool header = false;
             foreach (string line in File.ReadLines(file))
             {
+                if (!header && line is not ("admin\t0" or "admin\t1")) return null;
+                header = true;
                 string[] part = line.Split('\t');
                 switch (part[0])
                 {
@@ -85,7 +103,7 @@ public sealed class RunReport
                         break;
                 }
             }
-            return report;
+            return header ? report : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -98,7 +116,7 @@ public sealed class RunReport
 /// What the app remembers about this computer: the chosen folders, the method,
 /// the folders it must never enter and every run it made. One JSON file beside the exe.
 /// </summary>
-public sealed class Memory
+public sealed partial class Memory
 {
     static readonly JsonSerializerOptions Options = new()
     {
@@ -127,52 +145,6 @@ public sealed class Memory
     public static string? SharedFolder;
     public static Action<string>? HandBack;
 
-    public static Memory Load(string? file = null)
-    {
-        string path = file ?? Locate();
-        var memory = new Memory();
-        if (File.Exists(path))
-        {
-            try
-            {
-                string json = File.ReadAllText(path);
-                memory = JsonSerializer.Deserialize<Memory>(json, Options) ?? new Memory();
-                // A memory written before 0.5.0 has no language at all, and those copies spoke only Turkish:
-                // an update keeps them in Turkish instead of switching to the system's language.
-                if (!json.Contains("\"Language\"", StringComparison.Ordinal)) memory.Language = "tr";
-            }
-            catch (JsonException)
-            {
-                // Keep the unreadable file for the owner instead of overwriting it at the next save.
-                File.Copy(path, path + ".bad", true);
-                HandBack?.Invoke(path + ".bad");
-            }
-        }
-        memory.Targets ??= [];
-        memory.Excluded ??= [];
-        memory.History ??= [];
-        memory.Suggestions ??= [];
-        memory.file = path;
-        return memory;
-    }
-
-    public bool Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
-            string temp = file + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, Options));
-            File.Move(temp, file, true);
-            HandBack?.Invoke(file);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>
     /// The history as runs, oldest first: one press of Sıkıştır or Geri aç with every target it took.
     /// Lines carry their run's name; the older ones without a name are told apart by their time.
@@ -190,46 +162,119 @@ public sealed class Memory
         return runs;
     }
 
-    // The name comes from this app, yet the memory file can be edited by hand: never leave the reports folder.
-    string ReportFile(string run) =>
-        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(file)!, "reports", System.IO.Path.GetFileName(run) + ".txt");
+    internal sealed record ReportProof(NodeId DirectoryId, NodeId FileId, string Hash);
+    [JsonInclude] internal Dictionary<string, ReportProof> ReportProofs { get; private set; } = [];
+    static readonly Regex RunName = new(@"\A[0-9]{8}-[0-9]{6}-(?:compress|decompress)(?:-[0-9]+)?\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
-    /// <summary>Writes the report of a run that ended at <paramref name="when"/> and returns the run's name.</summary>
+    string ReportFolder => Path.Combine(Path.GetDirectoryName(file)!, "reports");
+
+    // A name in editable history is not proof of ownership. Resolve the whole
+    // path on every read, creation and removal, including the parent directories.
+    string? ReportFile(string run, Engine guard)
+    {
+        if (file.Length == 0 || !RunName.IsMatch(run)) return null;
+        string path = Path.Combine(ReportFolder, run + ".txt");
+        return guard.IsProtected(path) ? null : path;
+    }
+
+    /// <summary>A missing report must never make this entry refer to a different file.</summary>
     public string SaveReport(DateTime when, string action, RunReport report)
     {
-        string name = $"{when:yyyyMMdd-HHmmss}-{action}", run = name;
-        for (int n = 2; File.Exists(ReportFile(run)); n++) run = $"{name}-{n}";
-        if (report.Write(ReportFile(run)))
+        string name = string.Create(CultureInfo.InvariantCulture, $"{when:yyyyMMdd-HHmmss}-{action}");
+        string unavailable = "missing-" + Guid.NewGuid().ToString("N");
+        using var temporary = operation == null ? BeginOperation() : null;
+        if (operation == null || !RunName.IsMatch(name)) return unavailable;
+        try
         {
-            HandBack?.Invoke(System.IO.Path.GetDirectoryName(ReportFile(run))!);
-            HandBack?.Invoke(ReportFile(run));
+            Engine guard = CreateEngine();
+            string folder = ReportFolder;
+            if (guard.IsProtected(folder)) return unavailable;
+            bool exists = Directory.Exists(folder);
+            Directory.CreateDirectory(folder);
+            if (guard.IsProtected(folder) || !Native.Identity(folder, false, out var parent, out bool dir, out _) || !dir)
+                return unavailable;
+            if (!exists) HandBack?.Invoke(folder);
+            string run = name;
+            for (int n = 2; ; n++)
+            {
+                string? path = ReportFile(run, guard);
+                if (path == null) return unavailable;
+                if (!File.Exists(path) && !Directory.Exists(path) && !ReportProofs.ContainsKey(run))
+                {
+                    if (!report.Create(path, out string hash) || guard.IsProtected(path) ||
+                        !Native.Identity(path, false, out var id, out var isDir, out uint links) || isDir || links != 1 ||
+                        !Native.Identity(folder, false, out var now, out _, out _) || parent != now) return unavailable;
+                    ReportProofs[run] = new(parent, id, hash);
+                    HandBack?.Invoke(path);
+                    return run;
+                }
+                run = $"{name}-{n}";
+            }
         }
-        return run;
+        catch (Exception e) when (StorageFailure(e)) { return unavailable; }
     }
 
-    public RunReport? LoadReport(string run) => run.Length == 0 ? null : RunReport.Read(ReportFile(run));
-
-    public void DeleteReport(string run)
+    public RunReport? LoadReport(string run)
     {
-        if (run.Length == 0) return;
-        try { File.Delete(ReportFile(run)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-    }
-
-    /// <summary>
-    /// Forgets every run: the history lines and every report file. The list, the protected folders and the files
-    /// themselves stay as they are. Returns how many reports could not be deleted.
-    /// </summary>
-    public int ClearHistory()
-    {
-        History.Clear();
-        int left = 0;
-        string folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(file)!, "reports");
-        if (!Directory.Exists(folder)) return 0;
-        foreach (string report in Directory.EnumerateFiles(folder, "*.txt"))
+        if (string.IsNullOrEmpty(run)) return null;
+        try
         {
-            try { File.Delete(report); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { left++; }
+            string? path = ReportFile(run, CreateEngine());
+            if (path == null || !SafeFile(path)) return null;
+            // Keep older reports readable, but never assume that they are safe to delete.
+            if (ReportProofs.TryGetValue(run, out var proof) && !Matches(path, proof)) return null;
+            return RunReport.Read(path);
+        }
+        catch (Exception e) when (StorageFailure(e)) { return null; }
+    }
+
+    static bool Matches(string path, ReportProof? proof)
+    {
+        if (proof == null) return false;
+        bool Same() =>
+            Native.Identity(Path.GetDirectoryName(path)!, false, out var parent, out bool dir, out _) &&
+            dir && parent == proof.DirectoryId &&
+            Native.Identity(path, false, out var id, out bool folder, out uint links) &&
+            !folder && links == 1 && id == proof.FileId;
+        if (!Same()) return false;
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(file)) == proof.Hash && Same();
+    }
+
+    // Only process runs being forgotten, never enumerate reports/*.txt. Commit
+    // the history first, so that a failed or stale save cannot delete a report.
+    public int ClearHistory() => Forget(History.ToList());
+
+    internal int Forget(List<HistoryEntry> selected)
+    {
+        using var lease = BeginOperation();
+        if (lease == null) return -1;
+        var before = History;
+        var oldProofs = ReportProofs;
+        var chosen = selected.ToHashSet();
+        History = before.Where(entry => !chosen.Contains(entry)).ToList();
+        var remaining = History.Select(h => h.Run).ToHashSet();
+        var removed = before.Where(chosen.Contains).Select(h => h.Run)
+            .Where(run => RunName.IsMatch(run) && !remaining.Contains(run)).Distinct().ToList();
+        ReportProofs = new(oldProofs);
+        foreach (string run in removed) ReportProofs.Remove(run);
+        if (!Save()) { History = before; ReportProofs = oldProofs; return -1; }
+
+        int left = 0;
+        Engine guard = CreateEngine();
+        foreach (string run in removed)
+        {
+            try
+            {
+                string? path = ReportFile(run, guard);
+                if (path == null) { left++; continue; }
+                if (!File.Exists(path)) continue;
+                if (!oldProofs.TryGetValue(run, out var proof) || !Matches(path, proof) ||
+                    guard.IsProtected(path)) { left++; continue; }
+                File.Delete(path);
+            }
+            catch (Exception e) when (StorageFailure(e)) { left++; }
         }
         return left;
     }
@@ -281,9 +326,9 @@ public sealed class Memory
     {
         try
         {
-            string probe = System.IO.Path.Combine(folder, ".romredux-probe");
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
+            if (!Engine.SafePath(folder)) return false;
+            string probe = Path.Combine(folder, ".romredux-probe-" + Guid.NewGuid().ToString("N"));
+            using var marker = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

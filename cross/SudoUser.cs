@@ -1,3 +1,4 @@
+#if MAC || LINUX
 using System.Runtime.InteropServices;
 
 namespace RomRedux;
@@ -51,3 +52,4 @@ static class SudoUser
         return Marshal.PtrToStringUTF8(Marshal.ReadIntPtr(pw, OperatingSystem.IsMacOS() ? 48 : 32));
     }
 }
+#endif

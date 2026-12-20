@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace RomRedux;
 
@@ -26,7 +27,11 @@ sealed class Table : Grid
         this.checks = checks;
         // The rows and the head scroll sideways together when the window is narrower than the columns;
         // the path column takes whatever room is left and shortens its text first.
-        var inner = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), MinWidth = (checks ? 28 : 0) + PathMinWidth + widths.Skip(1).Sum() + 20 };
+        var inner = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            MinWidth = (checks ? CheckWidth : 0) + PathMinWidth + widths.Skip(1).Sum() + 2 * RowInset,
+        };
         var scroller = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -39,7 +44,8 @@ sealed class Table : Grid
         Children.Add(scroller);
         ScrollViewer.SetHorizontalScrollBarVisibility(List, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         Grid header = Line();
-        header.Margin = new Thickness(4, 0, 0, 0);
+        // Match the list's border and the compact Fluent item insets on both sides.
+        header.Margin = new Thickness(RowInset, 0, RowInset, 0);
         heads = new TextBlock[titles.Length];
         for (int i = 0; i < titles.Length; i++)
         {
@@ -48,7 +54,8 @@ sealed class Table : Grid
                 Text = titles[i],
                 FontWeight = FontWeight.SemiBold,
                 TextAlignment = right[i] ? TextAlignment.Right : TextAlignment.Left,
-                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(4, 5),
             };
             Control head = heads[i];
@@ -62,7 +69,7 @@ sealed class Table : Grid
                     BorderThickness = new Thickness(0),
                     Padding = new Thickness(0),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = right[i] ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 };
                 button.Click += (_, _) => HeadClicked?.Invoke(column);
                 head = button;
@@ -73,22 +80,24 @@ sealed class Table : Grid
         var top = new Border
         {
             Child = header,
+            Background = Look.Soft, CornerRadius = new CornerRadius(6, 6, 0, 0),
             BorderBrush = Look.Line,
             BorderThickness = new Thickness(0, 0, 0, 1),
         };
         inner.Children.Add(top);
         SetRow(List, 1);
+        List.Background = Look.Surface;
         List.BorderBrush = Look.Line;
         List.BorderThickness = new Thickness(1, 0, 1, 1);
         inner.Children.Add(List);
     }
 
-    const double PathMinWidth = 200;
+    const double RowInset = 5, CheckWidth = 28, PathMinWidth = 148;
 
     Grid Line()
     {
         var grid = new Grid();
-        if (checks) grid.ColumnDefinitions.Add(new ColumnDefinition(28, GridUnitType.Pixel));
+        if (checks) grid.ColumnDefinitions.Add(new ColumnDefinition(CheckWidth, GridUnitType.Pixel));
         for (int i = 0; i < widths.Length; i++)
             grid.ColumnDefinitions.Add(i == 0
                 ? new ColumnDefinition(new GridLength(1, GridUnitType.Star)) { MinWidth = PathMinWidth }
@@ -121,11 +130,12 @@ sealed class Table : Grid
             {
                 Text = cells[i],
                 TextAlignment = right[i] ? TextAlignment.Right : TextAlignment.Left,
-                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = i == 0 ? TextWrapping.NoWrap : TextWrapping.Wrap,
+                TextTrimming = i == 0 ? TextTrimming.PrefixCharacterEllipsis : TextTrimming.None,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(4, 2),
             };
-            if (color != null) texts[i].Foreground = color;
+            if (color != null && i == cells.Length - 1) texts[i].Foreground = color;
             ToolTip.SetTip(texts[i], cells[i]);
             SetColumn(texts[i], i + (checks ? 1 : 0));
             line.Children.Add(texts[i]);
@@ -165,6 +175,11 @@ sealed class TableRow(object tag, Grid view, TextBlock[] cells, CheckBox? check)
         }
     }
 
+    public bool CheckEnabled
+    {
+        set { if (check != null) check.IsEnabled = value; }
+    }
+
     public bool Checked
     {
         get => check?.IsChecked == true;
@@ -178,56 +193,69 @@ sealed class TableRow(object tag, Grid view, TextBlock[] cells, CheckBox? check)
 /// <summary>One row per disk: name, a bar of how full it is, free and total space.</summary>
 sealed class DiskPanel : StackPanel
 {
+    public const int RowHeight = 30;
     static IBrush Back => Look.BarBack;
-    static readonly IBrush Blue = new SolidColorBrush(Color.FromRgb(0x2F, 0x7D, 0xE1));
+    static IBrush Blue => Look.Accent;
     static readonly IBrush Amber = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E));
     static readonly IBrush Red = new SolidColorBrush(Color.FromRgb(0xD6, 0x45, 0x45));
     static IBrush Dark => Look.BarText;
 
+    string[] preferred = [];
+    public void Prioritize(IEnumerable<string> paths)
+    {
+        string[] volumes = SelectionPreview.Volumes(paths);
+        if (preferred.SequenceEqual(volumes, Platform.Paths)) return;
+        preferred = volumes;
+        if (!IsLoaded) return;
+        Reload();
+        if (this.FindAncestorOfType<ScrollViewer>() is { } strip) strip.Offset = default;
+    }
+
     public void Reload()
     {
         Children.Clear();
-        foreach (var (name, total, free) in Platform.Disks()) Children.Add(Row(name, total, free));
+        foreach (var (name, total, free) in Platform.Disks(preferred)) Children.Add(Row(name, total, free));
     }
 
     static Control Row(string name, long total, long free)
     {
-        double used = total > 0 ? 1.0 - (double)free / total : 0;
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,*,230"), Height = 30 };
-        grid.Children.Add(new TextBlock
+        double used = total > 0 ? Math.Clamp(1.0 - (double)free / total, 0, 1) : 0;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("170,*,104,218"), Height = RowHeight };
+        var label = new TextBlock
         {
             Text = name,
             FontWeight = FontWeight.Bold,
+            Margin = new Thickness(0, 0, 10, 0),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+        };
+        ToolTip.SetTip(label, name);
+        grid.Children.Add(label);
 
         var fill = new Grid();
-        fill.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Max(used, 0.001), GridUnitType.Star)));
-        fill.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(Math.Max(1 - used, 0.001), GridUnitType.Star)));
+        fill.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(used, GridUnitType.Star)));
+        fill.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1 - used, GridUnitType.Star)));
         fill.Children.Add(new Border
         {
             Background = used >= 0.95 ? Red : used >= 0.85 ? Amber : Blue,
             CornerRadius = new CornerRadius(8),
-            MinWidth = 16,
         });
         var percent = new TextBlock
         {
             Text = L.F("{0} dolu", Fmt.Pct(used * 100)),
-            Foreground = used > 0.55 ? Brushes.White : Dark,
+            Foreground = Dark,
             FontSize = 12,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumnSpan(percent, 2);
-        fill.Children.Add(percent);
+        Grid.SetColumn(percent, 2);
+        grid.Children.Add(percent);
         var bar = new Border
         {
             Background = Back,
             CornerRadius = new CornerRadius(8),
-            Height = 16,
+            Height = 10,
             ClipToBounds = true,
-            Margin = new Thickness(0, 0, 10, 0),
             Child = fill,
         };
         Grid.SetColumn(bar, 1);
@@ -239,7 +267,7 @@ sealed class DiskPanel : StackPanel
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumn(info, 2);
+        Grid.SetColumn(info, 3);
         grid.Children.Add(info);
         return grid;
     }
@@ -272,13 +300,20 @@ static class Dialog
             no.Click += (_, _) => box.Close(false);
             buttons.Children.Add(no);
         }
+        var message = new ScrollViewer
+        {
+            MaxHeight = Math.Clamp(owner.ClientSize.Height - 160, 160, 540),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
+        };
         box.Content = new StackPanel
         {
             Margin = new Thickness(20),
             Spacing = 16,
             Children =
             {
-                new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
+                message,
                 buttons,
             },
         };

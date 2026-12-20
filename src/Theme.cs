@@ -19,13 +19,22 @@ static class Theme
     public static bool Dark => Application.IsDarkModeEnabled;
 #pragma warning restore WFO5001
 
+    static Color Tone(int light, int dark) => Color.FromArgb(unchecked((int)0xff000000) | (Dark ? dark : light));
+    public static Color Canvas => SystemInformation.HighContrast ? SystemColors.Control : Tone(0xf1f5fb, 0x111722);
+    public static Color Surface => SystemInformation.HighContrast ? SystemColors.Window : Tone(0xffffff, 0x1b2432);
+    public static Color Soft => SystemInformation.HighContrast ? SystemColors.Window : Tone(0xeef5ff, 0x212f44);
+    public static Color Ink => SystemInformation.HighContrast ? SystemColors.WindowText : Tone(0x192d48, 0xecf3ff);
+    public static Color Line => SystemInformation.HighContrast ? SystemColors.WindowText : Tone(0xc8d7e9, 0x405169);
+    public static Color Accent => SystemInformation.HighContrast ? SystemColors.Highlight : Tone(0x175ed0, 0x78b5ff);
     public static Color Warn => Dark ? Color.FromArgb(0xE8, 0xB0, 0x4A) : Color.FromArgb(0x8A, 0x5A, 0x00);
     public static Color Bad => Dark ? Color.FromArgb(0xFF, 0x80, 0x66) : Color.FromArgb(0xB0, 0x3A, 0x1E);
-    public static Color Link => Dark ? Color.FromArgb(0x6C, 0xB4, 0xFF) : Color.FromArgb(0x1F, 0x5F, 0x9E);
-    public static Color BarBack => Dark ? Color.FromArgb(0x3A, 0x3F, 0x46) : Color.FromArgb(0xE3, 0xE6, 0xEA);
-    public static Color BarText => Dark ? Color.FromArgb(0xE6, 0xE8, 0xEB) : Color.FromArgb(0x30, 0x36, 0x3D);
+    public static Color Link => Accent;
+    public static Color Gain => Dark ? Color.FromArgb(0x6B, 0xDD, 0xAC) : Color.FromArgb(0x00, 0x70, 0x4C);
+    public static Color Muted => Dark ? Color.FromArgb(0xB5, 0xBC, 0xC6) : Color.FromArgb(0x54, 0x5D, 0x66);
+    public static Color BarBack => Tone(0xdce6f3, 0x354459);
+    public static Color BarText => Ink;
 
-    static readonly Color ButtonBack = Color.FromArgb(0x33, 0x37, 0x3D), ButtonLine = Color.FromArgb(0x5A, 0x60, 0x68), ButtonHover = Color.FromArgb(0x40, 0x46, 0x4E);
+    static Color ButtonBack => Surface;
 
     /// <summary>
     /// What WinForms' dark mode leaves light: buttons drawn flat in dark grey, list headers and scroll bars given
@@ -33,7 +42,7 @@ static class Theme
     /// </summary>
     public static void Apply(Control root)
     {
-        if (!Dark) return;
+        if (SystemInformation.HighContrast) return;
         Style(root);
         root.ControlAdded += (_, e) => { if (e.Control != null) Apply(e.Control); };
         foreach (Control child in root.Controls) Apply(child);
@@ -43,32 +52,60 @@ static class Theme
     {
         switch (c)
         {
-            case Button b:
+            case ComboBox combo when Dark:
+                combo.FlatStyle = FlatStyle.Flat;
+                combo.BackColor = ButtonBack;
+                combo.ForeColor = BarText;
+                combo.DrawMode = DrawMode.OwnerDrawFixed;
+                combo.ItemHeight = combo.Font.Height + combo.LogicalToDeviceUnits(2);
+                combo.DrawItem += DrawOption;
+                break;
+            case ThemedButton { Primary: true } b:
+                b.ApplyAccent();
+                break;
+            case ThemedButton b:
                 b.FlatStyle = FlatStyle.Flat;
-                b.BackColor = ButtonBack;
-                b.ForeColor = BarText;
-                b.FlatAppearance.BorderColor = ButtonLine;
-                b.FlatAppearance.MouseOverBackColor = ButtonHover;
+                b.FlatAppearance.BorderColor = Line;
+                b.BackColor = Surface;
+                b.ForeColor = Ink;
                 break;
             case ListView list:
+                list.BackColor = Surface;
+                list.ForeColor = Ink;
+                list.BorderStyle = BorderStyle.FixedSingle;
                 list.OwnerDraw = true;
                 list.DrawColumnHeader += DrawHead;
                 list.DrawItem += (_, e) => e.DrawDefault = true;
                 list.DrawSubItem += (_, e) => e.DrawDefault = true;
-                if (c.IsHandleCreated) DarkFrame(c); else c.HandleCreated += (_, _) => DarkFrame(c);
+                if (Dark) { if (c.IsHandleCreated) DarkFrame(c); else c.HandleCreated += (_, _) => DarkFrame(c); }
                 break;
-            case TreeView:
-                if (c.IsHandleCreated) DarkFrame(c); else c.HandleCreated += (_, _) => DarkFrame(c);
+            case TreeView or ListBox or TextBox:
+                c.BackColor = Surface;
+                c.ForeColor = Ink;
+                if (Dark) { if (c.IsHandleCreated) DarkFrame(c); else c.HandleCreated += (_, _) => DarkFrame(c); }
                 break;
         }
     }
 
+    static void DrawOption(object? sender, DrawItemEventArgs e)
+    {
+        if (sender is not ComboBox box || e.Index < 0) return;
+        bool selected = e.State.HasFlag(DrawItemState.Selected);
+        using var fill = new SolidBrush(selected ? SystemColors.Highlight : ButtonBack);
+        e.Graphics.FillRectangle(fill, e.Bounds);
+        TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, e.Bounds,
+            !box.Enabled ? Muted : selected ? SystemColors.HighlightText : BarText,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        e.DrawFocusRectangle();
+    }
+
     static void DrawHead(object? sender, DrawListViewColumnHeaderEventArgs e)
     {
-        using (var fill = new SolidBrush(ButtonBack)) e.Graphics.FillRectangle(fill, e.Bounds);
-        using (var pen = new Pen(ButtonLine))
+        using (var fill = new SolidBrush(Soft)) e.Graphics.FillRectangle(fill, e.Bounds);
+        using (var pen = new Pen(Line))
         {
-            e.Graphics.DrawLine(pen, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom - 1);
+            if (sender is ListView list && e.ColumnIndex < list.Columns.Count - 1)
+                e.Graphics.DrawLine(pen, e.Bounds.Right - 1, e.Bounds.Top, e.Bounds.Right - 1, e.Bounds.Bottom - 1);
             e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
         }
         if (e.Header == null) return;
@@ -100,38 +137,97 @@ static class Theme
     static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
 }
 
-/// <summary>A tab strip that draws itself dark when the window is dark; light, it is the ordinary one.</summary>
+// Keep native button semantics, shortcuts and high-contrast rendering.
+sealed class ThemedButton : Button
+{
+    [System.ComponentModel.DefaultValue(false)]
+    public bool Primary { get; init; }
+
+    public ThemedButton()
+    {
+        if (SystemInformation.HighContrast) return;
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 1;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    public void ApplyAccent()
+    {
+        if (SystemInformation.HighContrast) return;
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 1;
+        FlatAppearance.BorderColor = BackColor = Color.FromArgb(0x16, 0x60, 0xBA);
+        FlatAppearance.MouseOverBackColor = Color.FromArgb(0x11, 0x51, 0xA1);
+        FlatAppearance.MouseDownBackColor = Color.FromArgb(0x0B, 0x43, 0x83);
+        ForeColor = Color.White;
+        Padding = new Padding(14, 3, 14, 3);
+    }
+
+    bool hover, pressed;
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed = e.Button == MouseButtons.Left; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed = false; Invalidate(); }
+    protected override void OnMouseCaptureChanged(EventArgs e) { base.OnMouseCaptureChanged(e); pressed = false; Invalidate(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
+        var g = e.Graphics;
+        g.Clear(Parent?.BackColor ?? Theme.Surface);
+        if (Width < 4 || Height < 4) return;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        Color fill = !Enabled ? Theme.BarBack : Primary
+            ? pressed ? FlatAppearance.MouseDownBackColor : hover ? FlatAppearance.MouseOverBackColor : BackColor
+            : hover ? Theme.Soft : Theme.Surface;
+        Color outline = !Enabled || Primary ? fill : hover ? Theme.Accent : Theme.Line;
+        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var brush = new SolidBrush(fill);
+        using var pen = new Pen(outline);
+        var radius = new Size(LogicalToDeviceUnits(6), LogicalToDeviceUnits(6));
+        g.FillRoundedRectangle(brush, bounds, radius);
+        g.DrawRoundedRectangle(pen, bounds, radius);
+        Color ink = !Enabled ? Theme.Muted : Primary ? Color.White : Theme.Ink;
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, ink,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+            TextFormatFlags.EndEllipsis | (ShowKeyboardCues ? 0 : TextFormatFlags.HidePrefix));
+        if (Focused && ShowFocusCues)
+            ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -4, -4), ink, fill);
+    }
+}
+
 sealed class ThemedTabs : TabControl
 {
     public ThemedTabs()
     {
-        if (!Theme.Dark) return;
+        if (SystemInformation.HighContrast) return;
+        Padding = new Point(14, 7);
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        Color back = Parent?.BackColor ?? BackColor;
-        Color line = Color.FromArgb(0x5A, 0x60, 0x68);
-        e.Graphics.Clear(back);
-        if (TabCount > 0)
-        {
-            Rectangle page = DisplayRectangle;
-            page.Inflate(3, 3);
-            using var pen = new Pen(line);
-            e.Graphics.DrawRectangle(pen, page.X, page.Y, page.Width - 1, page.Height - 1);
-        }
+        if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
+        var g = e.Graphics;
+        g.Clear(Theme.Canvas);
+        using var sheet = new SolidBrush(Theme.Surface);
+        using var accent = new SolidBrush(Theme.Accent);
+        using var bold = new Font(Font, FontStyle.Bold);
+        if (TabCount > 0) g.FillRectangle(sheet, Rectangle.Inflate(DisplayRectangle, 3, 3));
         for (int i = 0; i < TabCount; i++)
         {
-            Rectangle r = GetTabRect(i);
+            Rectangle rect = GetTabRect(i);
             bool on = i == SelectedIndex;
-            if (on) r.Inflate(0, 2);
-            using (var fill = new SolidBrush(on ? (SelectedTab?.BackColor ?? back) : Color.FromArgb(0x2B, 0x2F, 0x34)))
-                e.Graphics.FillRectangle(fill, r);
-            using (var pen = new Pen(line))
-                e.Graphics.DrawRectangle(pen, r.X, r.Y, r.Width - 1, r.Height - (on ? 0 : 1));
-            TextRenderer.DrawText(e.Graphics, TabPages[i].Text, Font, r, on ? Color.White : Color.FromArgb(0xC8, 0xCC, 0xD1),
+            if (on)
+            {
+                g.FillRectangle(sheet, rect);
+                int marker = LogicalToDeviceUnits(3);
+                g.FillRectangle(accent, rect.X + 8, rect.Bottom - marker, rect.Width - 16, marker);
+            }
+            TextRenderer.DrawText(g, TabPages[i].Text, on ? bold : Font, rect, on ? Theme.Accent : Theme.Muted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            if (on && Focused && ShowFocusCues)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(rect, -3, -3), Theme.Ink, Theme.Surface);
         }
     }
 }
