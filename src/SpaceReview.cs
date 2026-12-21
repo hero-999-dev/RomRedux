@@ -68,7 +68,8 @@ internal sealed class SpaceReview
     internal static SpaceReview Measure(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
     {
         var last = new Dictionary<string, HistoryEntry>(Paths);
-        foreach (var h in memory.History) last[h.Path] = h;
+        foreach (var h in memory.History)
+            if (!h.UnfinishedRepeat) last[h.Path] = h;
         // Count omitted entries without probing them again or showing their paths.
         // Selection is authoritative. History alone may never trigger a file lookup.
         var listed = memory.Targets.Where(path => last.TryGetValue(path, out var h) &&

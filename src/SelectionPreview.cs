@@ -5,20 +5,33 @@ namespace RomRedux;
 sealed class SelectionPreview
 {
     static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
-    readonly Dictionary<string, (long? Size, long? Gain)> readings = new(Paths);
+    readonly record struct Reading(long? Size, long? Gain, GainEstimates? Gains = null, bool FromScan = false)
+    {
+        internal long? For(Algorithm method) => Gains == null ? Gain : Gains.For(method);
+    }
+    readonly Dictionary<string, Reading> readings = new(Paths);
+    public Algorithm Method { get; set; } = GainEstimates.Methods[0];
 
     public static string CheckHint => L.T("Kutularla seçim yap. Üst klasör işaretliyse içindekiler de işlenir.");
     public static string AutoHint => L.T("Açıksa kayıtlı hedefler açılışta yeniden ölçülür. Büyük klasörlerde bu işlem uzun sürebilir.");
     public static string SavedHint => L.T("Önceki ölçümler gösteriliyor. Değişiklikleri denetlemek için Ölç’e bas.");
     public static string Status(Measurement item) => StatusAt(item.MeasuredUtc.ToLocalTime());
     public static string StatusAt(DateTime localTime) => L.F("Son ölçüm · {0}", Fmt.When(localTime));
-    public static string GainHint => L.T("Tahmin dosya örneklerine dayanır. Gerçek kazanç seçtiğin yönteme göre değişebilir.");
+    public static string GainHint => L.T("Tahmin seçili yönteme ve dosya örneklerine dayanır. Gerçek kazanç farklı olabilir.");
+    public static string Rescan => L.T("Bu yöntem için tahmini görmek üzere yeniden tara.");
+    public static string ScanStatus(long? gain) => gain is long n
+        ? L.F("taramadan · tahmini ≈ {0}", Fmt.Bytes(n)) : L.T("Ölç ile güncelle");
+    public IEnumerable<(string Path, string Status)> ScanRows()
+    {
+        foreach (var (path, reading) in readings)
+            if (reading.FromScan) yield return (path, ScanStatus(reading.For(Method)));
+    }
 
     readonly HashSet<string> historical = new(Paths);
     public bool IncludesHistory(IEnumerable<string> paths) => historical.Count != 0 && Roots(paths).Any(historical.Contains);
     public void Restore(string path, Measurement entry)
     {
-        readings[path] = (entry.Size, entry.Gain);
+        readings[path] = new(entry.Size, null, entry.Gains);
         historical.Add(path);
     }
 
@@ -33,14 +46,16 @@ sealed class SelectionPreview
     public void Remember(Suggestion s)
     {
         historical.Remove(s.Path);
-        readings[s.Path] = (s.Logical, s.EstimatedGain);
+        readings[s.Path] = s.NeedsEstimate ? new(s.Logical, null, FromScan: true)
+            : new(s.Logical, s.EstimatedGain, s.Gains, true);
     }
 
     public void Remember(TargetResult r, string action, bool cancelled)
     {
         historical.Remove(r.Path);
         long? gain = cancelled || r.Failed > 0 ? null : action == "compress" ? 0 : r.EstimatedGain;
-        readings[r.Path] = r.Unavailable ? (null, null) : (r.Logical, gain);
+        readings[r.Path] = r.Unavailable ? new(null, null)
+            : new(r.Logical, gain, gain != null && action != "compress" ? r.Gains : null);
     }
 
     public void StartMeasurement(IReadOnlyList<string> paths)
@@ -107,10 +122,11 @@ sealed class SelectionPreview
             // A partial sum could be mistaken for the total. Show a prompt until all rows are known.
             if (!readings.TryGetValue(path, out var reading)) return (count, "–", pending);
             if (reading.Size is not long measured) return (count, "–", "–");
-            if (measured < 0 || measured > long.MaxValue - size || reading.Gain > long.MaxValue - gain)
+            long? selected = reading.For(Method);
+            if (measured < 0 || measured > long.MaxValue - size || selected > long.MaxValue - gain)
                 return (count, "–", pending);
             size += measured;
-            gain += reading.Gain;
+            gain += selected;
         }
         return (count, Fmt.Bytes(size), gain is long bytes ? $"≈ {Fmt.Bytes(bytes)}" : pending);
     }

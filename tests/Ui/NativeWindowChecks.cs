@@ -12,7 +12,7 @@ using RomRedux;
 static class NativeWindowChecks
 {
     const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
-    public static void Run(string root, string pictures)
+    public static void Run(string root, string pictures, bool liveIdle)
     {
         Memory.SharedFolder = Path.Combine(root, "profile");
         Unix.Journal.TestFolder = Path.Combine(root, "journal");
@@ -29,7 +29,7 @@ static class NativeWindowChecks
         bool passed = false;
         Dispatcher.UIThread.Post(async () =>
         {
-            try { await Exercise(root, pictures, memory.Theme); passed = true; }
+            try { await Exercise(root, pictures, memory.Theme, liveIdle); passed = true; }
             catch (Exception ex) { error = ex; }
             finally { stop.Cancel(); }
         });
@@ -38,7 +38,7 @@ static class NativeWindowChecks
         if (!passed) throw new TimeoutException("native window");
     }
 
-    static async Task Exercise(string root, string pictures, string theme)
+    static async Task Exercise(string root, string pictures, string theme, bool liveIdle)
     {
         int count = 0;
         string profile = Path.Combine(Memory.SharedFolder!, "memory.json");
@@ -72,6 +72,11 @@ static class NativeWindowChecks
         {
             byte[] data = new byte[mib[i] << 20];
             for (int j = 0; j < data.Length; j++) data[j] = (byte)(65 + j % 19);
+            if (i == 1 && OperatingSystem.IsLinux())
+            {
+                new Random(575).NextBytes(data.AsSpan(0, 8192));
+                for (int j = 8192; j < data.Length; j += 8192) Buffer.BlockCopy(data, 0, data, j, 8192);
+            }
             using (var stream = new FileStream(files[i], FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(data);
@@ -87,6 +92,18 @@ static class NativeWindowChecks
         await View("01-start");
         Check(window.ActualThemeVariant == (theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light), "theme");
         Check(Updater.CurrentText == "0.6.2", "version");
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is TextBlock { Text: "Lisanslar" })
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        while (!window.OwnedWindows.Any()) await Task.Delay(50);
+        var notices = window.OwnedWindows.Single();
+        await View("01-licences", notices);
+        var terms = (TextBox)notices.Content!;
+        Check(notices.Title == "Lisanslar" && terms.IsReadOnly && terms.IsEffectivelyVisible &&
+            terms.Text == Updater.Notices() && terms.Text.Contains("Avalonia") && terms.Text.Contains("SIL OPEN FONT LICENSE"),
+            "licence window shows the embedded notices");
+        notices.Close();
+        await Task.Delay(100);
+        Check(!window.OwnedWindows.Any(), "licence window closed");
         Check(Field<Control>("welcome").IsEffectivelyVisible && !Field<Control>("selectionBar").IsVisible, "empty state");
         Check(window.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible && b.IsEnabled &&
             (b.Content as string is "Klasör ekle" or "Dosya ekle")) == 2, "two add actions");
@@ -102,6 +119,16 @@ static class NativeWindowChecks
         string estimate = Metric("estimatedGain");
         Check(Metric("selectedCount") == "2 / 3" && Metric("totalSize") == Fmt.Bytes(10L << 20) &&
             estimate.StartsWith("≈ ") && estimate != "≈ 0 B", "only checked folders counted");
+        var picker = Field<ComboBox>("algorithm");
+        Check(picker.ItemCount == GainEstimates.Methods.Length, "native algorithm list");
+        if (OperatingSystem.IsLinux())
+        {
+            picker.SelectedIndex = 2;
+            Check(Metric("estimatedGain") != estimate && Metric("totalSize") == Fmt.Bytes(10L << 20) &&
+                Memory.Load(profile).Algorithm == nameof(Algorithm.Lzo), "LZO estimate updates with no change of selection");
+            picker.SelectedIndex = 0;
+            Check(Metric("estimatedGain") == estimate && Facts().SequenceEqual(before), "Zstd estimate restored, files unchanged");
+        }
         window.Width = 860;
         window.Height = 580;
         await View("03-compact");
@@ -152,6 +179,8 @@ static class NativeWindowChecks
         Check(Facts().SequenceEqual(before), "compressed content and times");
         Check(Metric("estimatedGain") == "≈ 0 B", "updated estimate");
         Check(Memory.Load(profile).History.Count == 2, "two history entries");
+        Check(Memory.Load(profile).History.All(h => h.TargetKey != null && h.TargetKey == Native.TargetKey(h.Path)),
+            "history bound to both real targets");
         byte[] historyBeforeReview = File.ReadAllBytes(profile);
         var inspect = (Task)Call("RecompressLoose", true)!;
         while (!inspect.IsCompleted && !window.OwnedWindows.Any()) await Task.Delay(50);
@@ -289,6 +318,85 @@ static class NativeWindowChecks
             !Field<Control>("protectionStrip").IsVisible && File.ReadAllText(profile + ".bad") == "{",
             "explicit approval restores exclusions and preserves damaged profile");
         Check(Facts().SequenceEqual(before), "file bytes and timestamps after profile recovery");
+        window.Close();
+
+        // Use the live OS counter only on an isolated, already idle desktop.
+        // Never change the host's session input or the weekly task for a test.
+        string idleProfile = Path.Combine(root, "idle", "memory.json");
+        var idleMemory = Memory.Load(idleProfile);
+        idleMemory.Targets.AddRange(paths);
+        idleMemory.Excluded.Add(paths[2]);
+        Check(idleMemory.Save(), "isolated suggestion profile");
+        window = new MainWindow(idleProfile) { Width = 900, Height = 620 };
+        window.Show();
+        await (Task)Call("RunAsync", "compress", paths[..2])!;
+        Check(Packed(0) && Packed(1) && !Packed(2), "suggestion baseline");
+        foreach (var file in files.Take(2))
+        {
+            string fresh = Path.Combine(root, Guid.NewGuid().ToString("N"));
+            using (var stream = new FileStream(fresh, FileMode.CreateNew, FileAccess.Write))
+            {
+                stream.Write(File.ReadAllBytes(file));
+                stream.Flush(true);
+            }
+            File.SetLastWriteTimeUtc(fresh, File.GetLastWriteTimeUtc(file));
+            File.Move(fresh, file, overwrite: true);
+        }
+        var quiet = Field<IdleSavings>("idle");
+        if (!liveIdle)
+        {
+            quiet = new IdleSavings(input: () => Task.FromResult<TimeSpan?>(IdleSavings.Quiet));
+            typeof(MainWindow).GetField("idle", Members)!.SetValue(window, quiet);
+        }
+        Field<TabControl>("tabs").SelectedIndex = 2;
+        var unchanged = File.ReadAllBytes(idleProfile);
+        if (liveIdle)
+        {
+            Check(await SessionIdle.ReadAsync() >= IdleSavings.Quiet, "OS counter above five minutes");
+            typeof(MainWindow).GetField("idleReady", Members)!.SetValue(window, true);
+            for (int attempt = 0; attempt < 300 && quiet.Offers.Count == 0; attempt++) await Task.Delay(100);
+            Check(quiet.Offers.Count == 2, "ordinary timer and live OS counter trigger suggestions");
+        }
+        else
+        {
+            typeof(MainWindow).GetField("idleReady", Members)!.SetValue(window, true);
+            await (Task)Call("CheckIdleAsync", false)!;
+        }
+        await View("14-idle");
+        Check(Field<TabControl>("tabs").SelectedIndex == 2 && Field<Control>("idleStrip").IsEffectivelyVisible &&
+            Field<CheckBox>("idleOption").IsChecked == true && quiet.Offers.Count == 2 &&
+            !window.OwnedWindows.Any() && !Packed(0) && !Packed(1), "automatic suggestion without focus or file changes");
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var open = (Task)Call("CheckIdleAsync", true)!;
+            while (!open.IsCompleted && !window.OwnedWindows.Any()) await Task.Delay(50);
+            if (open.IsCompleted) await open;
+            var prompt = window.OwnedWindows.Single();
+            await Task.Delay(100);
+            var rowsIdle = prompt.GetVisualDescendants().OfType<CheckBox>().ToList();
+            var apply = prompt.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, L.T("Yeniden sıkıştır")));
+            Check(rowsIdle.Count == 2 && rowsIdle.All(c => c.IsChecked != true) && !apply.IsEnabled, "explicit choice required");
+            if (attempt == 0)
+            {
+                prompt.Close();
+                await open;
+                Check(!Packed(0) && !Packed(1) && File.ReadAllBytes(idleProfile).SequenceEqual(unchanged),
+                    "cancelled suggestion leaves files and profile intact");
+                continue;
+            }
+            int chosen = Array.IndexOf(paths, quiet.Offers[0].Path);
+            rowsIdle[0].IsChecked = true;
+            await View("15-idle-review", prompt);
+            Check(apply.IsEnabled && chosen is 0 or 1, "one selected folder");
+            apply.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await open;
+            Check(Packed(chosen) && !Packed(1 - chosen) && !Packed(2) &&
+                Memory.Load(idleProfile).History.Count == 3 && Facts().SequenceEqual(before),
+                "native approval compresses one target without changing content or times");
+            await (Task)Call("CheckIdleAsync", false)!;
+            Check(!Field<Control>("idleStrip").IsVisible && quiet.Offers.Count == 0,
+                "unselected folders do not trigger immediate reminders after approval");
+        }
         window.Close();
         Console.WriteLine($"Native window passed. {count} checks.");
     }

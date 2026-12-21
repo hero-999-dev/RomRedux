@@ -100,6 +100,17 @@ static class SpaceChecks
         Require(added.Current.Activity!.RecentCandidates <= added.Current.Loose &&
             added.Current.Loose <= added.Current.Logical, "candidate upper bound");
         Require(Hash(file) == original && Hash(forbidden) == untouched, "read-only review");
+        // A repeat that left files undone measured nothing new: the last complete run stays the baseline.
+        var complete = Inspect().Rows.Single(r => r.Current.Path == docs).Previous;
+        memory.History.Add(new HistoryEntry { When = DateTime.Now, Path = docs, Action = "compress", Repeated = true,
+            Files = 2, Failed = 1, Busy = 1, After = complete.After + (1 << 20), Scope = complete.Scope });
+        var unfinished = Inspect().Rows.Single(r => r.Current.Path == docs);
+        Require(ReferenceEquals(unfinished.Previous, complete) && unfinished.LogicalChange == 512 << 10,
+            "unfinished repeat is not a new baseline");
+        memory.History[^1].Failed = 0;
+        Require(ReferenceEquals(Inspect().Rows.Single(r => r.Current.Path == docs).Previous, memory.History[^1]),
+            "finished repeat is the new baseline");
+        memory.History.RemoveAt(memory.History.Count - 1);
         memory.Excluded.Add(child);
         Require(memory.Save() && Inspect().Rows.All(r => !r.Comparable), "scope change invalidates trend");
         memory.Excluded.Remove(child);

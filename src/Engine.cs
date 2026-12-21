@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.IO.Compression;
 
 namespace RomRedux;
 
@@ -8,7 +7,8 @@ namespace RomRedux;
 public enum Algorithm { Xpress4K = 0, Lzx = 1, Xpress8K = 2, Xpress16K = 3, Lzfse = 100, Zstd = 200, Lzo = 201, Zlib = 202 }
 
 /// <summary>What became of one file in a run.</summary>
-enum Outcome { Changed, Skipped, Denied, Failed }
+// NoGain is a skip the system itself decided on: the file would not get smaller.
+enum Outcome { Changed, Skipped, Denied, Failed, NoGain }
 
 /// <summary>One bounded wait budget per file, only for transient contention before a change.</summary>
 struct BusyRetry
@@ -35,6 +35,13 @@ public sealed class Suggestion
     public long Compressible { get; set; }
     public long RecentBytes { get; set; }
     public long EstimatedGain { get; set; }
+    public GainEstimates? Gains { get; set; }
+    internal bool NeedsEstimate { get; private set; }
+    internal void SelectMethod(Algorithm method)
+    {
+        NeedsEstimate = Gains == null || !Gains.Valid(Compressible) || Gains.For(method) == null;
+        EstimatedGain = NeedsEstimate ? 0 : Gains!.For(method)!.Value;
+    }
     public int Files { get; set; }
 }
 
@@ -54,13 +61,24 @@ public sealed class TargetResult
     public long Loose;
     /// <summary>Additional space a compression might free. Null when no reliable sample is available.</summary>
     public long? EstimatedGain;
+    public GainEstimates? Gains { get; internal set; }
+    internal void Estimate(GainEstimates? gains)
+    {
+        Gains = gains;
+        EstimatedGain = gains?.Default;
+    }
     public bool Unavailable;
     public bool ReusedEstimate { get; internal set; }
+    public string? TargetKey { get; internal set; }
+    internal NodeId? RestoredObject;
     internal Measurement? Reading;
+    // Kept only in memory until the user reviews a suggestion. Never reused as a preview.
+    internal Measurement? ReviewStamp;
     internal FileActivity? Activity;
     internal string? Scope;
     internal int? PackedAfter(bool compress) =>
         Unavailable ? null : Math.Clamp(AlreadyCompressed + (compress ? Changed : -Changed), 0, Files);
+    internal int Busy => Failures.Count(f => Engine.Transient(f.Reason));
     /// <summary>Every file counted in <see cref="Failed"/>, in no particular order.</summary>
     public readonly ConcurrentQueue<Failure> Failures = new();
     internal long Delta, ChangedBytes;
@@ -79,11 +97,17 @@ public sealed class Engine
     /// <summary>The reason given for a file the system would not let this user change.</summary>
     public static readonly string DeniedReason = L.N("erişim reddedildi");
 
+    // Reasons that pass by themselves: the file was open, had just been written or is gone.
+    // Everything else (identity, access, disk, an unknown error) is a refusal.
+    internal static bool Transient(string reason) =>
+        reason is "kullanımda" or "yeni değişti, sonra yeniden dene" or "artık yok" or "dosya artık yok";
+
     const int ClusterSize = Native.ClusterSize;
     internal const long DecompressReserve = 512L << 20;
     const int MaxErrors = 20;
     const int SampleCount = 40;
     const int SampleBytes = 256 * 1024;
+    const int MaxPieces = 16;
     const int SampleBlock = Native.ChunkSize;
     const int RecentDays = 14;
 
@@ -92,6 +116,11 @@ public sealed class Engine
     {
         IgnoreInaccessible = true,
         AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Offline | (FileAttributes)0x400000,
+    };
+    // An inaccessible subtree must not look like a drop in the compressed count.
+    static readonly EnumerationOptions CheckedFlat = new()
+    {
+        IgnoreInaccessible = false, AttributesToSkip = Flat.AttributesToSkip,
     };
 
     // Already packed by their own format: the attempt costs time and the system refuses it anyway.
@@ -250,22 +279,108 @@ public sealed class Engine
         IReadOnlyDictionary<string, Measurement> previous) =>
         Scan(targets, ct, collect: false, preview: true, previous: previous).Results;
 
-    public List<TargetResult> Compress(IReadOnlyList<string> targets, Algorithm algorithm, CancellationToken ct)
+    public List<TargetResult> Compress(IReadOnlyList<string> targets, Algorithm algorithm, CancellationToken ct) =>
+        CompressCore(targets, algorithm, ct, null, null);
+
+    // Guard a user-approved suggestion with the same inventory that is about to
+    // supply the work queue. Reject the entire selection before the first write.
+    internal List<TargetResult> CompressReviewed(Memory owner, IReadOnlyList<IdleOffer> approved, Algorithm algorithm, CancellationToken ct)
     {
-        var (results, items) = Scan(targets, ct);
+        if (!owner.CheckCurrentProfile() || !IdleOffer.StillListed(owner, approved))
+            throw new InvalidOperationException(IdleOffer.Changed);
+        return CompressCore(approved.Select(a => a.Path).ToArray(), algorithm, ct, approved, owner);
+    }
+
+    internal List<TargetResult> ReviewRepeat(Memory owner, IReadOnlyDictionary<string, RepeatTarget> targets, CancellationToken ct,
+        Algorithm? method = null) =>
+        Scan(targets.Keys.ToArray(), ct, collect: false, repeating: targets, restores: new(owner),
+            settled: Settled(owner, method)).Results;
+
+    // A repeat leaves out unchanged files that an earlier repeat already found no smaller with this method.
+    static Func<FileVersion, bool>? Settled(Memory? owner, Algorithm? method) =>
+        owner != null && method is { } m ? version => owner.KnownNoGain(version, m) : null;
+
+    internal List<TargetResult> CompressRepeated(Memory owner, IReadOnlyList<RepeatApproval> batch, Algorithm algorithm, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!RepeatTarget.CurrentBatch(owner, this, batch)) throw new InvalidOperationException(IdleOffer.Changed);
+        return CompressCore(batch.Select(a => a.Path).ToArray(), algorithm, ct, null, owner, batch);
+    }
+
+    List<TargetResult> CompressCore(IReadOnlyList<string> targets, Algorithm algorithm, CancellationToken ct,
+        IReadOnlyList<IdleOffer>? approved, Memory? owner, IReadOnlyList<RepeatApproval>? repeated = null)
+    {
+        var comparer = StringComparer.FromComparison(Native.PathComparison);
+        var restores = owner == null ? null : new RestoreFilter(owner);
+        // The second scan has to count the same files as the review that was confirmed.
+        var settled = Settled(owner, repeated is { Count: > 0 } ? repeated[0].Method : null);
+        var (results, items) = Scan(targets, ct, watching: approved?.ToDictionary(a => a.Path, a => a.Baseline, comparer),
+            repeating: repeated?.ToDictionary(a => a.Path, a => a.Target, comparer), restores: restores, settled: settled);
+        if (approved != null || repeated != null)
+        {
+            ct.ThrowIfCancellationRequested();
+            for (int i = 0; i < results.Count; i++)
+                if (!(approved?[i].Matches(results[i]) ?? repeated![i].Matches(results[i])) || protection.Denies(results[i].Path))
+                    throw new InvalidOperationException(IdleOffer.Changed);
+        }
         var work = new List<Item>();
         foreach (Item i in items)
         {
-            if (!i.Blocked && Worth(i.Path, i.Length, i.Compressed)) work.Add(i); else results[i.Target].Skipped++;
+            if (!i.Blocked && Worth(i.Path, i.Length, i.Compressed) && settled?.Invoke(i.Version) != true) work.Add(i);
+            else results[i.Target].Skipped++;
         }
-        Run(L.N("Sıkıştırılıyor"), work, results, ct, i => Native.CompressFile(i.Path, algorithm, ct, i.Version, protection));
+        // The confirmation may have been open a while. A changed protection
+        // copy or an externally replaced profile also invalidates the batch.
+        if (approved != null && (owner == null || !owner.CheckCurrentProfile() || !IdleOffer.StillListed(owner, approved)))
+            throw new InvalidOperationException(IdleOffer.Changed);
+        if (repeated != null && (owner == null || !RepeatTarget.CurrentBatch(owner, this, repeated)))
+            throw new InvalidOperationException(IdleOffer.Changed);
+        var filters = restores == null ? null : targets.Select(restores.Filter).ToArray();
+        Run(L.N("Sıkıştırılıyor"), work, results, ct, i =>
+        {
+            if ((repeated != null && !repeated[i.Target].Target.Current(this)) ||
+                (filters?[i.Target] is { } veto && protection.Denies(i.Path, restored: veto)))
+                return (Outcome.Failed, L.N("doğrulanamadı"));
+#if MAC
+            // APFS exchanges the verified copy. Only a directly selected file
+            // changes its root identity. Never bind to a fresh path lookup.
+            var root = results[i.Target];
+            var done = Native.CompressFile(i.Path, algorithm, ct, i.Version, protection,
+                i.Path == root.Path && root.TargetKey != null ? key => root.TargetKey = key : null);
+#else
+            var done = Native.CompressFile(i.Path, algorithm, ct, i.Version, protection);
+#endif
+            if (done.Item1 == Outcome.NoGain && owner != null) RememberNoGain(owner, i, algorithm);
+            return done;
+        });
+        foreach (var r in results)
+            if (r.TargetKey != null && (r.Unavailable || protection.Denies(r.Path) || Native.TargetKey(r.Path) != r.TargetKey))
+                r.TargetKey = null;
         return results;
+    }
+
+    // Only a file that still is what the scan saw is remembered; anything else is tried again.
+    // The attempt itself moves the change time on NTFS, so that one field is taken as it is now.
+    static void RememberNoGain(Memory owner, Item item, Algorithm algorithm)
+    {
+        try
+        {
+            var (_, compressed, blocked) = Native.Inspect(item.Path, item.Length, out var now);
+            if (!compressed && !blocked &&
+                now with { Changed = item.Version.Changed, ChangeNsec = item.Version.ChangeNsec } == item.Version)
+                owner.RememberNoGain(now, algorithm);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     // Keep diagnostics on the same protected, metadata-only path as Measure. History never supplies a work list.
     internal List<TargetResult> Review(IReadOnlyList<string> targets, CancellationToken ct,
         IReadOnlyDictionary<string, DateTime> since) =>
         Scan(targets, ct, collect: false, since: since).Results;
+
+    internal List<TargetResult> ReviewIdle(IReadOnlyDictionary<string, IdleReference> baselines, CancellationToken ct,
+        RestoreFilter? restores = null) =>
+        Scan(SelectionPreview.Roots(baselines.Keys), ct, collect: false, watching: baselines, restores: restores).Results;
 
     /// <exception cref="InvalidOperationException">The drive has no room for the plain files.</exception>
     public List<TargetResult> Decompress(IReadOnlyList<string> targets, CancellationToken ct) =>
@@ -320,6 +435,9 @@ public sealed class Engine
                     L.F("Geri açmak için {0} sürücüsünde yer yok: {1} gerekiyor, {2} boş.", drive.Key.TrimEnd('\\'), Fmt.Bytes(need), Fmt.Bytes(free)));
         }
         Run(L.N("Geri açılıyor"), work, results, ct, i => Native.DecompressFile(i.Path, ct, i.Version, protection), opening: true, workers);
+        foreach (var r in results)
+            if (!r.Unavailable && !protection.Denies(r.Path) && Native.Identity(r.Path, false, out var id, out _, out _))
+                r.RestoredObject = id;
         if (preview && !Cancelled)
         {
             // Reuse the inventory, including files that were already plain. A late stop can skip
@@ -344,7 +462,7 @@ public sealed class Engine
                     CurrentFile = r.Path;
                     FinishedTargets = i;
                     if (r.Failed == 0 && !r.Unavailable && r.Changed == r.AlreadyCompressed)
-                        r.EstimatedGain = samples[i].Estimate(ct);
+                        r.Estimate(samples[i].Estimate(ct));
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -451,8 +569,9 @@ public sealed class Engine
         Parallel.ForEach(scanned, options, pair =>
         {
             CurrentFile = pair.Folder.Path;
-            pair.Folder.EstimatedGain = pair.Sample.Estimate(ct) ?? 0;
-            if (pair.Folder.EstimatedGain >= MinGain) worthIt.Add(pair.Folder);
+            pair.Folder.Gains = pair.Sample.Estimate(ct);
+            pair.Folder.SelectMethod(GainEstimates.Methods[0]);
+            if (pair.Folder.Gains?.AnyAtLeast(MinGain) == true) worthIt.Add(pair.Folder);
             Interlocked.Increment(ref FinishedTargets);
         });
         ReadingTime.Stop();
@@ -470,6 +589,8 @@ public sealed class Engine
         length > ClusterSize && !compressed && !Media(path, length) && !PoorExtensions.Contains(Path.GetExtension(path));
 
     // Both ways of adding a target use the same size-weighted sample, bounded independently of folder size.
+    // One entry more than the sample is kept: its key is the threshold that tells how likely
+    // each kept file was to be drawn, so a file that is always drawn is not counted like a rare one.
     sealed class GainSample(Protection protection)
     {
         readonly PriorityQueue<(string Path, long Length), double> files = new();
@@ -478,29 +599,53 @@ public sealed class Engine
         public void Add(string path, long length)
         {
             eligible += length;
-            double key = Math.Log(Random.Shared.NextDouble()) / length;
-            if (files.Count < SampleCount) files.Enqueue((path, length), key);
+            double key = Math.Log(1 - Random.Shared.NextDouble()) / length;
+            if (files.Count <= SampleCount) files.Enqueue((path, length), key);
             else if (files.TryPeek(out _, out double lowest) && key > lowest) files.EnqueueDequeue((path, length), key);
         }
 
-        public long? Estimate(CancellationToken ct)
+        public GainEstimates? Estimate(CancellationToken ct)
         {
-            if (eligible == 0) return 0;
-            double? fraction = SavingFraction(files.UnorderedItems.Select(s => s.Element), ct, protection);
-            return fraction.HasValue ? (long)(eligible * fraction.Value) : null;
+            if (eligible == 0) return GainEstimates.From(new long[GainEstimates.Methods.Length]);
+            return SampleGains(Weighted(files.UnorderedItems.Select(s => (s.Element.Path, s.Element.Length, s.Priority)).ToList()),
+                eligible, ct, protection);
         }
     }
 
-    /// <summary>The share compression would give back, or null if none of the samples could be read.</summary>
-    static double? SavingFraction(IEnumerable<(string Path, long Length)> samples, CancellationToken ct, Protection protection)
+    // With every eligible file in hand each one stands for its own bytes. Otherwise the lowest
+    // key is the threshold: a file of that length was kept with probability 1 - exp(length * key),
+    // and stands for length / probability bytes (about the same for all small files, its own
+    // length for a file too large to miss).
+    internal static List<(string Path, long Length, double Weight)> Weighted(List<(string Path, long Length, double Key)> kept)
     {
-        static long Clusters(double bytes) => (long)Math.Ceiling(bytes / ClusterSize) * ClusterSize;
+        if (kept.Count <= SampleCount) return kept.Select(k => (k.Path, k.Length, (double)k.Length)).ToList();
+        int drop = 0;
+        for (int i = 1; i < kept.Count; i++)
+            if (kept[i].Key < kept[drop].Key) drop = i;
+        double threshold = kept[drop].Key;
+        var result = new List<(string, long, double)>(kept.Count - 1);
+        for (int i = 0; i < kept.Count; i++)
+        {
+            if (i == drop) continue;
+            double exponent = -kept[i].Length * threshold;
+            double chance = exponent < 1e-5 ? exponent - exponent * exponent / 2 : 1 - Math.Exp(-exponent);
+            result.Add((kept[i].Path, kept[i].Length, chance > 0 ? kept[i].Length / chance : kept[i].Length));
+        }
+        return result;
+    }
 
+    // A file that stands for a large share of the target is read in several places,
+    // one per equal stretch of the file, so one unusual region cannot decide the total.
+    internal static int Pieces(double share, long length) =>
+        (int)Math.Clamp(Math.Min(Math.Round(share * SampleCount), length / SampleBytes), 1, MaxPieces);
+
+    static GainEstimates? SampleGains(List<(string Path, long Length, double Weight)> samples, long eligible,
+        CancellationToken ct, Protection protection)
+    {
         var buffer = new byte[SampleBytes];
-        using var packed = new MemoryStream();
-        double sum = 0;
-        int count = 0;
-        foreach (var (path, length) in samples)
+        using var encoder = new GainEncoder();
+        double all = samples.Sum(s => s.Weight);
+        foreach (var (path, length, weight) in samples)
         {
             ct.ThrowIfCancellationRequested();
             try
@@ -509,29 +654,21 @@ public sealed class Engine
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.RandomAccess);
                 if (file.Length != length) continue;
                 int want = (int)Math.Min(SampleBytes, length);
-                file.Position = length > want ? Random.Shared.NextInt64(0, (length - want) / SampleBlock + 1) * SampleBlock : 0;
-                int read = file.ReadAtLeast(buffer.AsSpan(0, want), want, throwOnEndOfStream: false);
-                if (read == 0) continue;
-
-                // The system compresses a file in independent blocks, so the sample is packed the same way.
-                long small = 0;
-                for (int at = 0; at < read; at += SampleBlock)
+                int pieces = Pieces(all > 0 ? weight / all : 0, length);
+                long stretch = length / pieces;
+                for (int p = 0; p < pieces; p++)
                 {
-                    int size = Math.Min(SampleBlock, read - at);
-                    packed.SetLength(0);
-                    using (var deflate = new DeflateStream(packed, CompressionLevel.Optimal, leaveOpen: true)) deflate.Write(buffer, at, size);
-                    small += Math.Min(size, packed.Length);
+                    ct.ThrowIfCancellationRequested();
+                    long room = (pieces == 1 ? length : stretch) - want;
+                    file.Position = p * stretch / SampleBlock * SampleBlock + (room > 0 ? Random.Shared.NextInt64(0, room / SampleBlock + 1) * SampleBlock : 0);
+                    int read = file.ReadAtLeast(buffer.AsSpan(0, want), want, throwOnEndOfStream: false);
+                    if (read != want || protection.Denies(path)) break;
+                    encoder.Include(buffer, read, length, weight / pieces, ct);
                 }
-
-                // A file frees space only in whole clusters, which matters for folders of many small files.
-                double ratio = (double)small / read;
-                double saved = Clusters(length) - Clusters(length * ratio);
-                sum += Math.Clamp(saved / length, 0, 1);
-                count++;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
-        return count == 0 ? null : sum / count;
+        return encoder.Finish(eligible);
     }
 
     void StartReading(int targets)
@@ -546,8 +683,12 @@ public sealed class Engine
 
     (List<TargetResult> Results, List<Item> Items) Scan(IReadOnlyList<string> targets, CancellationToken ct,
         bool collect = true, bool preview = false, IReadOnlyDictionary<string, Measurement>? previous = null,
-        IReadOnlyDictionary<string, DateTime>? since = null)
+        IReadOnlyDictionary<string, DateTime>? since = null, IReadOnlyDictionary<string, IdleReference>? watching = null,
+        IReadOnlyDictionary<string, RepeatTarget>? repeating = null, RestoreFilter? restores = null,
+        Func<FileVersion, bool>? settled = null)
     {
+        bool strict = watching != null || repeating != null;
+        var enumeration = strict ? CheckedFlat : Flat;
         StartReading(targets.Count);
         if (previous != null && targets.All(t => previous.TryGetValue(t, out var item) && item.Valid(DateTime.UtcNow)))
             PriorFiles = targets.Sum(t => (long)previous[t].Files);
@@ -561,7 +702,8 @@ public sealed class Engine
             CurrentFile = targets[t];
             var r = new TargetResult { Path = targets[t] };
             results.Add(r);
-            if (protection.Denies(r.Path)) { r.Unavailable = true; continue; }
+            var veto = restores?.Filter(r.Path);
+            if (protection.Denies(r.Path, restored: veto)) { r.Unavailable = true; continue; }
             // Flat applies to enumerated children only. A directly dropped placeholder or link must
             // not be opened for sampling either.
             FileAttributes attributes;
@@ -573,13 +715,25 @@ public sealed class Engine
             }
             if ((attributes & Flat.AttributesToSkip) != 0) { r.Unavailable = true; continue; }
             if (since != null && since.TryGetValue(r.Path, out var when)) r.Activity = new FileActivity(when);
-            if (collect || since != null) r.Scope = protection.Scope(r.Path, attributes);
+            if (collect || repeating != null) r.TargetKey = Native.TargetKey(r.Path);
+            if (collect || since != null || strict) r.Scope = protection.Scope(r.Path, attributes);
+            if (repeating != null && (r.Scope == null || r.TargetKey != repeating[r.Path].Identity))
+            {
+                r.Unavailable = true;
+                continue;
+            }
+            if (watching != null && ((attributes & FileAttributes.Directory) == 0 || r.Scope == null ||
+                (watching[r.Path].Scope is { } expected && r.Scope != expected)))
+            {
+                r.Unavailable = true;
+                continue;
+            }
             GainSample? sample = preview ? new(protection) : null;
-            using var scan = previous != null ? new MeasurementScan(r.Path) : null;
+            using var scan = previous != null || strict ? new MeasurementScan(r.Path) : null;
             void Include(FileInfo file)
             {
                 ct.ThrowIfCancellationRequested();
-                if (!protection.ByName(file.FullName)) Add(file, t, r, collect ? items : null, sample, scan);
+                if (!protection.ByName(file.FullName)) Add(file, t, r, collect ? items : null, sample, scan, veto, settled);
             }
             var stack = new Stack<string>();
             if ((attributes & FileAttributes.Directory) == 0) Include(new FileInfo(r.Path));
@@ -588,7 +742,7 @@ public sealed class Engine
             {
                 ct.ThrowIfCancellationRequested();
                 string dir = stack.Pop();
-                if (protection.Denies(dir))
+                if (protection.Denies(dir, restored: veto))
                 {
                     if (dir == r.Path) r.Unavailable = true;
                     continue;
@@ -597,9 +751,10 @@ public sealed class Engine
                 try
                 {
                     var info = new DirectoryInfo(dir);
-                    foreach (FileInfo f in info.EnumerateFiles("*", Flat)) Include(f);
-                    foreach (DirectoryInfo d in info.EnumerateDirectories("*", Flat))
+                    foreach (FileInfo f in info.EnumerateFiles("*", enumeration)) Include(f);
+                    foreach (DirectoryInfo d in info.EnumerateDirectories("*", enumeration))
                     {
+                        ct.ThrowIfCancellationRequested();
                         if (!protection.ByName(d.FullName)) stack.Push(d.FullName);
                     }
                 }
@@ -610,20 +765,22 @@ public sealed class Engine
                     if (dir == r.Path) r.Unavailable = true;
                 }
             }
-            if (since != null && (protection.Denies(r.Path) || r.Scope != protection.Scope(r.Path, attributes)))
+            if ((since != null || strict) && (protection.Denies(r.Path) || r.Scope != protection.Scope(r.Path, attributes) ||
+                (repeating != null && Native.TargetKey(r.Path) != r.TargetKey)))
             {
                 r.Unavailable = true;
                 continue;
             }
+            if (strict && !r.Unavailable) r.ReviewStamp = scan!.Finish(r, null);
             if (sample != null && !r.Unavailable)
             {
                 Phase = L.N("Kazanç tahmin ediliyor");
                 ct.ThrowIfCancellationRequested();
                 Measurement? entry = scan?.Finish(r, previous!.GetValueOrDefault(r.Path));
-                if (!r.ReusedEstimate) r.EstimatedGain = sample.Estimate(ct);
+                if (!r.ReusedEstimate) r.Estimate(sample.Estimate(ct));
                 ct.ThrowIfCancellationRequested();
                 if (entry != null && r.EstimatedGain is long gain && !protection.Denies(r.Path) && entry.SameRoot(r.Path))
-                    r.Reading = entry with { Gain = gain };
+                    r.Reading = entry with { Gain = gain, Gains = r.Gains };
             }
         }
         FinishedTargets = targets.Count;
@@ -632,7 +789,8 @@ public sealed class Engine
         return (results, items);
     }
 
-    void Add(FileInfo file, int target, TargetResult r, List<Item>? items, GainSample? sample, MeasurementScan? scan)
+    void Add(FileInfo file, int target, TargetResult r, List<Item>? items, GainSample? sample, MeasurementScan? scan,
+        Func<NodeId, bool>? restored, Func<FileVersion, bool>? settled = null)
     {
         long length;
         try { length = file.Length; }
@@ -641,9 +799,10 @@ public sealed class Engine
             if (scan != null) scan.Complete = false;
             return;
         }
-        var (onDisk, compressed, blocked) = Native.Inspect(file.FullName, length, out var version);
-        if (protection.ByFileId(version.Id)) return;
-        bool eligible = !blocked && Worth(file.FullName, length, compressed);
+        var (onDisk, compressed, blocked) = Native.InspectMeasured(file.FullName, length, out var version, out bool reliable);
+        if (protection.ByFileId(version.Id) || restored?.Invoke(version.Id) == true) return;
+        if (scan != null && !reliable) scan.Complete = false;
+        bool eligible = !blocked && Worth(file.FullName, length, compressed) && settled?.Invoke(version) != true;
         scan?.Include(file.FullName, version, onDisk, compressed, blocked, eligible);
         r.Activity?.Include(version, length, eligible);
         r.Files++;
@@ -707,7 +866,7 @@ public sealed class Engine
                 switch (outcome)
                 {
                     case Outcome.Changed: Interlocked.Increment(ref r.Changed); break;
-                    case Outcome.Skipped: Interlocked.Increment(ref r.Skipped); break;
+                    case Outcome.Skipped or Outcome.NoGain: Interlocked.Increment(ref r.Skipped); break;
                     case Outcome.Denied:
                         Interlocked.Increment(ref AccessDenied);
                         Interlocked.Increment(ref r.Failed);

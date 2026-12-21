@@ -47,6 +47,8 @@ def main():
     if os.name != "nt":
         raise RuntimeError("Use Windows to build all five packages.")
     package_cross.mac_bundle.signer()
+    # The licence texts inside the programs must belong to the packages this build uses.
+    subprocess.run([sys.executable, str(ROOT / "tools/notices.py"), "--check"], check=True)
     dest = opt.out.resolve()
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):

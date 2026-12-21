@@ -129,10 +129,18 @@ Toplam boyut, korunan klasörler hariç dosyaların sıkıştırma öncesi boyut
 klasörü birlikte işaretlersen içerikleri bir kez sayılır ve işlenir. Bir alt klasörün işlem
 dışında kalması için onu `Korunanlar` listesine ekle.
 
-`Tahmini kazanç` yalnızca bundan sonra açılabilecek alanı gösterir. Her hedef için uygun
-dosyaların en fazla 40'ından 256 KB'a kadar örnek okunur. Gerçek kazanç yönteme ve veriye
-göre değişebilir. Eksik ölçümde kısmi toplam gösterilmez. Önerilerden eklediğin klasörler
-taramanın sonucunu kullanır.
+`Tahmini kazanç` bundan sonra açılabilecek alanı gösterir. RomRedux her hedefte en fazla
+40 uygun dosyadan 256 KiB'lık parçalar okur. Büyük dosyalar daha sık seçilir ve her örnek, temsil
+ettiği bayt kadar ağırlık taşır. Böylece çok sayıda küçük dosya tek bir büyük dosyanın önüne
+geçemez, tersi de olmaz. Hedefin büyük bölümünü tutan bir dosya en çok 16 ayrı yerinden okunur.
+Aynı örnekleri bellekte tüm yöntemlerle değerlendirir. Yöntemi değiştirdiğinde seçim toplamı ve Öneriler sekmesindeki tahminler
+örnekler yeniden okunmadan güncellenir. Eski bir taramada yöntem bilgisi eksikse yeniden
+tara veya seçtiğin klasörler için **Ölç** düğmesini kullan. Eksik ölçümde kısmi kazanç gösterilmez.
+
+Windows'ta XPRESS için 4, 8 ve 16 KiB, LZX'in yaklaşık hesabı için 32 KiB bloklar kullanılır.
+Mac'te LZFSE kullanılır. Linux'ta Zstd, Zlib ve LZO değerlendirilir. İsteğe bağlı Zstd veya
+LZO kitaplığı yoksa o yöntem için yaklaşık hesap yapılır. İçerik, blokların diskteki yerleşimi
+ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tahmini verebilir.
 
 ## Ne yapar
 
@@ -145,9 +153,9 @@ taramanın sonucunu kullanır.
   Sıkıştır ve Öneriler tablolarında sağ dış kenar sabit kalır. Pencere genişliğini
   değiştirdiğinde sütunlar yeni alana uyum sağlar.
 - **Öneriler sekmesi:** `Bilgisayarı tara` sabit NTFS sürücülerdeki büyük klasörlere bakar ve
-  sıkıştırmaya değer olanları tahmini kazançla sıralar. Tahmin, her klasörden boyuta göre seçilen
-  40 dosyadan parça okuyup bellekte sıkıştırarak yapılır; hiçbir dosya değiştirilmez. Tahmini
-  kazancı 200 MB'ın altında kalan klasörler gösterilmez. `Öneri` sütunu önce kararı söyler;
+  sıkıştırmaya değer olanları tahmini kazançla sıralar. Örneklemede büyük dosyalara daha çok
+  ağırlık verilir. Dosyalar değişmez. En az bir yöntemle 200 MiB kazanç bekleniyorsa klasör
+  listelenir. Seçili yöntemle hiç kazanç beklenmeyenler otomatik işaretlenmez. `Öneri` sütunundaki
   karar, klasörün son 14 günde değişen payına bakar, çünkü yazılan dosya kendiliğinden açılır:
   %20'nin altı `Uygun`, %50'nin altı sarıyla `Kısmen` (değişen kısım geri açılır), üstü kırmızıyla
   `Önerilmez` (kazanç kalmaz). Ardından varsa
@@ -187,11 +195,39 @@ taramanın sonucunu kullanır.
   sıkıştırılmamış bloklar içerebilir ve hâlâ sıkıştırılmış görünebilir. Blokları incelemek için
   [compsize](https://github.com/kilobyte/compsize) kullanılabilir. Eski kayıtlarda bazı ölçümler
   eksiktir. Koruma kapsamı değişirse veya klasör değiştirilirse karşılaştırma yapılamayabilir.
+- **Hafıza → Boştayken öner** başlangıçta açıktır. RomRedux açıkken 5 dakika giriş olmazsa
+  listende duran, daha önce sıkıştırdığın yerel klasörlerin dosya bilgilerini kontrol eder.
+  Bilgisayarı kullanmaya başladığında otomatik kontrolü durdurur. Boşta kalma süresi
+  okunamazsa bekler. Haftalık görevi açmaz ve kendi kendine sıkıştırma başlatmaz.
+  Sıkıştırılmış dosya sayısı düşüp sıkıştırılmamış dosya sayısı artmışsa uygun adayları arar.
+  Windows ve Mac’te ayrıca ölçülen tasarrufun azalması gerekir. Btrfs’te dosya sayılarını görürsün.
+  Tek başına veri eklemek veya silmek öneri oluşturmaz. Birden çok değişiklik aynı
+  belirtiyi verebilir. Öneri, alanın neden azaldığını kesin olarak göstermez.
+  Eski bir kayıt eksikse ilk tam ölçüm sonraki karşılaştırmalar için yerel bir özet oluşturur.
+  **İncele** ile listeyi yenile, istediğin klasörleri işaretle ve **Yeniden sıkıştır** ile onayla.
+  Seçtiğin klasörlerde yeni dosyalar da işleme girebilir. Önceki kayıp kadar yer açılacağı
+  garanti edilemez. **Ertele** aynı oturumda 6 saat bekletir. Seçeneği kapatarak kontrolleri durdurabilirsin.
 - **Yeniden sıkıştır** uygun dosyaları yeniden ölçüp onay ister. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.
   **Haftada bir kendiliğinden** seçeneği pazar öğlen Windows’ta Görev Zamanlayıcı, Mac’te LaunchAgent,
   Linux’ta crontab ile çalışır. Elle başlatmak için `RomRedux --recompress` kullan.
-  Pencere açıkken haftalık işlem çalışmaz.
+  Pencere açıkken haftalık işlem çalışmaz. İşlem, her dosya ele alındıysa 0, kayıt yapıldı ama
+  bir dosya işlenemediyse 2, hiçbir şey yapılamadı ya da kaydedilemediyse 1 koduyla biter.
+  Başka bir programın açık tuttuğu ya da işlem sırasında değişen dosya sonraki çalıştırmada
+  yeniden denenir: hedef kayıtlı kalır, alan kaybı geçmişi ve boştayken öneri için önceki ölçüm
+  başlangıç olmayı sürdürür. Başka bir nedenle reddedilen dosya, hedefi sen yeniden sıkıştırana
+  kadar otomatik işlemi durdurur. Küçülmeyen dosya adı olmadan hatırlanır ve değişene ya da
+  başka bir yöntem seçilene kadar otomatik işlemlerde atlanır. Elle sıkıştırma her dosyayı dener. Yeniden sıkıştırmaya katılacak hedefi **Sıkıştır**
+  sekmesinde elle sıkıştırman gerekir. Kimliği kaydedilmemiş eski hedefler ve aynı yola gelen
+  farklı dosya ya da klasörler atlanır. Alt klasörü geri açarsan üst klasör de otomatik
+  işlemin dışında kalır. Yeniden dahil etmek için hedefi **Sıkıştır** sekmesinde açıkça
+  seçip sıkıştır. Ölçüm bu izni vermez. Geri açtığın dosya veya klasör başka bir hedefe
+  taşınsa bile kimliği doğrulanabildiği sürece atlanır. Geçmişten tek bir işlemi kaldırınca,
+  eski bir iznin bu içeriğe uygulanmasını önlemek için ad ve yol olmadan nesne kimliği
+  saklanabilir. Tüm geçmişi temizlemek bu kimlikleri ve tekrar izinlerini kaldırır.
+  Her zaman atlanmasını istediğin klasörleri **Korunanlar** listesinde tut.
+  Linux'ta görev listesi güvenilir biçimde okunamazsa değişiklik
+  yapılmaz. RomRedux yalnızca bu kurulumun tam görev satırını yönetir.
 - **Korunanlar sekmesi:** hiçbir işlemin girmediği klasörler. `C:\Windows` ve `WindowsApps` sabittir.
   Klasör yolu ve kaydedilebilen dosya sistemi kimliği birlikte korunur. Aynı birimde adı değişen
   klasör ve eski yolu kullanan yeni klasör koruma altında kalır. İkinci sürücü harfi, Linux bağlama
@@ -243,6 +279,9 @@ taramanın sonucunu kullanır.
   asıl dosyalar hâlâ dururken yazılacak geçici kopyalar da hesaba katılır. İki kopyada farklı
   düzenlemeler varsa ikisi de korunur ve pencere dosyaların yerini gösterir.
 - İşlem sürerken uygulama düşük öncelikte çalışır ve iki çekirdeği boş bırakır; bilgisayar kullanılabilir kalır.
+- **Lisanslar:** sürüm numarasının yanındaki `Lisanslar` bağlantısı, paketin taşıdığı bileşenlerin lisans
+  metinlerini gösterir: her sistemde .NET; macOS ve Linux'ta ayrıca Avalonia, SkiaSharp, HarfBuzzSharp,
+  MicroCom, Tmds.DBus ve Inter yazı tipi. Metinler programın içindedir; onlarsız bir kopya olmaz.
 
 ## Güncelleme
 
@@ -284,10 +323,13 @@ RomRedux
 │  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
 │  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
 │  ├─ SpaceReview.cs       güncel ölçümü geçmiş kayıtlarla karşılaştırma (ortak)
+│  ├─ IdleSavings.cs       boştayken kontrol, öneri ve onay doğrulaması (ortak)
+│  ├─ SessionIdle.cs       işletim sisteminin son girişten beri geçen süre sayacı
 │  ├─ Recompress.cs        uygun hedefler, --recompress ve haftalık görev (ortak)
 │  └─ RomRedux.ico         simge, piksel bir küp
 ├─ cross\                  macOS ve Linux: Avalonia penceresi, MacNative, LinuxNative, öz-test
 ├─ tests\Test-Engine.ps1   motoru ve pencereyi geçici bir klasörde dener
+├─ tools\notices.py        programların içine gömülen üçüncü taraf lisans metinlerini yazar (NOTICES.txt)
 ├─ tools\Make-Icon.ps1     küpü çizer ve src\RomRedux.ico dosyasını yazar
 ├─ tools\Scan.ps1          bilgisayar taramasını pencere olmadan çalıştırır
 ├─ tools\package_cross.py  dört Mac ve Linux paketini üretir
@@ -313,6 +355,7 @@ yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörü
 | `History` | Her işlemin her hedefi için bir satır: zaman, işlem, yol, yöntem, önce ve sonra (bayt), dosya sayıları, süre, yarıda kalıp kalmadığı ve işlemin adı (`Run`). |
 | `History[].LogicalBytes`, `PackedFiles`, `Scope` | Karşılaştırma için boyut, sıkıştırılmış görünen dosya sayısı ve kapsamın özeti. Bu özellik tek tek dosya adlarını saklamaz. Eski kayıtlarda bu alanlar olmayabilir. |
 | `ScanDate`, `Suggestions` | Son taramanın tarihi ve bulduğu adaylar. |
+| `SuggestWhenIdle`, `Measurements.Idle` | Boşta kontrol tercihi ve eski kayıtlara ait ilk başarılı ölçüm özetleri. Alt dosya adları veya içerikleri kaydedilmez. |
 
 `memory.json.protection.json` korunan yolların ve klasör kimliklerinin ayrı kopyasıdır.
 `memory.json.lock` oturumları sıraya alır ve yarım kalmış koruma değişikliklerini işaretler.

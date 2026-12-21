@@ -164,8 +164,10 @@ internal static class ProtectionChecks
             return child.ExitCode;
         }
         string parent = Make("weekly", "parent"), secret = Make("weekly", "parent", "protected");
-        string input = Sample(secret), control = Sample(parent, "allowed.bin");
         var initial = History(Mem.Load(profile), parent);
+        initial.History[^1].TargetKey = initial.CreateEngine().Compress([parent], Method, CT).Single().TargetKey;
+        Require(initial.History[^1].TargetKey?.Length == 64, "weekly root identity");
+        string input = Sample(secret), control = Sample(parent, "allowed.bin");
         initial.Algorithm = Method.ToString();
         Require(initial.Save(), "weekly setup");
         var stale = Mem.Load(profile);
@@ -193,6 +195,41 @@ internal static class ProtectionChecks
         Assert("weekly-failed-save", denied == 1 && !Compressed(next) && Hash(next) == Standard && Mem.Load(profile).NeedsReview,
             new { denied, packed = Compressed(next) });
         Require(latest.Save(), "retry");
+        var untouched = new List<(string File, DateTime Written)>();
+        foreach (var scenario in new[] { "replacement", "restored", "restored-parent", "legacy", "cancelled" })
+        {
+            string top = Make("weekly", scenario), child = Make("weekly", scenario, "member");
+            string selected = scenario == "restored-parent" ? child : top;
+            string? key = latest.CreateEngine().Compress([selected], Method, CT).Single().TargetKey;
+            Require(key != null, "identity setup");
+            History(latest, selected);
+            latest.History[^1].TargetKey = scenario == "legacy" ? null : key;
+            latest.History[^1].Cancelled = scenario == "cancelled";
+            if (scenario == "replacement")
+            {
+                D.Move(top, top + "-original");
+                Make("weekly", scenario, "member");
+            }
+            string sample = Sample(child);
+            if (scenario is "restored" or "restored-parent")
+            {
+                string restored = scenario == "restored" ? child : top;
+                var first = latest.CreateEngine().Compress([selected], Method, CT).Single();
+                var open = latest.CreateEngine().Decompress([restored], CT).Single();
+                Require(first.Changed == 1 && open.Changed == 1 && !Compressed(sample), "restore setup");
+                latest.History.Add(new HistoryEntry { Action = "decompress", TargetKey = open.TargetKey,
+                    Path = restored, Changed = 1, When = DateTime.UtcNow });
+            }
+            untouched.Add((sample, F.GetLastWriteTimeUtc(sample)));
+        }
+        string arriving = Sample(parent, "arriving.bin");
+        Require(latest.Save(), "save weekly batch");
+        int mixed = RunWorker(), again = RunWorker();
+        int rows = Mem.Load(profile).History.Count;
+        Assert("weekly-mixed", mixed == 0 && again == 0 && Compressed(arriving) && Hash(arriving) == Standard &&
+            rows == latest.History.Count + 1 && untouched.All(s => !Compressed(s.File) &&
+                Hash(s.File) == Standard && F.GetLastWriteTimeUtc(s.File) == s.Written),
+            new { mixed, again, skipped = untouched.Count, rows });
         F.WriteAllText(profile, "{");
         int corrupt = RunWorker();
         Assert("weekly-corrupt", corrupt == 1 && !Compressed(input) && !Compressed(next) && Mem.Load(profile).NeedsReview,
@@ -426,6 +463,24 @@ internal static class ProtectionChecks
     static extern bool CreateHardLinkW(string newName, string oldName, IntPtr security);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetShortPathNameW(string path, StringBuilder output, uint n);
+#if !UNIX_TESTS
+    // A disposable directory can have a private alias even when automatic
+    // 8.3 generation is off. Never change a volume or machine setting.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path, uint access,
+        uint share, IntPtr security, uint mode, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern bool SetFileShortNameW(Microsoft.Win32.SafeHandles.SafeFileHandle handle, string shortName);
+    static bool TryFixtureAlias(string folder)
+    {
+        Require(folder == PathIn("names", "A_Long_Protected_Directory_012345") &&
+            !Path.Exists(PathIn("names", "RR062~1")) &&
+            !new[] { folder, PathIn("names"), work }.Any(d => F.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)),
+            "private alias fixture");
+        using var handle = CreateFileW(folder, 0x10000, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+        return !handle.IsInvalid && SetFileShortNameW(handle, "RR062~1");
+    }
+#endif
     static void Links()
     {
         string protectedName = Make("link-protected"), dir = Make("link-protected", "inner"), shortcut = PathIn("junction");
@@ -470,6 +525,13 @@ internal static class ProtectionChecks
         {
             var sb = new StringBuilder(1024);
             uint sz = GetShortPathNameW(real, sb, 1024);
+#if !UNIX_TESTS
+            if (sz > 0 && sz < 1024 && sb.ToString().Equals(real, StringComparison.OrdinalIgnoreCase) && TryFixtureAlias(real))
+            {
+                sb.Clear();
+                sz = GetShortPathNameW(real, sb, 1024);
+            }
+#endif
             string shortPath = sb.ToString();
             if (sz > 0 && sz < 1024 && !shortPath.Equals(real, StringComparison.OrdinalIgnoreCase))
             {

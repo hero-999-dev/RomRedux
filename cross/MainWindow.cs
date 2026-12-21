@@ -12,7 +12,7 @@ using Avalonia.Threading;
 namespace RomRedux;
 
 /// <summary>The Windows window, tab for tab and word for word, in Avalonia.</summary>
-sealed class MainWindow : Window
+sealed partial class MainWindow : Window
 {
     const string AppTitle = "RomRedux";
 
@@ -101,7 +101,8 @@ sealed class MainWindow : Window
             diskStrip.MaxHeight = rows * DiskPanel.RowHeight;
         };
         adminStrip = BuildAdminStrip();
-        var root = Grid("Auto,Auto,Auto,Auto,*,Auto", diskStrip, adminStrip, BuildProtectionStrip(), BuildUpdateStrip(), tabs, BuildVersionBar());
+        var root = Grid("Auto,Auto,Auto,Auto,Auto,*,Auto", diskStrip, adminStrip, BuildProtectionStrip(), BuildUpdateStrip(),
+            BuildIdleStrip(), tabs, BuildVersionBar());
         root.Margin = new Thickness(10);
         Content = FitScreen(root);
 
@@ -135,11 +136,12 @@ sealed class MainWindow : Window
                             result.Text = L.T("Kurtarma sonuçları\n") + string.Join("\n", recovered);
                     }
                 }
+                idleReady = true;
                 if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
                 _ = MeasureAtStartup();
             }
         };
-        Closed += (_, _) => tick.Stop();
+        Closed += (_, _) => { idleReady = false; idle.Reset(); tick.Stop(); };
         Closing += OnClosing;
     }
 
@@ -173,11 +175,14 @@ sealed class MainWindow : Window
         void Fit()
         {
             root.Width = Math.Max(860, viewport.Bounds.Width) - root.Margin.Left - root.Margin.Right;
-            double minimum = 460 + (updateStrip.IsVisible ? updateStrip.Bounds.Height + 4 : 0) + (currentFile.IsVisible ? 22 : 0);
+            double minimum = 460 + (updateStrip.IsVisible ? updateStrip.Bounds.Height + 4 : 0) +
+                (idleStrip.IsVisible ? idleStrip.Bounds.Height + 4 : 0) + (currentFile.IsVisible ? 22 : 0);
             root.Height = Math.Max(minimum, viewport.Bounds.Height) - root.Margin.Top - root.Margin.Bottom;
         }
         viewport.SizeChanged += (_, _) => Fit();
         updateStrip.SizeChanged += (_, _) => Fit();
+        idleStrip.SizeChanged += (_, _) => Fit();
+        idleStrip.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Fit(); };
         updateStrip.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Fit(); };
         currentFile.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Fit(); };
         Fit();
@@ -225,6 +230,13 @@ sealed class MainWindow : Window
 
     Button Btn(string text, Action click, bool idleOnly = true, bool bold = false, bool primary = false)
     {
+        var button = StyledButton(text, click, bold, primary);
+        if (idleOnly) idleButtons.Add(button);
+        return button;
+    }
+
+    static Button StyledButton(string text, Action click, bool bold = false, bool primary = false)
+    {
         var button = new Button
         {
             Content = text,
@@ -243,7 +255,6 @@ sealed class MainWindow : Window
             button.BorderThickness = new Thickness(1);
         }
         button.Click += (_, _) => click();
-        if (idleOnly) idleButtons.Add(button);
         return button;
     }
 
@@ -267,6 +278,7 @@ sealed class MainWindow : Window
 
     bool SaveProfile()
     {
+        idle.Reset();
         bool saved = memory.Save();
         ShowProtectionState();
         return saved;
@@ -302,6 +314,7 @@ sealed class MainWindow : Window
         protectionAction.Content = memory.NeedsReview ? L.T("Listeyi doğrula") : L.T("Yeniden dene");
         protectionAction.IsVisible = !memory.Unavailable && !memory.IsStale;
         protectionStrip.IsVisible = !memory.CanProcess;
+        UpdateIdleStrip();
     }
 
     async Task ReviewProtection()
@@ -364,6 +377,16 @@ sealed class MainWindow : Window
         Avalonia.Automation.AutomationProperties.SetName(releases, $"RomRedux {Updater.CurrentText} · GitHub");
         updates.Children.Add(releases);
         updates.Children.Add(Btn(L.T("Güncellemeye bak"), () => _ = CheckUpdate(manual: true), idleOnly: false));
+        var licences = new Button
+        {
+            Content = new TextBlock { Text = L.T("Lisanslar"), Foreground = Blue, TextDecorations = TextDecorations.Underline },
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 6),
+        };
+        licences.Click += (_, _) => _ = ShowNotices();
+        updates.Children.Add(licences);
         bar.Children.Add(new TextBlock { Text = L.T("Dil:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 6, 6) });
         var language = new ComboBox
         {
@@ -688,10 +711,16 @@ sealed class MainWindow : Window
         foreach (var (_, label) in Platform.Algorithms) algorithm.Items.Add(label);
         int saved = Array.FindIndex(Platform.Algorithms, a => a.Value.ToString() == memory.Algorithm);
         algorithm.SelectedIndex = Math.Max(0, saved);
+        preview.Method = Method;
         algorithm.SelectionChanged += (_, _) =>
         {
             if (algorithm.SelectedIndex < 0) return;
             memory.Algorithm = Method.ToString();
+            preview.Method = Method;
+            foreach (var (path, status) in preview.ScanRows())
+                if (Row(path) is { } row) row[4] = status;
+            RefreshSelection();
+            FillSuggestions();
             SaveProfile();
         };
         algorithm.Margin = new Thickness(0, 0, 5, 5);
@@ -791,8 +820,9 @@ sealed class MainWindow : Window
         bar.Children.Add(Btn(L.T("Yeniden sıkıştır"), () => _ = RecompressLoose()));
         var weekly = new CheckBox { Content = L.T("Haftada bir kendiliğinden"), IsChecked = Schedule.IsOn(), Margin = new Thickness(8, 0, 0, 6), VerticalAlignment = VerticalAlignment.Center };
         weekly.IsCheckedChanged += (_, _) => _ = SetWeekly(weekly);
+        ToolTip.SetTip(weekly, Recompress.Hint);
         bar.Children.Add(weekly);
-        return Grid("Auto,Auto,Auto,*,Auto", historySummary, chartBar, chart, history, bar);
+        return Grid("Auto,Auto,Auto,*,Auto", Pair(historySummary, BuildIdleOption()), chartBar, chart, history, bar);
     }
 
     Control BuildProtectedPage()
@@ -820,6 +850,7 @@ sealed class MainWindow : Window
     {
         if (!busy) return;
         e.Cancel = true;
+        if (idle.Checking) { closeWhenDone = true; idle.Cancel(); return; }
         if (updating || closeWhenDone || asking) return;
         asking = true;
         Dispatcher.UIThread.Post(async () =>
@@ -846,7 +877,11 @@ sealed class MainWindow : Window
 
     void OnTick(object? sender, EventArgs e)
     {
-        if (++ticks % 25 == 0) disks.Reload();
+        if (++ticks % 25 == 0)
+        {
+            disks.Reload();
+            if (idleReady && !busy) _ = CheckIdleAsync();
+        }
         if (!busy || engine is not { } eng) return;
         pause.IsEnabled = eng.Working && stop.IsEnabled;
         var state = activity.Read(eng);
@@ -998,6 +1033,7 @@ sealed class MainWindow : Window
 
     void StopRun()
     {
+        idle.Cancel();
         cts?.Cancel();
         stop.IsEnabled = stopScan.IsEnabled = pause.IsEnabled = false;
     }
@@ -1014,6 +1050,7 @@ sealed class MainWindow : Window
     void SetBusy(bool on)
     {
         busy = on;
+        UpdateIdleStrip();
         autoMeasure.IsEnabled = !on && memory.CanProcess;
         if (on) activity = new Activity();
         foreach (Button button in idleButtons) button.IsEnabled = !on;
@@ -1031,11 +1068,21 @@ sealed class MainWindow : Window
     static string RunningWarning(List<string> running) =>
         L.F("Bu klasörlerden çalışan program var: {0}{1}.\n\nAçık bir programın dosyaları \"kullanımda\" diye atlanır, hiçbiri bozulmaz; ama en çok yeri programı kapatıp sonra başlatmak açar. Yine de şimdi başlansın mı?", string.Join(", ", running.Take(8)), (running.Count > 8 ? L.F(" ve {0} tane daha", running.Count - 8) : ""));
 
-    async Task RunAsync(string action, IReadOnlyList<string> paths)
+    Task RunAsync(string action, IReadOnlyList<string> paths) => RunCore(action, paths, null);
+
+    Task RunCore(string action, IReadOnlyList<string> paths, IReadOnlyList<IdleOffer>? approved) =>
+        RunChecked(action, paths, approved, null);
+
+    async Task RunChecked(string action, IReadOnlyList<string> paths, IReadOnlyList<IdleOffer>? approved,
+        IReadOnlyList<RepeatApproval>? repeated)
     {
         if (busy || paths.Count == 0) return;
         using var lease = BeginChecked();
         if (lease == null) return;
+        if (approved != null && (action != "compress" || !paths.SequenceEqual(approved.Select(a => a.Path)) ||
+            !IdleOffer.StillListed(memory, approved))) { await Tell(IdleOffer.Changed); return; }
+        if (repeated != null && (action != "compress" || !paths.SequenceEqual(repeated.Select(a => a.Path))))
+        { await Tell(IdleOffer.Changed); return; }
         measuring = action == "measure";
         if (!measuring) paths = SelectionPreview.Roots(paths);
         // Busy from the first moment: the look for running programs takes a while and a second click must wait for it.
@@ -1077,6 +1124,8 @@ sealed class MainWindow : Window
         {
             results = await Task.Run(() => action switch
             {
+                "compress" when approved != null => eng.CompressReviewed(memory, approved, method, token),
+                "compress" when repeated != null => eng.CompressRepeated(memory, repeated, method, token),
                 "compress" => eng.Compress(paths, method, token),
                 "decompress" => eng.Decompress(paths, token, preview: true),
                 _ => eng.PreviewSelection(paths, token, previous!),
@@ -1134,10 +1183,14 @@ sealed class MainWindow : Window
                         LogicalBytes = r.Unavailable ? null : r.Logical,
                         PackedFiles = r.PackedAfter(action == "compress"),
                         Scope = r.Scope ?? "",
+                        TargetKey = r.TargetKey,
+                        RestoredObject = r.RestoredObject,
+                        Repeated = repeated != null || approved != null,
                         Files = r.Files,
                         Changed = r.Changed,
                         Skipped = r.Skipped,
                         Failed = r.Failed,
+                        Busy = r.Busy,
                         Seconds = Math.Round(took.TotalSeconds / results.Count, 1),
                         Cancelled = eng.Cancelled,
                     });
@@ -1145,6 +1198,7 @@ sealed class MainWindow : Window
                 // A compressed folder is no longer a candidate; its estimate would only mislead.
                 if (action == "compress" && !eng.Cancelled)
                     memory.Suggestions.RemoveAll(s => paths.Contains(s.Path, Platform.Paths));
+                if (approved != null) idle.Reset(postpone: true);
                 SaveProfile();
                 FillHistory();
                 FillSuggestions();
@@ -1162,6 +1216,7 @@ sealed class MainWindow : Window
         if (recovered.Count > 0) result.Text += "\n" + L.T("Kurtarma sonuçları\n") + string.Join("\n", recovered);
 
         SetBusy(false);
+        if (approved != null && !memory.CanProcess) ShowProtectionState();
         progress.Value = results != null && !eng.Cancelled ? progress.Maximum : 0;
         progressText.Text = results == null || eng.Cancelled ? L.T("Durdu") : action == "measure" ? L.T("Ölçüldü") : L.T("Bitti");
         disks.Reload();
@@ -1175,6 +1230,23 @@ sealed class MainWindow : Window
     {
         try { return new DriveInfo(root).AvailableFreeSpace; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return 0; }
+    }
+
+    Task ShowNotices()
+    {
+        var text = new TextBox
+        {
+            Text = Updater.Notices(), TextWrapping = TextWrapping.Wrap, IsReadOnly = true, AcceptsReturn = true,
+            BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Stretch, Margin = new Thickness(12),
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
+        Avalonia.Automation.AutomationProperties.SetName(text, L.T("Lisanslar"));
+        return new Window
+        {
+            Title = L.T("Lisanslar"), ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = Math.Clamp(ClientSize.Width, 400, 780), Height = Math.Clamp(ClientSize.Height, 290, 560),
+            MinWidth = 400, MinHeight = 290, Background = Look.Surface, Content = text,
+        }.ShowDialog(this);
     }
 
     Window ReviewDialog(SpaceReview review)
@@ -1238,7 +1310,7 @@ sealed class MainWindow : Window
     async Task RecompressLoose(bool inspect = false)
     {
         if (busy) return;
-        List<TargetResult>? loose = null;
+        List<RepeatApproval>? loose = null;
         SpaceReview? review = null;
         using (var lease = BeginChecked())
         {
@@ -1269,11 +1341,11 @@ sealed class MainWindow : Window
                 }
                 else
                 {
-                    var current = await Task.Run(() => eng.Measure(candidates, token));
+                    Algorithm chosen = Method;
+                    loose = await Task.Run(() => Recompress.Prepare(memory, eng, token, chosen));
                     token.ThrowIfCancellationRequested();
-                    loose = Recompress.Loose(current);
                     if (loose.Count == 0)
-                        await Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", candidates.Count));
+                        await Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", candidates.Count) + "\n\n" + Recompress.Hint);
                 }
             }
             catch (OperationCanceledException)
@@ -1306,10 +1378,10 @@ sealed class MainWindow : Window
         }
         if (loose == null || loose.Count == 0) return;
         if (!await Ask(L.F("{0} hedefte {1:N0} uygun dosya var. Toplam boyut {2}. Kazanç daha düşük olabilir.\n\n{3}\n\nYeniden sıkıştırılsın mı?",
-                loose.Count, loose.Sum(r => (long)r.LooseFiles), Fmt.Bytes(Savings.Clamp(loose.Sum(r => (decimal)r.Loose))),
-                string.Join("\n", loose.OrderByDescending(r => r.Loose).Take(8).Select(r => r.Path)))))
+                loose.Count, loose.Sum(r => (long)r.Files), Fmt.Bytes(Savings.Clamp(loose.Sum(r => (decimal)r.Bytes))),
+                string.Join("\n", loose.OrderByDescending(r => r.Bytes).Take(8).Select(r => r.Path)))))
             return;
-        await RunAsync("compress", loose.Select(r => r.Path).ToList());
+        await RunChecked("compress", loose.Select(r => r.Path).ToList(), null, loose);
     }
 
     bool settingWeekly;
@@ -1437,6 +1509,8 @@ sealed class MainWindow : Window
     /// </summary>
     (string Text, IBrush? Color, int Rank) Verdict(Suggestion s)
     {
+        if (s.NeedsEstimate) return (SelectionPreview.Rescan, Amber, 2);
+        if (s.EstimatedGain <= 0) return (L.T("Bu yöntemle kazanç beklenmiyor."), Amber, 2);
         long changed = s.Logical > 0 ? 100 * s.RecentBytes / s.Logical : 0;
         string text = changed < 20 ? L.T("Uygun")
             : changed < 50 ? L.F("Kısmen: 14 günde %{0}'i değişti, o kısım geri açılır", changed)
@@ -1460,6 +1534,7 @@ sealed class MainWindow : Window
 
     void FillSuggestions()
     {
+        foreach (var suggestion in memory.Suggestions) suggestion.SelectMethod(preview.Method);
         var marked = new HashSet<string>(Picked().Select(s => s.Path), Platform.Paths);
         // A folder that is in the compress list is no longer a suggestion; it comes back when it leaves that list.
         var guard = memory.CreateEngine();
@@ -1490,7 +1565,7 @@ sealed class MainWindow : Window
                 s.Path,
                 Fmt.Bytes(s.Logical),
                 Fmt.Bytes(s.Compressible),
-                $"≈ {Fmt.Bytes(s.EstimatedGain)} ({Fmt.Percent(s.EstimatedGain, s.Logical)})",
+                s.NeedsEstimate ? "–" : $"≈ {Fmt.Bytes(s.EstimatedGain)} ({Fmt.Percent(s.EstimatedGain, s.Logical)})",
                 verdict.Text,
             ], marked.Contains(s.Path), verdict.Color);
         }
@@ -1500,6 +1575,7 @@ sealed class MainWindow : Window
         string when = (memory.ScanDate is { } scanned ? Fmt.When(scanned) : "");
         scanSummary.Text =
             memory.ScanDate == null ? L.T("Henüz tarama yapılmadı.")
+            : rows.Any(r => r.Folder.NeedsEstimate) ? SelectionPreview.Rescan
             : suggestions.Rows.Count == 0 ? L.F("Son tarama: {0} · sıkıştırmaya değer klasör bulunamadı", when)
             : L.F("Son tarama: {0} · {1} aday · önerilmeyenler dışında tahmini kazanç ≈ {2}", when, suggestions.Rows.Count, Fmt.Bytes(total));
     }
@@ -1509,6 +1585,7 @@ sealed class MainWindow : Window
     {
         List<Suggestion> picked = Picked();
         pickSummary.Text = picked.Count == 0 ? L.T("İşaretli klasör yok.")
+            : picked.Any(s => s.NeedsEstimate) ? SelectionPreview.Rescan
             : L.F("İşaretli: {0} klasör · {1} · tahmini kazanç ≈ {2}", picked.Count, Fmt.Bytes(picked.Sum(s => s.Logical)), Fmt.Bytes(picked.Sum(s => s.EstimatedGain)));
     }
 
@@ -1548,7 +1625,7 @@ sealed class MainWindow : Window
             row[1] = Fmt.Bytes(s.Logical);
             row[2] = Native.PerFileSizes ? Fmt.Bytes(s.OnDisk) : "–";
             row[3] = saved > 0 && Native.PerFileSizes ? $"{Fmt.Bytes(saved)} ({Fmt.Percent(saved, s.Logical)})" : "–";
-            row[4] = L.F("taramadan · tahmini ≈ {0}", Fmt.Bytes(s.EstimatedGain));
+            row[4] = SelectionPreview.ScanStatus(s.NeedsEstimate ? null : s.EstimatedGain);
         }
         UncheckSuggestions();
         FillSuggestions();
@@ -1604,6 +1681,8 @@ sealed class MainWindow : Window
     /// <summary>One line per run, newest first; a run opens into its report. Runs that were open stay open.</summary>
     void FillHistory()
     {
+        idle.Reset();
+        UpdateIdleStrip();
         var open = history.Items.OfType<TreeViewItem>().Where(n => n.IsExpanded).SelectMany(n => (List<HistoryEntry>)n.Tag!).ToHashSet();
         List<List<HistoryEntry>> runs = memory.Runs();
         history.Items.Clear();

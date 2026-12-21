@@ -221,6 +221,8 @@ $mem.History.Add($entry)
 $mem.Suggestions.AddRange($found); $mem.ScanDate = Get-Date
 $other = [RomRedux.Suggestion]::new(); $other.Path = $env:ProgramFiles; $other.Logical = 6GB; $other.OnDisk = 6GB; $other.Compressible = 4GB; $other.EstimatedGain = 2GB; $other.RecentBytes = 5GB
 $third = [RomRedux.Suggestion]::new(); $third.Path = $env:PUBLIC; $third.Logical = 3GB; $third.OnDisk = 3GB; $third.Compressible = 3GB; $third.EstimatedGain = 1GB
+$other.Gains=[RomRedux.GainEstimates]@{Lzx=3GB;Xpress16K=2GB;Xpress8K=2GB;Xpress4K=1GB}
+$third.Gains=[RomRedux.GainEstimates]@{Lzx=2GB;Xpress16K=1536MB;Xpress8K=1GB;Xpress4K=0}
 $mem.Suggestions.Add($other); $mem.Suggestions.Add($third)
 $saved = $mem.Save()
 $back = [RomRedux.Memory]::Load("$t\memory.json")
@@ -277,6 +279,10 @@ $tabs.SelectedIndex = 1; [Windows.Forms.Application]::DoEvents()
 $b = [Drawing.Bitmap]::new($f.Width, $f.Height); $f.DrawToBitmap($b, [Drawing.Rectangle]::new(0, 0, $f.Width, $f.Height)); $b.Save("$t\window-1.png"); $b.Dispose()
 $picked = $tabs.TabPages[1].Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.Label] -and $_.Text -like 'İşaretli*' }
 Check 'the ticked rows are added up under the list' ($picked.Text -eq 'İşaretli: 1 klasör · 3,00 GB · tahmini kazanç ≈ 1,00 GB')
+$picker=$f.GetType().GetField('algorithm', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
+$picker.SelectedIndex=0
+Check 'scan rows and checked gains follow LZX without losing the selection' ($picked.Text -eq 'İşaretli: 1 klasör · 3,00 GB · tahmini kazanç ≈ 2,00 GB' -and $list.CheckedItems.Count -eq 1)
+$picker.SelectedIndex=2
 $list.Items | Where-Object { $_.Text -eq $env:ProgramFiles } | ForEach-Object { $_.Checked = $true }
 Check 'a tick by hand is added to the sum' ($picked.Text -eq 'İşaretli: 2 klasör · 9,00 GB · tahmini kazanç ≈ 3,00 GB')
 Call 'UncheckSuggestions' @()
@@ -293,6 +299,11 @@ $gainLabel = $f.GetType().GetField('estimatedGain', [Reflection.BindingFlags]'No
 $dataRow = $wanted.Items | Where-Object { $_.Text -eq "$t\data" }
 $dataRow.Checked = $false
 Check 'the selection beside Compress uses the scan estimate immediately' ($sizeLabel.Text -eq '3,00 GB' -and $gainLabel.Text -eq '≈ 1,00 GB')
+$picker.SelectedIndex=1
+Check 'an added scan row and the total switch to XPRESS16K' ($row.SubItems[4].Text -eq 'taramadan · tahmini ≈ 1,50 GB' -and $gainLabel.Text -eq '≈ 1,50 GB')
+$picker.SelectedIndex=3
+Check 'a method with no saving shows zero' ($gainLabel.Text -eq '≈ '+[RomRedux.Fmt]::Bytes(0))
+$picker.SelectedIndex=2
 $dataRow.Checked = $true
 Check 'an unmeasured row prevents a misleading partial total' ($sizeLabel.Text -ne '3,00 GB' -and $gainLabel.Text -ne '≈ 1,00 GB')
 Check 'once in the compress list it is no longer a suggestion' ((Paths) -eq $env:ProgramFiles)

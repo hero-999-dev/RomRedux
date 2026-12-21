@@ -30,6 +30,20 @@ async function main(){
         await page.goto(pathToFileURL(doc).href)
         for(const code of codes){
           await page.locator('#lang').selectOption(code)
+          const translation=code==='tr'?{}:JSON.parse(fs.readFileSync(path.join(root,'lang',code+'.json'),'utf8'))
+          const advice=await page.locator('[data-k="whyIdle"]').innerText()
+          for(const key of ['Hafıza','Boştayken öner','İncele','Yeniden sıkıştır','Ertele']){
+            assert.ok(advice.includes(translation[key] || key),code+' idle option '+key)
+          }
+          assert.ok(advice.includes('5') && advice.includes('6'),code+' idle timing')
+          const weekly=await page.locator('[data-k="a6"]').textContent()
+          const methods=await page.locator('[data-k="a7"]').textContent()
+          for(const key of ['Sıkıştır','Korunanlar']){
+            assert.ok(weekly.includes(translation[key] || key),code+' repeat safeguards '+key)
+          }
+          for(const key of ['40','LZX',translation['Ölç'] || 'Ölç']){
+            assert.ok(methods.includes(key),code+' method estimates '+key)
+          }
           const status = await page.evaluate(()=>{
             const missing = [...document.querySelectorAll('[data-k]')].filter(e=>!e.textContent.trim()).length
             const bad = [...document.links].filter(a=>a.hash && !document.getElementById(a.hash.slice(1))).length
@@ -84,7 +98,7 @@ async function main(){
           assert.deepEqual(checks.states.map(s=>s[1]),['0 GiB','≈ 9 GiB','≈ 3 GiB','≈ 0 GiB','≈ 12 GiB','≈ 12 GiB'])
           assert.deepEqual(checks.tests,[['0',true],['1024',true],['4076',true]])
           assert.deepEqual(checks.packages,[[1,true,true],[2,false,true],[2,true,true]])
-          assert.equal(checks.open,5)
+          assert.equal(checks.open,7)
           actions++
         }
       }
@@ -94,6 +108,9 @@ async function main(){
     const page = await ctx.newPage()
     await page.goto(pathToFileURL(guide).href)
     assert.ok((await page.locator('body').innerText()).includes('RomRedux.app'))
+    assert.equal(await page.locator('details').count(),7)
+    assert.ok((await page.locator('[data-k="a6"]').textContent()).includes('Korunanlar'))
+    assert.ok((await page.locator('[data-k="a7"]').textContent()).includes('LZX'))
     await ctx.close()
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({layouts:count,interactions:actions,languages:codes.length,offline:true,noScript:true,errors}))

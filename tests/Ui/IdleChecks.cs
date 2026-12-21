@@ -1,0 +1,453 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using RomRedux;
+
+// No changes to the OS idle timer, the scheduler, the user's profile or folders.
+// The real platform signal is read once. Only the test instance uses a fake clock.
+static class IdleChecks
+{
+    sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    static int checks;
+    static void Require(bool expected, string label)
+    {
+        if (!expected) throw new InvalidOperationException("Idle check failed: " + label);
+        checks++;
+    }
+    static string Hash(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+    static bool Packed(string path) => Native.Probe(path, new FileInfo(path).Length).Compressed;
+
+    internal static void Run(string root)
+    {
+        if (!Path.IsPathFullyQualified(root) || Path.Exists(root)) throw new IOException("Supply a new test folder.");
+        Directory.CreateDirectory(root);
+        Memory.SharedFolder = Path.Combine(root, "profile");
+#if UNIX_TESTS
+        Unix.Journal.TestFolder = Path.Combine(root, "journal");
+#endif
+        string profile = Path.Combine(Memory.SharedFolder, "memory.json");
+        L.Use("tr");
+        var offers = Exercise(root, profile).GetAwaiter().GetResult();
+        int scenarios = checks;
+        Layout(profile, offers);
+        Console.WriteLine($"Idle savings passed. {scenarios} behavior checks, {checks - scenarios} UI checks.");
+    }
+
+    static async Task<IReadOnlyList<IdleOffer>> Exercise(string root, string profile)
+    {
+        TimeSpan? actual = await SessionIdle.ReadAsync();
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ||
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+            Require(actual is { TotalSeconds: >= 0 }, "native session idle counter");
+        Console.WriteLine($"Session idle signal available: {actual.HasValue}");
+        var clock = new Clock();
+        var active = TimeSpan.Zero;
+        TimeSpan? signal = active;
+        int probes = 0, started = 0, finished = 0;
+        bool busy = false;
+        var idle = new IdleSavings(clock, () => { probes++; return Task.FromResult(signal); });
+        void SetBusy(bool on)
+        {
+            Require(busy != on && idle.Checking == on, "balanced session state");
+            busy = on;
+            if (on) started++; else finished++;
+        }
+        bool Free() => !busy;
+        var memory = Memory.Load(profile);
+        Require(memory.SuggestWhenIdle && !memory.MeasureOnStartup, "independent new settings");
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && probes == 0, "empty profile has no probes");
+        var method = OperatingSystem.IsLinux() ? Algorithm.Zstd :
+            OperatingSystem.IsMacOS() ? Algorithm.Lzfse : Algorithm.Lzx;
+        var before = DateTime.UtcNow.AddDays(-2);
+        var data = Enumerable.Range(0, 512 * 1024).Select(n => (byte)(n % 41 + 32)).ToArray();
+        string Folder(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+        string a = Folder("Games & Tools"), b = Folder("Projects"), c = Folder("Plain");
+        string sub = Directory.CreateDirectory(Path.Combine(a, "Nested")).FullName;
+        string excluded = Directory.CreateDirectory(Path.Combine(a, "Private")).FullName;
+        string New(string parent, string name)
+        {
+            string path = Path.Combine(parent, name);
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+            {
+                stream.Write(data);
+                stream.Flush(true);
+            }
+            File.SetLastWriteTimeUtc(path, before);
+            return path;
+        }
+        string one = New(sub, "one.bin"), two = New(b, "two.bin"), other = New(c, "other.bin");
+        string secret = New(excluded, "safe.bin"), original = Hash(one), hidden = Hash(secret);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(Path.Combine(sub, "alias"), excluded);
+            File.CreateSymbolicLink(Path.Combine(sub, "alias.bin"), secret);
+        }
+        memory.Targets.AddRange([a, b, c, excluded]);
+        memory.Excluded.Add(excluded);
+        Require(memory.Save(), "isolated saved profile");
+        using (var lease = memory.BeginOperation() ?? throw new Exception("seed lock"))
+        {
+            var engine = memory.CreateEngine();
+            var seeded = engine.Compress([a, b, c], method, default);
+            foreach (var r in seeded)
+            {
+                Require(!r.Unavailable && r.Changed == 1 && r.Files == 1 && r.Failed == 0,
+                    "seed one compressed file per folder " + string.Join(", ", r.Failures.Select(e => e.Reason)));
+                memory.History.Add(new HistoryEntry
+                {
+                    Path = r.Path, When = DateTime.Now.AddMinutes(-1), Action = "compress",
+                    Before = r.DiskBefore, After = r.DiskAfter, LogicalBytes = r.Logical,
+                    Scope = r.Scope, Files = r.Files, Changed = r.Changed, PackedFiles = r.PackedAfter(true),
+                });
+            }
+            Require(memory.Save() && Packed(one) && Packed(two) && Packed(other) && !Packed(secret), "file protection during seed");
+        }
+        memory = Memory.Load(profile);
+        var baseline = IdleOffer.Baselines(memory);
+        Require(baseline.Count == 3 && !baseline.ContainsKey(excluded), "live baselines");
+        var saved = Hash(profile);
+        var protection = Hash(profile + ".protection.json");
+        List<IdleOffer> Inspect()
+        {
+            using var lease = memory.BeginOperation() ?? throw new Exception("inspection lock");
+            return IdleOffer.Find(memory.CreateEngine(), IdleOffer.Baselines(memory), default);
+        }
+        Require(Inspect().Count == 0 && Hash(one) == original && Packed(one), "read-only check retains compression");
+        string added = New(c, "new.bin");
+        Require(Inspect().Count == 0, "new data alone is not lost compression");
+        File.Move(other, Path.Combine(root, "saved.bin"));
+        File.Move(added, Path.Combine(root, "new.bin"));
+        Require(Inspect().Count == 0, "deleting a compressed file alone");
+        void ReplacePlain(string file)
+        {
+            string fresh = New(root, Guid.NewGuid().ToString("N") + ".bin");
+            File.Move(fresh, file, overwrite: true);
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            using (File.Open(one, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            Require(!Packed(one) && Hash(one) == original, "writable WOF open with unchanged content");
+        }
+        else ReplacePlain(one);
+        ReplacePlain(two);
+        Require(!Packed(one) && !Packed(two), "plain replacement fixtures");
+        var found = Inspect();
+        Require(found.Count == 2 && found.All(o => o.Candidates == 1), "only affected folders");
+        Require(found.All(o => Native.PerFileSizes ? o.Loss is > 0 : o.Loss == null), "no invented Btrfs byte savings");
+        var first = found.Single(o => o.Path == a);
+        Require(first.Stamp.Files == 1 && first.Stamp.Size == data.Length && !first.Reason.Contains("Private"), "exclude protected child");
+        Require(found.All(o => o.Stamp.Files == 1), "links do not introduce candidates");
+        Require(IdleOffer.StillListed(memory, [first]) && !IdleOffer.StillListed(memory, [first, first]), "unique current approvals");
+        var h = memory.History.Single(e => e.Path == a);
+        var invalid = new HistoryEntry { When = h.When, Path = a, Scope = h.Scope, Action = "decompress" };
+        memory.History.Add(invalid);
+        Require(!IdleOffer.Baselines(memory).ContainsKey(a), "last action was restore");
+        invalid.Path = sub;
+        Require(!IdleOffer.Baselines(memory).ContainsKey(a), "parent does not undo nested restore");
+        memory.History.Remove(invalid);
+        h.Cancelled = true;
+        Require(!IdleOffer.Baselines(memory).ContainsKey(a), "cancelled baseline");
+        h.Cancelled = false;
+        h.Failed = 1;
+        Require(!IdleOffer.Baselines(memory).ContainsKey(a), "incomplete baseline");
+        h.Failed = 0;
+        string? scope = h.Scope;
+        h.Scope = null;
+        Require(!IdleOffer.Baselines(memory).ContainsKey(a), "old unscoped baseline");
+        h.Scope = scope;
+        memory.Targets.Remove(a);
+        Require(!IdleOffer.StillListed(memory, [first]) && Inspect().All(o => o.Path != a), "history-only paths never scanned");
+        memory.Targets.Add(a);
+        memory.Excluded.Add(sub);
+        Require(Inspect().Count == 0, "changed protection scope");
+        memory.Excluded.Remove(sub);
+        Require(Inspect().Count == 2 && Hash(profile) == saved, "restored scope");
+
+        signal = null;
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && idle.SignalMissing && started == 0, "unknown signal");
+        signal = IdleSavings.Quiet - TimeSpan.FromMilliseconds(1);
+        clock.Now += TimeSpan.FromSeconds(31);
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && !idle.SignalMissing && started == 0, "too early");
+        signal = IdleSavings.Quiet;
+        clock.Now += TimeSpan.FromSeconds(31);
+        Require(!await idle.CheckAsync(memory, () => false, SetBusy) && started == 0, "busy window");
+        memory.SuggestWhenIdle = false;
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && started == 0, "disabled");
+        memory.SuggestWhenIdle = true;
+        using (var otherWindow = Memory.Load(profile).BeginOperation() ?? throw new Exception("competing lock"))
+            Require(!await idle.CheckAsync(memory, Free, SetBusy) && memory.CanProcess && started == 0, "another writer");
+        clock.Now += TimeSpan.FromSeconds(31);
+        Require(await idle.CheckAsync(memory, Free, SetBusy) && idle.Offers.Count == 2 && started == finished, "automatic offer");
+        int sampled = probes;
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && probes == sampled, "cooldown avoids extra I/O");
+        signal = active;
+        Require(await idle.CheckAsync(memory, Free, SetBusy, review: true) && idle.Offers.Count == 2, "fresh manual review");
+        Require(Hash(one) == original && !Packed(one) && !Packed(two) && Hash(secret) == hidden && !Packed(secret) &&
+            Hash(profile) == saved && Hash(profile + ".protection.json") == protection &&
+            !File.ReadAllText(profile).Contains("one.bin"), "no automatic write or per-file list");
+        idle.Reset(postpone: true);
+        signal = IdleSavings.Quiet;
+        clock.Now += IdleSavings.Interval - TimeSpan.FromSeconds(1);
+        Require(!await idle.CheckAsync(memory, Free, SetBusy) && idle.Offers.Count == 0, "postpone");
+        clock.Now += TimeSpan.FromSeconds(1);
+        Require(await idle.CheckAsync(memory, Free, SetBusy) && idle.Offers.Count == 2, "retry after interval");
+        var interrupted = new IdleSavings(clock, () => Task.FromResult<TimeSpan?>(busy ? active : IdleSavings.Quiet));
+        void Interrupt(bool on) => busy = on;
+        Require(!await interrupted.CheckAsync(memory, Free, Interrupt) && !busy && interrupted.Offers.Count == 0, "activity resumes");
+        interrupted.Reset();
+        Require(!await interrupted.CheckAsync(memory, Free, on => { if (on) interrupted.Cancel(); }) &&
+            !interrupted.Checking && interrupted.Offers.Count == 0, "cancel stays read-only");
+        TestNumbers(first, Native.PerFileSizes);
+
+        bool Refused(Memory owner, Engine engine, IReadOnlyList<IdleOffer> selection)
+        {
+            try { engine.CompressReviewed(owner, selection, method, default); }
+            catch (InvalidOperationException e) when (e.Message == IdleOffer.Changed) { return true; }
+            return false;
+        }
+        Require(Refused(memory, memory.CreateEngine(), found) && !Packed(one), "cannot approve without an active lease");
+        using (var lease = memory.BeginOperation() ?? throw new Exception("edited list lock"))
+        {
+            var engine = memory.CreateEngine();
+            memory.Targets.Remove(a);
+            Require(Refused(memory, engine, found) && !Packed(one) && !Packed(two), "removed target cancels whole approval");
+            memory.Targets.Add(a);
+        }
+        var tampered = Memory.Load(profile);
+        using (var lease = tampered.BeginOperation() ?? throw new Exception("changed copy lock"))
+        {
+            var engine = tampered.CreateEngine();
+            var copy = profile + ".protection.json";
+            var originalCopy = File.ReadAllBytes(copy);
+            try
+            {
+                File.AppendAllText(copy, " ");
+                Require(Refused(tampered, engine, found) && tampered.IsStale && !Packed(one) && !Packed(two),
+                    "changed protection copy invalidates the batch after confirmation");
+            }
+            finally { File.WriteAllBytes(copy, originalCopy); }
+        }
+
+        // A replacement with identical bytes and timestamps but a different identity
+        // must invalidate the whole selection, before even the first target changes.
+        ReplacePlain(two);
+        using (var lease = memory.BeginOperation() ?? throw new Exception("stale lock"))
+        {
+            Require(Refused(memory, memory.CreateEngine(), found) && !Packed(one) && !Packed(two),
+                "approval stamped against a fresh protected inventory");
+        }
+        var latest = Inspect().Single(o => o.Path == a);
+        using (var lease = memory.BeginOperation() ?? throw new Exception("fresh lock"))
+        {
+            var result = memory.CreateEngine().CompressReviewed(memory, [latest], method, default);
+            Require(result.Count == 1 && result[0].Changed == 1 && result[0].Failed == 0 &&
+                Packed(one) && !Packed(two) && !Packed(secret), "approved folder only");
+        }
+        Require(Hash(one) == original && Hash(two) == original && Hash(secret) == hidden, "preserve all content");
+        Require(Inspect().Single().Path == b, "fixed folder no longer offered");
+        var stale = Memory.Load(profile);
+        memory.SuggestWhenIdle = false;
+        Require(memory.Save() && !Memory.Load(profile).SuggestWhenIdle, "opt-out survives restart");
+        idle.Reset();
+        Require(!await idle.CheckAsync(stale, Free, SetBusy) && stale.IsStale && !idle.Checking, "changed profile");
+        memory.SuggestWhenIdle = true;
+        Require(memory.Save(), "restore test preference");
+        await LegacyProfile(root, a, one, excluded, secret, ReplacePlain);
+        return found;
+    }
+
+    static async Task LegacyProfile(string root, string target, string file, string excluded, string secret,
+        Action<string> replacePlain)
+    {
+        string profile = Path.Combine(root, "legacy", "memory.json");
+        var m = Memory.Load(profile);
+        m.Targets.Add(target);
+        m.Excluded.Add(excluded);
+        m.History.Add(new HistoryEntry { When = DateTime.Now.AddDays(-3), Path = target, Action = "compress",
+            Before = 9000000, After = 4096, Files = 3, Changed = 1, Run = "legacy" });
+        Require(m.Save() && Packed(file) && !Packed(secret), "legacy fixture");
+        var idle = new IdleSavings(input: () => Task.FromResult<TimeSpan?>(IdleSavings.Quiet));
+        Task<bool> Check() => idle.CheckAsync(m, () => true, _ => { });
+        var profileHash = Hash(profile);
+        var copyHash = Hash(profile + ".protection.json");
+        Require(IdleOffer.Baselines(m).Count == 0, "legacy numbers alone do not prove a loss");
+        Require(!await idle.CheckAsync(m, () => true, on => { if (on) idle.Cancel(); }) &&
+            Hash(profile) == profileHash && IdleOffer.Baselines(m).Count == 0, "cancel leaves no partial reference");
+        idle.Reset();
+        Require(await Check() && idle.Offers.Count == 0 && Packed(file) && !Packed(secret), "first idle reading is not an offer");
+        m = Memory.Load(profile);
+        Require(m.History.Single() is { Scope: null, PackedFiles: null, LogicalBytes: null, Files: 3 } &&
+            Hash(profile + ".protection.json") == copyHash && !File.ReadAllText(profile).Contains("one.bin"),
+            "legacy report unchanged and no file names stored");
+        var reference = IdleOffer.Baselines(m).Single().Value;
+        Require(reference.Files == 1 && reference.PackedFiles == 1 && reference.Logical == new FileInfo(file).Length,
+            "initial reading retained after relaunch");
+        // A repeat that left a file undone is no new starting point: the reading before it stays.
+        var undone = new HistoryEntry { Path = m.History[0].Path, Action = "compress", When = DateTime.UtcNow, Repeated = true,
+            Failed = 1, Busy = 1, Files = 1, LogicalBytes = reference.Logical, PackedFiles = 0, After = reference.Logical };
+        m.History.Add(undone);
+        Require(IdleOffer.Baselines(m).Single().Value == reference, "an unfinished repeat is not a new baseline");
+        undone.Failed = undone.Busy = 0;
+        Require(!IdleOffer.Baselines(m).ContainsValue(reference), "a finished repeat replaces the baseline");
+        m.History.Remove(undone);
+        var stored = File.ReadAllText(profile);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(stored)!;
+        json["Measurements"]!["Idle"]![0]!["Disk"] = 17;
+        File.WriteAllText(profile, json.ToJsonString());
+        var bad = Memory.Load(profile);
+        Require(bad.CanProcess && IdleOffer.Baselines(bad).Count == 0 && bad.CreateEngine().IsProtected(secret),
+            "corrupt optional idle summary rejected independently");
+        File.WriteAllText(profile, stored);
+        m = Memory.Load(profile);
+        var before = Hash(profile);
+        replacePlain(file);
+        idle.Reset();
+        Require(await Check() && idle.Offers.Single().Path == target && Hash(profile) == before && !Packed(file),
+            "loss after legacy reference and no repeated profile writes");
+        var offer = idle.Offers.Single();
+        m.Excluded.Add(target);
+        Require(m.Save() && IdleOffer.Baselines(m).Count == 0, "new protection invalidates passive reference");
+        using (var lease = m.BeginOperation() ?? throw new Exception("legacy approval lock"))
+        {
+            bool blocked = false;
+            try { m.CreateEngine().CompressReviewed(m, [offer], Algorithm.Lzx, default); }
+            catch (InvalidOperationException e) { blocked = e.Message == IdleOffer.Changed; }
+            Require(blocked && !Packed(file) && !Packed(secret), "protection added after offer blocks an old confirmation");
+        }
+        Require(!File.ReadAllText(profile).Contains(reference.Key), "invalid reference removed from profile");
+    }
+
+    static void TestNumbers(IdleOffer sample, bool reportsBytes)
+    {
+        const long GiB = 1L << 30;
+        var h = sample.Baseline with { Logical = 30 * GiB, Disk = 10 * GiB, Files = 5, PackedFiles = 3 };
+        var r = new TargetResult { Path = sample.Path, Scope = h.Scope, Files = 5, AlreadyCompressed = 2,
+            Logical = 30 * GiB, DiskBefore = 30 * GiB, Loose = 24 * GiB, LooseFiles = 1, ReviewStamp = sample.Stamp };
+        var lost = IdleOffer.From(r, h);
+        Require(lost != null && (reportsBytes ? lost.Loss == 20 * GiB : lost.Loss == null), "20 GiB loss model");
+        r.Files = 6;
+        r.AlreadyCompressed = 3;
+        r.Logical = 50 * GiB;
+        Require(IdleOffer.From(r, h) == null, "20 GiB added with savings unchanged");
+        r.Files = 4;
+        r.AlreadyCompressed = 2;
+        r.Logical = 23 * GiB;
+        Require(IdleOffer.From(r, h) == null, "deleted compressed file with unrelated plain candidates");
+        r.Files = 5;
+        r.ReviewStamp = null;
+        Require(IdleOffer.From(r, h) == null, "unreliable inventory");
+    }
+
+    // Load the managed assembly taken from a Mac package on a .NET test host.
+    // No target, user profile, macOS permission or disk operation is emulated.
+    sealed class DialogApp : Application
+    {
+        public override void Initialize()
+        {
+            Styles.Add(new Avalonia.Themes.Fluent.FluentTheme { DensityStyle = Avalonia.Themes.Fluent.DensityStyle.Compact });
+            ActualThemeVariantChanged += (_, _) => Look.Apply(ActualThemeVariant);
+        }
+    }
+
+    internal static void MacPolicy()
+    {
+        const BindingFlags members = BindingFlags.Static | BindingFlags.NonPublic;
+        var quartz = typeof(SessionIdle).GetMethod("CGEventSourceSecondsSinceLastEventType", members);
+        Require(quartz?.GetCustomAttribute<System.Runtime.InteropServices.DllImportAttribute>()?.Value ==
+            "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", "Mac CoreGraphics import");
+        var converter = typeof(SessionIdle).GetMethod("FromQuartz", members)!;
+        TimeSpan? Seconds(double value) => (TimeSpan?)converter.Invoke(null, [value]);
+        Require(Seconds(300) == IdleSavings.Quiet && Seconds(299.9) < IdleSavings.Quiet && Seconds(0) == TimeSpan.Zero,
+            "Mac idle threshold in seconds");
+        foreach (var value in new[] { -1d, double.NaN, double.PositiveInfinity, double.MaxValue })
+            Require(Seconds(value) == null, "invalid Mac timing fails closed");
+        if (!OperatingSystem.IsMacOS())
+            Require(SessionIdle.ReadAsync().GetAwaiter().GetResult() == null, "missing CoreGraphics disables checks");
+        var now = DateTime.UtcNow;
+        var h = new IdleReference(new string('A', 64), now.AddDays(-2), new string('B', 64), 1000, 100, 4, 3);
+        const string folder = "/Example/Projects";
+        var stamp = new Measurement(folder, new NodeId(42, 7), 11, now, 4, 1000, 300, 0, new string('C', 64));
+        var r = new TargetResult { Path = folder, Scope = h.Scope, Files = 4, AlreadyCompressed = 2,
+            Logical = 1000, DiskBefore = 300, Loose = 400, LooseFiles = 2, ReviewStamp = stamp };
+        var offer = IdleOffer.From(r, h);
+        Require(offer is { Loss: 200, Candidates: 2 } && offer.Matches(r), "Mac byte-based loss");
+        // The driver can be running on Btrfs, where Native.PerFileSizes is
+        // compiled as false. The package under test must report Mac bytes.
+        TestNumbers(offer!, reportsBytes: true);
+        r.ReviewStamp = stamp with { Root = new NodeId(42, 8) };
+        Require(!offer!.Matches(r), "Mac replaced folder");
+        r.ReviewStamp = stamp with { Fingerprint = new string('D', 64) };
+        Require(!offer.Matches(r), "Mac changed contents");
+        r.ReviewStamp = stamp;
+        r.Scope = new string('D', 64);
+        Require(IdleOffer.From(r, h) == null, "Mac changed protection");
+        r.Scope = h.Scope;
+        r.DiskBefore = 100;
+        Require(IdleOffer.From(r, h) == null, "Mac unchanged savings");
+        r.Unavailable = true;
+        r.DiskBefore = 300;
+        Require(IdleOffer.From(r, h) == null, "Mac unavailable target");
+        int scenarios = checks;
+        Layout(null, [offer]);
+        Console.WriteLine($"Mac managed idle checks passed. {scenarios} behavior checks, {checks - scenarios} headless dialog checks.");
+    }
+
+    static void Layout(string? profile, IReadOnlyList<IdleOffer> offers)
+    {
+        var app = profile == null ? AppBuilder.Configure<DialogApp>() : AppBuilder.Configure<App>();
+        app.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithInterFont().SetupWithoutStarting();
+        Look.Apply(Application.Current!.ActualThemeVariant);
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+        var sample = Enumerable.Range(1, 25).Select(n => offers[0] with { Path = "Example " + n + " / " + new string('a', 92) }).ToList();
+        foreach (var (language, _) in L.Languages)
+        {
+            Environment.SetEnvironmentVariable("ROMREDUX_LANG", language);
+            L.Use(language);
+            MainWindow? main = null;
+            if (profile != null)
+            {
+                main = new MainWindow(profile) { Width = 860, Height = 580 };
+                main.Show();
+                var option = (CheckBox)typeof(MainWindow).GetField("idleOption", members)!.GetValue(main)!;
+                var tabs = (TabControl)typeof(MainWindow).GetField("tabs", members)!.GetValue(main)!;
+                tabs.SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
+                main.UpdateLayout();
+                Require(option.IsChecked == true && option.IsEffectivelyVisible && option.Bounds.Width > 50, "history option " + language);
+            }
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                var box = MainWindow.IdleDialog(sample, 430);
+                box.Height = 325;
+                box.Show();
+                Dispatcher.UIThread.RunJobs();
+                box.UpdateLayout();
+                var checkboxes = box.GetVisualDescendants().OfType<CheckBox>().ToList();
+                var buttons = box.GetVisualDescendants().OfType<Button>().ToList();
+                var apply = buttons.Single(b => Equals(b.Content, L.T("Yeniden sıkıştır")));
+                Require(checkboxes.Count == 25 && checkboxes.All(c => c.IsChecked != true) && !apply.IsEnabled &&
+                    !apply.IsDefault && buttons.Any(b => b.IsCancel), "no implicit approval " + language);
+                checkboxes[0].IsChecked = true;
+                Require(apply.IsEnabled && apply.IsEffectivelyVisible && apply.Bounds.Width > 48, "explicit approval " + language);
+                checkboxes[0].IsChecked = false;
+                Require(!apply.IsEnabled && box.GetVisualDescendants().OfType<ScrollViewer>().Any(s =>
+                    s.Viewport.Height > 65 && s.Extent.Height > s.Viewport.Height && s.Extent.Width <= s.Viewport.Width + 1),
+                    "long list remains usable " + language);
+                box.Close();
+            }
+            main?.Close();
+        }
+    }
+}

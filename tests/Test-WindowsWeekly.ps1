@@ -27,6 +27,8 @@ $secret=Join-Path $protected 'sample.bin'
 $later=Join-Path $pending 'new.bin'
 [IO.Directory]::CreateDirectory($protected)|Out-Null
 [IO.Directory]::CreateDirectory($pending)|Out-Null
+$key=[RomRedux.Engine]::new($null).Compress([string[]]@($set),[RomRedux.Algorithm]::Lzx,[Threading.CancellationToken]::None)[0].TargetKey
+if($key -notmatch '^[0-9A-F]{64}$'){throw 'Cannot bind the selected folder.'}
 $bytes=[byte[]]::new(1MB)
 for($i=0;$i -lt 256;$i++){$bytes[$i]=65+$i%23}
 foreach ($sample in @($secret,$normal)){[IO.File]::WriteAllBytes($sample,$bytes)}
@@ -34,7 +36,7 @@ $expected=(Get-FileHash -LiteralPath $secret).Hash
 $memory=[RomRedux.Memory]::Load($profile)
 $memory.Language='tr'
 $memory.Targets.Add($set)
-$memory.History.Add([RomRedux.HistoryEntry]@{Action='compress';Path=$set;When=[datetime]::Now.AddHours(-2);Changed=1;Algorithm='LZX'})
+$memory.History.Add([RomRedux.HistoryEntry]@{Action='compress';Path=$set;When=[datetime]::Now.AddHours(-2);TargetKey=$key;Algorithm='LZX'})
 if(!$memory.Save()){throw 'Initial save failed.'}
 $old=[RomRedux.Memory]::Load($profile)
 $memory.Excluded.Add($protected)
@@ -69,6 +71,67 @@ Test-RomReduxWorker 'weekly-retried' 0 2
 $lease=$memory.BeginOperation()
 if(!$lease){throw 'The test could not acquire the profile.'}
 try { Test-RomReduxWorker 'weekly-other-window' 1 2 } finally { $lease.Dispose() }
+$memory=[RomRedux.Memory]::Load($profile)
+$expectedPlain=[ordered]@{}
+foreach($name in 'replacement','restored','legacy','cancelled','restored-parent','unavailable'){
+    $folder=Join-Path $root $name
+    $child=Join-Path $folder 'child'
+    $null=[IO.Directory]::CreateDirectory($child)
+    $selected=if($name -eq 'restored-parent'){$child}else{$folder}
+    $memory.Targets.Add($selected)
+    $engine=$memory.CreateEngine()
+    $binding=$engine.Compress([string[]]@($selected),[RomRedux.Algorithm]::Lzx,[Threading.CancellationToken]::None)[0].TargetKey
+    if(!$binding){throw 'Missing root key.'}
+    $h=[RomRedux.HistoryEntry]@{Action='compress';Path=$selected;When=[datetime]::Now.AddHours(-2);Algorithm='LZX';TargetKey=$binding}
+    if($name -eq 'legacy'){$h.TargetKey=$null}
+    if($name -eq 'unavailable'){$h.TargetKey=('F'*64)}
+    if($name -eq 'cancelled'){$h.Cancelled=$true}
+    $memory.History.Add($h)
+    if($name -eq 'replacement'){
+        [IO.Directory]::Move($folder,($folder+'-kept'))
+        $null=[IO.Directory]::CreateDirectory($child)
+    }
+    $sample=Join-Path $child 'test.bin'
+    [IO.File]::WriteAllBytes($sample,$bytes)
+    if($name -in @('restored','restored-parent')){
+        $restored=if($name -eq 'restored-parent'){$folder}else{$child}
+        $compress=$engine.Compress([string[]]@($selected),[RomRedux.Algorithm]::Lzx,[Threading.CancellationToken]::None)[0]
+        $restore=$engine.Decompress([string[]]@($restored),[Threading.CancellationToken]::None)[0]
+        if($compress.Changed -ne 1 -or $restore.Changed -ne 1){throw 'Restore control failed.'}
+        $memory.History.Add([RomRedux.HistoryEntry]@{Action='decompress';Path=$restored;When=[datetime]::Now.AddHours(-1);Changed=1;TargetKey=$restore.TargetKey})
+    }
+    $expectedPlain[$sample]=[IO.File]::GetLastWriteTimeUtc($sample).Ticks
+}
+$fresh=Join-Path $set 'fresh.bin'
+[IO.File]::WriteAllBytes($fresh,$bytes)
+if(!$memory.Save()){throw 'Could not save mixed weekly fixtures.'}
+Test-RomReduxWorker 'weekly-mixed' 0 ($memory.History.Count+1)
+if(!(Test-RomReduxPacked $fresh)){throw 'Valid new file was not compressed.'}
+Test-RomReduxWorker 'weekly-no-op' 0 ($memory.History.Count+1)
+foreach($item in $expectedPlain.GetEnumerator()){
+    if((Test-RomReduxPacked $item.Key) -or [IO.File]::GetLastWriteTimeUtc($item.Key).Ticks -ne $item.Value){throw 'An unapproved target changed.'}
+}
+# A file held open by another program is reported, keeps the target listed and is taken by the next run.
+$count=$memory.History.Count+1
+$busy=Join-Path $set 'busy.bin'
+[IO.File]::WriteAllBytes($busy,$bytes)
+$held=[IO.File]::Open($busy,'Open','Read','None')
+try { Test-RomReduxWorker 'weekly-file-in-use' 2 ($count+1) } finally { $held.Dispose() }
+$line=[RomRedux.Memory]::Load($profile).History[-1]
+if($line.Failed -ne 1 -or $line.Busy -ne 1 -or !$line.Repeated -or (Test-RomReduxPacked $busy)){throw 'The open file was not reported as in use.'}
+Test-RomReduxWorker 'weekly-after-in-use' 0 ($count+2)
+if(!(Test-RomReduxPacked $busy)){throw 'The file was not taken after it was closed.'}
+# A file that cannot get smaller is tried once, then left alone until it changes.
+$noise=Join-Path $set 'noise.bin'
+$random=[byte[]]::new(1MB)
+[Random]::new(7).NextBytes($random)
+[IO.File]::WriteAllBytes($noise,$random)
+Test-RomReduxWorker 'weekly-no-gain' 0 ($count+3)
+if([IO.File]::ReadAllText($profile) -notmatch '"NoGain": "[A-Za-z0-9+/=]{12}"'){throw 'The file without gain was not remembered.'}
+Test-RomReduxWorker 'weekly-no-gain-remembered' 0 ($count+3)
+[Random]::new(8).NextBytes($random)
+[IO.File]::WriteAllBytes($noise,$random)
+Test-RomReduxWorker 'weekly-no-gain-changed' 0 ($count+4)
 [IO.File]::WriteAllText($profile,'{')
 Test-RomReduxWorker 'weekly-corrupt' 1 0
 $recovered=[RomRedux.Memory]::Load($profile)

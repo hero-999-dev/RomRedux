@@ -128,9 +128,19 @@ Total size is the logical size of the files, excluding protected folders. If you
 and its child, their contents are counted and processed once. Add a child folder to `Protected`
 to exclude it from a parent operation.
 
-The estimate covers additional savings. RomRedux samples up to 256 KB from each of up to 40 eligible
-files per target. Actual savings depend on the data and the compression method. Incomplete selections
-do not show a partial total. Folders added from Suggestions reuse their scan results.
+The estimate covers additional savings. RomRedux reads up to 40 eligible files per target, 256 KiB
+at a time. Large files are picked more often, and each sampled file counts in proportion to the
+bytes it stands for, so many small files cannot outweigh one large file or the other way round.
+A file that holds a large share of the target is read in up to 16 places. It evaluates the
+available methods on the same samples in memory. Change the
+method to refresh the selection total and the estimates in Suggestions. You can do this without
+rereading the samples. If a previous scan lacks figures for the selected method, scan again or
+use **Measure** on your selection. Incomplete selections never show a partial gain.
+
+On Windows the XPRESS estimates use 4, 8 and 16 KiB windows. LZX uses a 32 KiB approximation.
+Mac previews use LZFSE. Linux previews use Zstd, Zlib and LZO, with approximations if the
+optional Zstd or LZO libraries are missing. File contents, block allocation and filesystem
+overhead can all affect actual savings. Two methods can give the same estimate.
 
 ## What it does
 
@@ -142,8 +152,9 @@ do not show a partial total. Folders added from Suggestions reuse their scan res
   headers to resize columns. The right edge stays fixed in both the Compress and Suggestions
   tables. Changing the window width fits the columns to the available space again.
 - **Suggestions tab:** `Scan computer` looks at big folders on fixed NTFS drives and lists the ones worth
-  compressing with an estimated saving. The estimate reads parts of 40 files picked by size from each folder and
-  compresses them in memory; no file is changed. Folders with an estimated saving under 200 MB are not shown.
+  compressing with an estimated saving. Sampling gives more weight to larger files and leaves files unchanged.
+  Folders qualify if any available method is estimated to save at least 200 MiB. A method with
+  no expected savings will not be selected by **Select all recommended**.
   The `Suggestion` column gives the verdict first; it looks at how much of the folder changed in the last
   14 days, because a file that gets written is decompressed by itself: under 20% `Suitable`, under 50% in yellow
   `Partly` (the changing part gets decompressed), above that in red `Not recommended` (no saving left). Then, if
@@ -180,11 +191,40 @@ do not show a partial total. Folders added from Suggestions reuse their scan res
   after an edit and still count as compressed. For a closer look at Btrfs extents, see
   [compsize](https://github.com/kilobyte/compsize). Older records lack some measurements.
   A changed protection scope or a replaced directory can invalidate a comparison.
+- **History → Suggest when idle** is on by default. While RomRedux is open, five minutes without
+  input trigger a metadata check of previously compressed local folders still on your list.
+  Activity stops the automatic check. If the desktop cannot report idle time, the check waits.
+  This option never starts compression or enables the weekly task.
+  An offer requires fewer compressed files, more plain files and at least one eligible candidate.
+  Windows and macOS also require a measured drop in savings. Btrfs shows counts.
+  Adding files alone or deleting files alone does not trigger an offer. Several changes can
+  produce the same pattern, so a suggestion cannot identify the cause of the loss. For older
+  records, the first complete reading can provide a local baseline for future comparisons.
+  Choose **Review**, check the folders you want and confirm with **Recompress**.
+  Newly added files in those folders may also qualify. The amount recovered can differ from
+  the measured drop. **Remind me later** pauses suggestions for six hours in this session.
 - **Recompress** measures eligible files again and asks for confirmation before processing them.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.
   **Automatically once a week** optionally runs on Sunday at noon through Task Scheduler on Windows,
   a LaunchAgent on macOS or crontab on Linux. For a manual run use `RomRedux --recompress`.
-  The worker leaves the profile alone while the main window is open.
+  The worker leaves the profile alone while the main window is open. It exits with 0 when every
+  file was handled, 2 when the run was saved but a file could not be processed, and 1 when
+  nothing could be done or saved. A file that another program had open, or that changed during
+  the run, is taken again by the next run: the target stays registered and the earlier reading
+  stays the baseline for space-loss history and idle suggestions. A refusal for any other reason
+  still suspends repeat runs until you compress the target yourself. A file that did not get
+  smaller is remembered without its name and left out of later repeat runs until it changes or
+  another method is chosen. Compressing by hand always tries every file.
+  Only a direct compression on the **Compress** tab registers a target for repeat runs. Earlier
+  records without an identity and replacement files or folders at the same path are skipped.
+  Restoring a child also suspends repeat runs for its parent. To include a target again,
+  select it explicitly on the **Compress** tab and compress it. Measuring it does not opt it in.
+  Restored files and folders are also skipped when they move to another target and their
+  identity can still be verified. Removing a history entry may retain its object ID without
+  a name or path so an earlier permission cannot include that content. Clearing all history
+  removes these IDs and repeat permissions. Keep permanent exclusions in **Protected**.
+  On Linux a failed or ambiguous crontab read cancels the edit. Only this installation's
+  exact weekly entry is managed.
 - **Protected tab:** folders no run ever enters. `C:\Windows` and `WindowsApps` are fixed.
   RomRedux remembers paths and available file system identities. A protected folder renamed on the
   same volume stays protected, as does a new folder at the old path. Alternate drive letters, Linux
@@ -235,6 +275,9 @@ do not show a partial total. Folders added from Suggestions reuse their scan res
   the estimate includes the full temporary copies that may coexist with the originals. If two
   copies have conflicting edits, both are kept and the window reports their locations.
 - While a run is going the app runs at low priority and leaves two cores free; the computer stays usable.
+- **Licences:** the `Licenses` link beside the version number shows the licence texts of the components
+  each package carries: .NET on every system, and Avalonia, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus
+  and the Inter font on macOS and Linux. The texts are inside the program file, so no copy is without them.
 
 ## Updates
 
@@ -276,10 +319,13 @@ RomRedux
 │  ├─ Update.cs            update from GitHub (shared by Windows, Mac and Linux)
 │  ├─ Lang.cs              the window's language: lang\xx.json tables (shared)
 │  ├─ SpaceReview.cs       compare protected measurements with recent history (shared)
+│  ├─ IdleSavings.cs       idle checks, suggestions and approval validation (shared)
+│  ├─ SessionIdle.cs       OS time since last input
 │  ├─ Recompress.cs        eligible targets, --recompress and the weekly task (shared)
 │  └─ RomRedux.ico         icon, a pixel cube
 ├─ cross\                  macOS and Linux: Avalonia window, MacNative, LinuxNative, self-test
 ├─ tests\Test-Engine.ps1   tries the engine and the window in a temporary folder
+├─ tools\notices.py        writes the third-party licence texts built into each program (NOTICES.txt)
 ├─ tools\Make-Icon.ps1     draws the cube and writes src\RomRedux.ico
 ├─ tools\Scan.ps1          runs the computer scan without a window
 ├─ tools\package_cross.py  makes the four Mac and Linux packages
@@ -305,6 +351,7 @@ folder of the first computer that opens it:
 | `History` | One row for every target of every run: time, operation, path, method, before and after (bytes), file counts, duration, whether it was cut short, and the run's name (`Run`). |
 | `History[].LogicalBytes`, `PackedFiles`, `Scope` | Optional totals and a fingerprint of the target and exclusions for comparison. No per-file list is stored for this feature. |
 | `ScanDate`, `Suggestions` | The date of the last scan and the candidates it found. |
+| `SuggestWhenIdle`, `Measurements.Idle` | Idle preference and aggregate baselines for old records. No child names or contents are stored here. |
 | `Language` | The window's language (`tr`, `en`, …); empty follows the system. |
 
 `memory.json.protection.json` keeps a separate copy of the protected paths and folder identities.

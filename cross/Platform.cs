@@ -55,7 +55,7 @@ static class Platform
     ];
 
     public static string ScanIntro =>
-        L.T("Tarama sabit sürücülerdeki büyük klasörlere bakar, dosyalardan örnek okuyup LZX ile açılacak yeri tahmin eder. Hiçbir dosyayı değiştirmez, Korunanlar'a girmez.");
+        L.T("Tarama sabit sürücülerdeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez.");
 
     public static string AdminNote => L.T("Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.");
 

@@ -30,6 +30,14 @@ static class Updater
 
     public static string CurrentText => $"{Current.Major}.{Current.Minor}.{Current.Build}";
 
+    /// <summary>The licence texts of the components this package carries, kept inside the program file itself.</summary>
+    public static string Notices()
+    {
+        using var stream = typeof(Updater).Assembly.GetManifestResourceStream("NOTICES.txt")!;
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
     static Version ReadCurrent()
     {
         string? text = typeof(Updater).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

@@ -35,6 +35,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RomRedux.UiTests" />
     <Compile Include="..\src\Engine.cs" Link="Shared\Engine.cs" />
+    <Compile Include="..\src\GainEstimates.cs" Link="Shared\GainEstimates.cs" />
     <Compile Include="..\src\Protection.cs" Link="Shared\Protection.cs" />
     <Compile Include="..\src\Profile.cs" Link="Shared\Profile.cs" />
     <Compile Include="..\src\SelectionPreview.cs" Link="Shared\SelectionPreview.cs" />
@@ -42,14 +43,19 @@
     <Compile Include="..\src\Activity.cs" Link="Shared\Activity.cs" />
     <Compile Include="..\src\Savings.cs" Link="Shared\Savings.cs" />
     <Compile Include="..\src\SpaceReview.cs" Link="Shared\SpaceReview.cs" />
+    <Compile Include="..\src\SessionIdle.cs" Link="Shared\SessionIdle.cs" />
+    <Compile Include="..\src\IdleSavings.cs" Link="Shared\IdleSavings.cs" />
     <Compile Include="..\src\Store.cs" Link="Shared\Store.cs" />
     <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
     <Compile Include="..\src\UpdateReceipt.cs" Link="Shared\UpdateReceipt.cs" />
     <Compile Include="..\src\Lang.cs" Link="Shared\Lang.cs" />
     <Compile Include="..\src\Recompress.cs" Link="Shared\Recompress.cs" />
+    <Compile Include="..\src\RepeatTarget.cs" Link="Shared\RepeatTarget.cs" />
     <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />
     <Compile Include="..\src\Native.cs" Link="Shared\Native.cs" Condition="'$(RomReduxOs)' == 'WINDOWS'" />
     <EmbeddedResource Include="RomRedux.png" LogicalName="RomRedux.png" />
+    <!-- Written by tools/notices.py: the licence texts of what the package carries. -->
+    <EmbeddedResource Include="NOTICES.txt" LogicalName="NOTICES.txt" />
   </ItemGroup>
 
   <ItemGroup>

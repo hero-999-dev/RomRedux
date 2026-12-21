@@ -71,12 +71,18 @@ static partial class Native
     public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
         Inspect(path, length, out _);
 
-    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version) =>
+        InspectMeasured(path, length, out version, out _);
+
+    internal static (long OnDisk, bool Compressed, bool Blocked) InspectMeasured(string path, long length,
+        out FileVersion version, out bool reliable)
     {
+        reliable = false;
         version = default;
         if (!Stat(path, out FileStat st) || st.Size != length) return (length, false, true);
         version = st.Version;
         var (allocated, ext) = Attributes(path);
+        reliable = allocated >= 0;
         bool compressed = (st.Flags & UF_COMPRESSED) != 0;
         return (allocated >= 0 ? allocated : st.Blocks * 512, compressed, Untouchable(st, ext) != null);
     }
@@ -95,7 +101,7 @@ static partial class Native
     }
 
     internal static (Outcome, string?) CompressFile(string path, Algorithm algorithm, CancellationToken ct = default,
-        FileVersion? expected = null, Protection? protection = null)
+        FileVersion? expected = null, Protection? protection = null, Action<string?>? installed = null)
     {
         try
         {
@@ -107,7 +113,7 @@ static partial class Native
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
             if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             if (HasAttribute(path, ResourceForkName)) return (Outcome.Skipped, null);
-            return Rewrite(path, st, compress: true, ct, protection);
+            return Rewrite(path, st, compress: true, ct, protection, installed);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -148,7 +154,8 @@ static partial class Native
     /// Writes the file's other form beside it, checks it, and lets the two change places.
     /// The original is never written to; until the change it stays exactly as it was.
     /// </summary>
-    static (Outcome, string?) Rewrite(string path, FileStat st, bool compress, CancellationToken ct, Protection? protection)
+    static (Outcome, string?) Rewrite(string path, FileStat st, bool compress, CancellationToken ct,
+        Protection? protection, Action<string?>? installed = null)
     {
         using var lease = Unix.Journal.Enter();
         if (!compress) Unix.CheckRoom(path, st.Size);
@@ -160,7 +167,7 @@ static partial class Native
             CopyAcl(path, temp);
             if (compress)
             {
-                if (!WriteCompressed(path, temp, st.Size)) return (Outcome.Skipped, null);
+                if (!WriteCompressed(path, temp, st.Size)) return (Outcome.NoGain, null);
             }
             else
             {
@@ -191,12 +198,15 @@ static partial class Native
             if (!ReadyToSwap(path, st, temp, made, watch, ref retry, ct)) return (Outcome.Failed, L.N("kullanımda"));
             ct.ThrowIfCancellationRequested();
             watch.Poll();
-            if (watch.Original || watch.Copy || (protection?.Denies(path) ?? !Engine.SafePath(path)) ||
+            if (protection?.Denies(path) ?? !Engine.SafePath(path)) return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (watch.Original || watch.Copy ||
                 !Stat(path, out FileStat source) || !st.Untouched(source) ||
                 !Stat(temp, out FileStat ready) || !made.Untouched(ready)) return (Outcome.Failed, L.N("kullanımda"));
             Unix.Check(Exchange(temp, path), "renamex_np");
             exchanged = true;
-            return Unix.CompleteSwap(path, st, temp, made, watch, ref retry, ct);
+            var result = Unix.CompleteSwap(path, st, temp, made, watch, ref retry, ct);
+            if (result.Item1 == Outcome.Changed) installed?.Invoke(TargetKey(made));
+            return result;
         }
         finally
         {
@@ -310,7 +320,7 @@ static partial class Native
     }
 
     // A block LZFSE cannot shrink comes out as its own stored form, a few bytes longer: the output has room for that.
-    static unsafe int Encode(ReadOnlySpan<byte> input, byte[] output)
+    internal static unsafe int Encode(ReadOnlySpan<byte> input, byte[] output)
     {
         fixed (byte* src = input)
         fixed (byte* dst = output)

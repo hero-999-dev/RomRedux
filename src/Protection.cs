@@ -98,7 +98,7 @@ internal sealed class Protection
 
     public bool ByFileId(NodeId id) => files.Contains(id) || folders.Contains(id);
 
-    public bool Denies(string path, bool allowMissing = false)
+    public bool Denies(string path, bool allowMissing = false, Func<NodeId, bool>? restored = null)
     {
         if (blocked) return true;
         string full = Engine.Normalize(path);
@@ -112,7 +112,7 @@ internal sealed class Protection
                 if (allowMissing && Missing(part)) continue;
                 return true;
             }
-            if (ByFileId(id) || (canonical != null && Contains(physical, canonical))) return true;
+            if (ByFileId(id) || restored?.Invoke(id) == true || (canonical != null && Contains(physical, canonical))) return true;
         }
         return false;
     }

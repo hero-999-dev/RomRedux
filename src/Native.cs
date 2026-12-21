@@ -78,6 +78,17 @@ static class Native
     public static bool Identity(string path, bool follow, out NodeId id, out bool directory, out uint links) =>
         ReadIdentity(path, follow, false, out id, out directory, out links, out _);
 
+    internal static string? TargetKey(string path)
+    {
+        using var h = CreateFileW(LongPath(path), 0, 7, IntPtr.Zero, 3, DirectoryAccess | NoFollow, IntPtr.Zero);
+        if (h.IsInvalid || !TryStamp(h, out var stamp, allowDirectory: true) || stamp.Created <= 0 ||
+            (stamp.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Offline | (FileAttributes)0x400000)) != 0)
+            return null;
+        bool folder = (stamp.Attributes & FileAttributes.Directory) != 0;
+        if (!folder && stamp.Links != 1) return null;
+        return RepeatTarget.Key(stamp.Id, folder, stamp.Created, 0);
+    }
+
     // Query the volume path and identity through one handle. In particular, a
     // concurrent rename cannot give us the ID of one folder and the name of another.
     public static bool ReadIdentity(string path, bool follow, bool readName, out NodeId id, out bool directory,
@@ -123,15 +134,22 @@ static class Native
     public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
         Inspect(path, length, out _);
 
-    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version) =>
+        InspectMeasured(path, length, out version, out _);
+
+    internal static (long OnDisk, bool Compressed, bool Blocked) InspectMeasured(string path, long length,
+        out FileVersion version, out bool reliable)
     {
+        reliable = false;
         version = default;
         const uint ShareAll = 7, OpenExisting = 3, OpenReparsePoint = 0x00200000;
         using var meta = CreateFileW(LongPath(path), 0, ShareAll, IntPtr.Zero, OpenExisting, OpenReparsePoint, IntPtr.Zero);
         if (meta.IsInvalid || !TryStamp(meta, out var stamp) || stamp.Length != length)
             return (length, false, true);
         version = stamp.Version;
-        long onDisk = SizeOnDisk(path, length);
+        long onDisk = SizeOnDisk(path, -1);
+        reliable = onDisk >= 0;
+        if (!reliable) onDisk = length;
         return (onDisk, onDisk < length, stamp.Links != 1 || (stamp.Attributes & FileAttributes.Directory) != 0);
     }
 
@@ -173,12 +191,14 @@ static class Native
                 else
                 {
                     if (!TryStamp(file, out var current)) return Failure(Marshal.GetLastPInvokeError());
-                    if (current != original.Value || (protection?.Denies(path) ?? !Engine.SafePath(path))) return (Outcome.Failed, L.N("kullanımda"));
+                    // A refusal is not a busy file: only the latter is worth another try by itself.
+                    if (protection?.Denies(path) ?? !Engine.SafePath(path)) return (Outcome.Failed, L.N("doğrulanamadı"));
+                    if (current != original.Value) return (Outcome.Failed, L.N("kullanımda"));
                     ct.ThrowIfCancellationRequested();
                     if (algorithm is { } method)
                     {
                         int hr = Compress(file, method);
-                        if (hr == NotBeneficial) return (Outcome.Skipped, null);
+                        if (hr == NotBeneficial) return (Outcome.NoGain, null);
                         // WOF returns HRESULTs. Only unwrap ones produced from Win32 errors.
                         error = (uint)hr >> 16 == 0x8007 ? hr & 0xFFFF : hr;
                     }
@@ -225,13 +245,13 @@ static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileBasicInfo info, int size);
 
-    static bool TryStamp(SafeFileHandle handle, out FileStamp stamp)
+    static bool TryStamp(SafeFileHandle handle, out FileStamp stamp, bool allowDirectory = false)
     {
         stamp = default;
         if (!GetFileInformationByHandleEx(handle, 18, out FileIdInfo id, Marshal.SizeOf<FileIdInfo>()) ||
             !GetFileInformationByHandleEx(handle, 1, out FileStandardInfo size, Marshal.SizeOf<FileStandardInfo>()) ||
             !GetFileInformationByHandleEx(handle, 0, out FileBasicInfo times, Marshal.SizeOf<FileBasicInfo>())) return false;
-        if (size.DeletePending != 0 || size.Directory != 0) return false;
+        if (size.DeletePending != 0 || (!allowDirectory && size.Directory != 0)) return false;
         stamp = new(new(id.Volume, id.Low, id.High), size.Length, size.Links, times.Created, times.Written, times.Changed, times.Attributes);
         return true;
     }

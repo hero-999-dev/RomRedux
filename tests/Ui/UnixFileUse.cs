@@ -85,7 +85,8 @@ static class UnixFileUse
             : engine.Compress([path], method, stop.Token)).Single());
         try
         {
-            // SetTimes is the last metadata operation on the prepared copy, immediately before verification.
+            // SetTimes precedes byte verification. The copy may still be under verification
+            // when its timestamp matches, especially with a software-emulated CPU.
             string? copy = null;
             bool needsCopy = (OperatingSystem.IsMacOS() || restore) && !exclusive;
             while (needsCopy && !job.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(10))
@@ -96,6 +97,14 @@ static class UnixFileUse
             }
             if (needsCopy && copy == null) throw new InvalidOperationException($"{name}: no prepared copy");
             Check(SpinWait.SpinUntil(() => engine.Working || job.IsCompleted, 5000), "worker started");
+#if UNIX_TESTS && !MAC_TESTS
+            // These cases specifically test a change *during* the reader wait. Before the
+            // watch exists, a rename can legitimately fail verification with ENOENT.
+            if (needsCopy && OperatingSystem.IsLinux() && scenario is not
+                (Scenario.Release or Scenario.Timeout or Scenario.Cancel or Scenario.LastRetry or Scenario.SameProcess))
+                Check(SpinWait.SpinUntil(() => job.IsCompleted || WatchingBoth(path, copy!), 10000) &&
+                    !job.IsCompleted, "both inotify watches installed before changing a file");
+#endif
             // A /proc scan under CPU emulation can consume the margin between 700 and
             // 950 ms. Hold the reader longer in that case, still inside the 1500 ms budget.
             int lateRelease = Emulated ? 1250 : 950;
@@ -159,7 +168,7 @@ static class UnixFileUse
                 Check(engine.Cancelled && result.Changed == 0 && result.Failed == 0, "cancel without reporting failure");
             else
                 Check(result.Changed == 0 && result.Failed == 1 && result.Failures.Single().Reason == "kullanımda",
-                    "decline unsafe swap");
+                    $"decline unsafe swap (changed={result.Changed}, failed={result.Failed}, reason={result.Failures.FirstOrDefault()?.Reason})");
             if (timeout)
                 Check(clock.ElapsedMilliseconds >= 1450 && !holder.HasExited, "bounded retry with reader still open");
             if (scenario is Scenario.LastRetry or Scenario.SameProcess)
@@ -210,4 +219,24 @@ static class UnixFileUse
             if (!ok) throw new InvalidOperationException($"{name}: {detail}");
         }
     }
+
+#if UNIX_TESTS && !MAC_TESTS
+    // Read only this test process's kernel watch descriptors. Opening the files
+    // being watched would itself change the outcome of the new-reader test.
+    static bool WatchingBoth(string path, string copy)
+    {
+        if (!Native.Stat(path, out var original) || !Native.Stat(copy, out var prepared)) return false;
+        string first = $" ino:{original.Inode:x} ", second = $" ino:{prepared.Inode:x} ";
+        foreach (string fd in Directory.EnumerateFiles("/proc/self/fdinfo"))
+        {
+            try
+            {
+                string text = File.ReadAllText(fd);
+                if (text.Contains("inotify wd:") && text.Contains(first) && text.Contains(second)) return true;
+            }
+            catch (IOException) { } // A descriptor may close while it is being enumerated.
+        }
+        return false;
+    }
+#endif
 }

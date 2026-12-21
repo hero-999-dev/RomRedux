@@ -28,6 +28,15 @@ record struct FileStat(
 
 static partial class Native
 {
+    internal static string? TargetKey(string path) => Stat(path, out var st) ? TargetKey(st) : null;
+
+    internal static string? TargetKey(FileStat st)
+    {
+        bool folder = (st.Mode & 0xF000) == 0x4000;
+        if (!folder && (!st.Regular || st.Links != 1)) return null;
+        return RepeatTarget.Key(st.Id, folder, st.BirthSec, st.BirthNsec);
+    }
+
     public static bool Identity(string path, bool follow, out NodeId id, out bool directory, out uint links)
     {
         id = default;

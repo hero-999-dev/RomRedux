@@ -83,11 +83,17 @@ static partial class Native
     public static (long OnDisk, bool Compressed, bool Blocked) Probe(string path, long length) =>
         Inspect(path, length, out _);
 
-    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version)
+    public static (long OnDisk, bool Compressed, bool Blocked) Inspect(string path, long length, out FileVersion version) =>
+        InspectMeasured(path, length, out version, out _);
+
+    internal static (long OnDisk, bool Compressed, bool Blocked) InspectMeasured(string path, long length,
+        out FileVersion version, out bool reliable)
     {
+        reliable = false;
         version = default;
         if (!Stat(path, out FileStat st) || st.Size != length) return (length, false, true);
         version = st.Version;
+        reliable = true;
         long onDisk = st.Blocks * 512;
         if (!st.Regular || st.Links != 1 || (st.Flags & (STATX_ATTR_IMMUTABLE | STATX_ATTR_APPEND)) != 0) return (onDisk, false, true);
         if (!BtrfsDevices.GetOrAdd(st.Device, _ => IsBtrfs(path))) return (onDisk, false, true);
@@ -100,6 +106,7 @@ static partial class Native
         }
         catch (UnixError)
         {
+            reliable = false;
             return (onDisk, false, false);
         }
     }
@@ -131,13 +138,14 @@ static partial class Native
                 CompressType = algorithm switch { Algorithm.Zlib => 1u, Algorithm.Lzo => 2u, _ => 3u },
             };
             watch.Poll();
-            if (watch.Original || (protection?.Denies(path) ?? !Engine.SafePath(path)) || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
+            if (protection?.Denies(path) ?? !Engine.SafePath(path)) return (Outcome.Failed, L.N("doğrulanamadı"));
+            if (watch.Original || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
             ct.ThrowIfCancellationRequested();
             // Defragmentation can make partial progress. Never replay it or a later sync.
             if (ioctl(file.Fd, BTRFS_IOC_DEFRAG_RANGE, ref args) != 0) return Unix.Outcome(Unix.Errno);
             Unix.Check(fdatasync(file.Fd), "fdatasync");
             // Btrfs keeps a piece uncompressed when compressing it would not save room; a file with none compressed was not worth it.
-            return Extents(file.Fd, sync: true).Encoded ? (Outcome.Changed, null) : (Outcome.Skipped, null);
+            return Extents(file.Fd, sync: true).Encoded ? (Outcome.Changed, null) : (Outcome.NoGain, null);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -345,12 +353,14 @@ static partial class Native
             return false;
         }
         ulong device = ((ulong)*(uint*)(b + 136) << 32) | *(uint*)(b + 140);
+        bool knownBirth = (*(uint*)b & STATX_BTIME) != 0;
         st = new FileStat(
             Mode: *(ushort*)(b + 28), Links: *(uint*)(b + 16), Inode: *(ulong*)(b + 32), Device: device,
             Owner: *(uint*)(b + 20), Group: *(uint*)(b + 24), Size: *(long*)(b + 40), Blocks: *(long*)(b + 48),
             Flags: (uint)*(ulong*)(b + 8),
             AccessSec: *(long*)(b + 64), AccessNsec: *(uint*)(b + 72), ModifySec: *(long*)(b + 112), ModifyNsec: *(uint*)(b + 120),
-            BirthSec: *(long*)(b + 80), BirthNsec: *(uint*)(b + 88), ChangeSec: *(long*)(b + 96), ChangeNsec: *(uint*)(b + 104));
+            BirthSec: knownBirth ? *(long*)(b + 80) : 0, BirthNsec: knownBirth ? *(uint*)(b + 88) : 0,
+            ChangeSec: *(long*)(b + 96), ChangeNsec: *(uint*)(b + 104));
         return true;
     }
 

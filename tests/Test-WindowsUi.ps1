@@ -195,6 +195,53 @@ function Test-RomReduxCharts {
     $tabs.SelectedIndex = 0
 }
 
+# The dialog is modal: a timer inside its message loop reads it and closes it.
+function Test-RomReduxNotices {
+    $link = Get-UiLinks $form | Where-Object Text -eq ([RomRedux.L]::T('Lisanslar'))
+    if (@($link).Count -ne 1 -or -not $link.Visible) { throw "$language $Theme - licence link missing" }
+    $seen = @{}
+    $timer = [Windows.Forms.Timer]::new()
+    $timer.Interval = 200
+    $timer.add_Tick({
+        $timer.Stop()
+        $box = @($form.OwnedForms)[0]
+        try {
+            $field = $box.Controls[0]
+            $seen.Title = $box.Text
+            $seen.Text = $field.Text
+            $seen.ReadOnly = $field.ReadOnly
+            $seen.Inside = $box.ClientSize.Width -le $form.ClientSize.Width -and $box.ClientSize.Height -le $form.ClientSize.Height
+            $seen.Lines = $field.GetLineFromCharIndex($field.TextLength) + 1
+            if ($Pictures -and $language -eq 'tr') {
+                $image = [Drawing.Bitmap]::new($box.Width, $box.Height)
+                try {
+                    $box.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $image.Width, $image.Height))
+                    $stream = [IO.File]::Open((Join-Path (Get-Item -LiteralPath $Pictures).FullName '12-licences.png'), 'CreateNew', 'Write', 'None')
+                    try { $image.Save($stream, [Drawing.Imaging.ImageFormat]::Png) } finally { $stream.Dispose() }
+                } finally { $image.Dispose() }
+            }
+        } finally { $box.Close() }
+    })
+    try {
+        $timer.Start()
+        Invoke-UiMethod 'ShowNotices' @()
+    } finally { $timer.Dispose() }
+    $stored = [RomRedux.MainForm].Assembly.GetType('RomRedux.Updater', $true).GetMethod('Notices').Invoke($null, @())
+    if ($seen.Title -ne $link.Text -or -not $seen.ReadOnly -or -not $seen.Inside -or
+        $seen.Text -cne $stored.Replace("`n", "`r`n") -or $stored.Length -lt 50000 -or $seen.Lines -lt 500 -or
+        $stored -notmatch 'MIT License' -or $stored -notmatch '\.NET Runtime' -or $stored -match "`r") {
+        throw "$language $Theme - licence window: '$($seen.Title)' $($seen.Lines) lines"
+    }
+    if (@($form.OwnedForms).Count -ne 0) { throw 'Licence window stayed open' }
+}
+
+function Get-UiLinks($parent) {
+    foreach ($child in $parent.Controls) {
+        if ($child -is [Windows.Forms.LinkLabel]) { $child }
+        if ($child.HasChildren) { Get-UiLinks $child }
+    }
+}
+
 function Test-RomReduxProgress {
     if ($language -ne 'tr') { return }
     $status = [RomRedux.Engine]::new($null)
@@ -298,6 +345,7 @@ foreach ($item in [RomRedux.L]::Languages) {
         [Windows.Forms.Application]::DoEvents()
         Test-RomReduxCharts
         Test-RomReduxProgress
+        Test-RomReduxNotices
         $form.Size = $normal
         foreach ($row in $list.Items) { $row.Checked = $false }
         if ($count.Text -ne '0 / 30' -or $compress.Enabled -or $sizeText.Text -ne '–' -or $gain.Text -ne '–') { throw 'Empty selection' }

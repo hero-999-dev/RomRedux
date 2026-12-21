@@ -8,13 +8,13 @@ namespace RomRedux;
 // Only aggregate readings are persisted. The cache never contains a work list or a
 // permission, and it has no separate file whose ownership has to be established.
 internal sealed record Measurement(string Path, NodeId Root, long RootWrite, DateTime MeasuredUtc,
-    int Files, long Size, long Disk, long Gain, string Fingerprint)
+    int Files, long Size, long Disk, long Gain, string Fingerprint, GainEstimates? Gains = null)
 {
     internal const int Limit = 512;
     internal bool Valid(DateTime now) =>
         !string.IsNullOrEmpty(Path) && Root != default && RootWrite > 0 &&
         MeasuredUtc.Kind == DateTimeKind.Utc && MeasuredUtc <= now && now - MeasuredUtc <= TimeSpan.FromDays(7) &&
-        Files >= 0 && Size >= 0 && Disk >= 0 && Gain >= 0 && Gain <= Size &&
+        Files >= 0 && Size >= 0 && Disk >= 0 && Gains != null && Gains.Valid(Size) && Gains.Default == Gain &&
         Fingerprint is { Length: 64 } && Fingerprint.All(char.IsAsciiHexDigit);
 
     // Check the currently selected name, never a path obtained from the cache.
@@ -66,9 +66,9 @@ internal sealed class MeasurementScan : IDisposable
         string digest = Convert.ToHexString(hash.GetHashAndReset());
         if (previous != null && previous.Root == root && previous.RootWrite == written &&
             previous.Fingerprint == digest && previous.Size == result.Logical && previous.Disk == result.DiskBefore &&
-            previous.Files == result.Files && previous.Gain <= result.Loose && previous.Valid(DateTime.UtcNow))
+            previous.Files == result.Files && previous.Gains?.Valid(result.Loose) == true && previous.Valid(DateTime.UtcNow))
         {
-            result.EstimatedGain = previous.Gain;
+            result.Estimate(previous.Gains);
             result.ReusedEstimate = true;
             return previous;
         }
@@ -87,6 +87,20 @@ public sealed partial class Memory
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal JsonElement? Measurements { get; private set; }
     readonly Dictionary<string, Measurement> readings = new(Paths);
+    readonly Dictionary<string, IdleReference> idleReadings = new(StringComparer.Ordinal);
+    internal IdleReference? IdleReading(string key) => idleReadings.GetValueOrDefault(key);
+
+    internal bool RememberIdleReadings(List<IdleReference> first)
+    {
+        if (!SuggestWhenIdle || !CheckCurrentProfile()) return false;
+        bool added = false;
+        foreach (var item in first)
+        {
+            if (idleReadings.Count >= Measurement.Limit) break;
+            if (item.Valid(DateTime.UtcNow)) added |= idleReadings.TryAdd(item.Key, item);
+        }
+        return !added || Save();
+    }
     // Take the snapshot on the UI thread. Saving an unrelated preference while
     // the worker scans must not mutate the dictionary under its enumerator.
     internal IReadOnlyDictionary<string, Measurement> PreviousReadings => new Dictionary<string, Measurement>(readings, Paths);
@@ -99,6 +113,7 @@ public sealed partial class Memory
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
             readings.Clear();
+            idleReadings.Clear();
         }
     }
 
@@ -124,6 +139,18 @@ public sealed partial class Memory
             }
             catch (JsonException) { }
         }
+        if (!SuggestWhenIdle || !obj.TryGetProperty("Idle", out var idle) || idle.ValueKind != JsonValueKind.Array ||
+            idle.GetArrayLength() > Measurement.Limit || !obj.TryGetProperty("IdleChecksum", out var digest) ||
+            digest.ValueKind != JsonValueKind.String || digest.GetString() != Digest(JsonSerializer.SerializeToUtf8Bytes(idle))) return;
+        foreach (var element in idle.EnumerateArray())
+        {
+            try
+            {
+                var item = element.Deserialize<IdleReference>();
+                if (item != null && item.Valid(now)) idleReadings.TryAdd(item.Key, item);
+            }
+            catch (JsonException) { }
+        }
     }
 
     void PrepareReadings(bool reset, string protection)
@@ -131,18 +158,30 @@ public sealed partial class Memory
         if (reset) readings.Clear();
         var targets = new HashSet<string>(Targets, Paths);
         DateTime now = DateTime.UtcNow;
+        if (reset || !SuggestWhenIdle) idleReadings.Clear();
+        if (idleReadings.Count > 0)
+        {
+            var latest = new Dictionary<string, HistoryEntry>(Paths);
+            foreach (var entry in History)
+                if (targets.Contains(entry.Path) && !entry.UnfinishedRepeat) latest[entry.Path] = entry;
+            var keep = latest.Values.Where(IdleReference.Legacy).Select(IdleReference.KeyOf).ToHashSet(StringComparer.Ordinal);
+            foreach (var item in idleReadings.Values.ToArray())
+                if (!keep.Contains(item.Key) || !item.Valid(now)) idleReadings.Remove(item.Key);
+        }
         foreach (var item in readings.Values.ToArray())
             if (!targets.Contains(item.Path) || !item.Valid(now)) readings.Remove(item.Path);
         foreach (var entry in readings.Values.OrderByDescending(x => x.MeasuredUtc).Skip(Measurement.Limit).ToArray())
             readings.Remove(entry.Path);
         // This is a corruption check for optional display data. All authorization
         // decisions still come from the live profile and filesystem.
-        Measurements = readings.Count == 0 ? null : JsonSerializer.SerializeToElement(new
+        Measurements = readings.Count == 0 && idleReadings.Count == 0 ? null : JsonSerializer.SerializeToElement(new
         {
             Format = "RomRedux.Measurements.1",
             Protection = protection,
             Entries = readings.Values,
             Checksum = Digest(JsonSerializer.SerializeToUtf8Bytes(readings.Values)),
+            Idle = idleReadings.Values,
+            IdleChecksum = Digest(JsonSerializer.SerializeToUtf8Bytes(idleReadings.Values)),
         });
     }
 

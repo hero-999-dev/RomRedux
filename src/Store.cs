@@ -23,10 +23,49 @@ public sealed class HistoryEntry
     public int? PackedFiles { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Scope { get; set; }
+    // Independent of the list of exclusions. Never let a change to that list
+    // or a passive measurement silently rebind a scheduled target.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TargetKey { get; set; }
+    // Exclusion only. A successful Unix restore can replace a file's inode.
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal NodeId? RestoredObject { get; set; }
+    // A repeat uses the prior selection. It cannot reset later restore vetoes.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Repeated { get; set; }
+    // Exclusions carried back when a later row is removed. No path, run or
+    // timestamp from the forgotten row is retained. They grant no permission.
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal NodeId[]? RestoreVetoes { get; set; }
+    internal HistoryEntry AfterRemoval(bool revoke, HashSet<NodeId> vetoes)
+    {
+        var copy = (HistoryEntry)MemberwiseClone();
+        if (revoke)
+        {
+            copy.TargetKey = null;
+            // Disable idle comparisons too. An empty scope is deliberately
+            // invalid and cannot be mistaken for an unmeasured legacy row.
+            copy.Scope = "";
+        }
+        if (vetoes.Count != 0)
+        {
+            if (RestoreVetoes != null) vetoes.UnionWith(RestoreVetoes);
+            copy.RestoreVetoes = vetoes.ToArray();
+        }
+        return copy;
+    }
     public int Files { get; set; }
     public int Changed { get; set; }
     public int Skipped { get; set; }
     public int Failed { get; set; }
+    // Failures that say nothing about the target itself: the file was open, had just
+    // changed or was gone. Lines written before this field have none and keep the
+    // stricter reading. The count can only keep an already chosen target on the list.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Busy { get; set; }
+    // A repeat that left files undone is not a new starting point: comparing against it
+    // would hide the space those files still take.
+    internal bool UnfinishedRepeat => Repeated && Action == "compress" && Failed > 0;
     public double Seconds { get; set; }
     public bool Cancelled { get; set; }
     /// <summary>The run this line belongs to, also the name of its report; empty in lines older than the reports.</summary>
@@ -129,6 +168,8 @@ public sealed partial class Memory
     public string Language { get; set; } = "";
     /// <summary>Light or dark: "" follows the system, "light", "dark".</summary>
     public string Theme { get; set; } = "";
+    /// <summary>In-window, metadata-only checks. Never enables the independent weekly task.</summary>
+    public bool SuggestWhenIdle { get; set; } = true;
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
@@ -244,7 +285,88 @@ public sealed partial class Memory
 
     // Only process runs being forgotten, never enumerate reports/*.txt. Commit
     // the history first, so that a failed or stale save cannot delete a report.
-    public int ClearHistory() => Forget(History.ToList());
+    public int ClearHistory()
+    {
+        lock (noGain)
+        {
+            noGain.Clear();
+            noGainOrder.Clear();
+        }
+        return Forget(History.ToList());
+    }
+
+    // Files a repeat tried that did not get smaller, as 8-byte digests of the file's identity,
+    // size, times and the method. No names. A match can only leave a file out of an automatic
+    // repeat; any change to the file tries it again, and a manual compression never asks.
+    const int NoGainLimit = 32768;
+    readonly HashSet<ulong> noGain = [];
+    readonly Queue<ulong> noGainOrder = new();
+
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal string? NoGain
+    {
+        get
+        {
+            lock (noGain)
+            {
+                if (noGainOrder.Count == 0) return null;
+                var bytes = new byte[noGainOrder.Count * sizeof(ulong)];
+                int at = 0;
+                foreach (ulong key in noGainOrder)
+                {
+                    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at), key);
+                    at += sizeof(ulong);
+                }
+                return Convert.ToBase64String(bytes);
+            }
+        }
+        set
+        {
+            lock (noGain)
+            {
+                noGain.Clear();
+                noGainOrder.Clear();
+                // Optional data: a damaged list is simply empty and every file is tried again.
+                var bytes = new byte[NoGainLimit * sizeof(ulong)];
+                if (value == null || value.Length > bytes.Length * 2 ||
+                    !Convert.TryFromBase64String(value, bytes, out int length) || length % sizeof(ulong) != 0) return;
+                for (int at = 0; at < length; at += sizeof(ulong))
+                {
+                    ulong key = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(at));
+                    if (noGain.Add(key)) noGainOrder.Enqueue(key);
+                }
+            }
+        }
+    }
+
+    static ulong NoGainKey(FileVersion v, Algorithm method)
+    {
+        Span<byte> data = stackalloc byte[9 * sizeof(ulong)];
+        ReadOnlySpan<ulong> parts =
+        [
+            v.Id.Volume, v.Id.Low, v.Id.High, (ulong)v.Length, (ulong)v.Written, (ulong)v.Changed, (ulong)v.Created,
+            (ulong)v.WriteNsec << 32 | v.ChangeNsec, (ulong)(int)method,
+        ];
+        for (int i = 0; i < parts.Length; i++)
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(data[(i * sizeof(ulong))..], parts[i]);
+        return System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(data));
+    }
+
+    internal bool KnownNoGain(FileVersion version, Algorithm method)
+    {
+        lock (noGain) return noGain.Contains(NoGainKey(version, method));
+    }
+
+    internal void RememberNoGain(FileVersion version, Algorithm method)
+    {
+        lock (noGain)
+        {
+            ulong key = NoGainKey(version, method);
+            if (!noGain.Add(key)) return;
+            noGainOrder.Enqueue(key);
+            while (noGainOrder.Count > NoGainLimit) noGain.Remove(noGainOrder.Dequeue());
+        }
+    }
 
     internal int Forget(List<HistoryEntry> selected)
     {
@@ -253,7 +375,34 @@ public sealed partial class Memory
         var before = History;
         var oldProofs = ReportProofs;
         var chosen = selected.ToHashSet();
-        History = before.Where(entry => !chosen.Contains(entry)).ToList();
+        // Removing the evidence of a restore or a more recent selection must
+        // not reactivate an older weekly permission. Preserve rollback objects.
+        var removedLater = new List<HistoryEntry>();
+        var vetoes = new HashSet<NodeId>();
+        History = new(before.Count);
+        for (int i = before.Count - 1; i >= 0; i--)
+        {
+            var entry = before[i];
+            if (chosen.Contains(entry))
+            {
+                removedLater.Add(entry);
+                if (entry.Action == "decompress" && entry.RestoredObject is { } id && id != default)
+                    vetoes.Add(id);
+                if (entry.RestoreVetoes != null) vetoes.UnionWith(entry.RestoreVetoes);
+                continue;
+            }
+            if (entry.Action == "compress")
+            {
+                bool revoke = removedLater.Any(h => SelectionPreview.Overlap(entry.Path, h.Path) ||
+                    (entry.TargetKey != null && entry.TargetKey == h.TargetKey));
+                // Keep each veto once, immediately after the nearest surviving
+                // compression. A new explicit selection still supersedes it.
+                if (revoke || vetoes.Count != 0) entry = entry.AfterRemoval(revoke, vetoes);
+                vetoes.Clear();
+            }
+            History.Add(entry);
+        }
+        History.Reverse();
         var remaining = History.Select(h => h.Run).ToHashSet();
         var removed = before.Where(chosen.Contains).Select(h => h.Run)
             .Where(run => RunName.IsMatch(run) && !remaining.Contains(run)).Distinct().ToList();

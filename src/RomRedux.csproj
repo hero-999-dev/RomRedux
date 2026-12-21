@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="RomRedux.ico" LogicalName="RomRedux.ico" />
+    <!-- Written by tools/notices.py: the licence texts of what the single file carries. -->
+    <EmbeddedResource Include="NOTICES.txt" LogicalName="NOTICES.txt" />
     <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />
   </ItemGroup>
 

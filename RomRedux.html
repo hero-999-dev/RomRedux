@@ -252,6 +252,9 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 #demo-rows input { width: 16px; height: 16px; accent-color: #126bcf; }
 #demo-rows tr:has(:checked) { background: color-mix(in srgb,var(--accent) 6%,var(--surface)); }
 #p0 .method { margin-inline-start: auto; color: var(--muted); }
+  #demo-method { max-width:100%; min-height:36px; font:inherit; font-weight:600; color:var(--fg); background-color:var(--surface); color-scheme:light dark; border:1px solid var(--muted); border-radius:6px; padding:4px 8px; cursor:pointer; }
+  #demo-method:disabled { cursor:default; opacity:1; }
+  #demo-method:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .actions, .metrics { display: flex; gap: 14px 23px; align-items: center; flex-wrap: wrap; }
 .actions { justify-content: space-between; margin: 17px 0 12px; }
 .actions .chips { margin: 0; }
@@ -263,6 +266,22 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 .demo-bottom a { text-underline-offset: 3px; }
 .demo-bottom span { margin-inline-start: auto; }
 @media (max-width:740px) {
+  #demo-rows, #demo-rows tbody { display:block; min-width:0; white-space:normal; }
+  #demo-rows thead { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
+  #demo-rows tr:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px 8px; padding:9px 10px; margin-bottom:6px; border:1px solid var(--line); border-radius:8px; }
+  #demo-rows tr:has(:checked) { border-color:var(--accent); }
+  #demo-rows td { padding:0; border:0; min-width:0; white-space:normal; text-align:left; overflow-wrap:anywhere; }
+  #demo-rows td:first-child, #demo-rows td:last-child { grid-column:1 / -1; }
+  #demo-rows label { font-weight:600; padding:1px 0; }
+  #demo-rows input { flex:none; margin:4px; }
+  #demo-rows td.r { font-variant-numeric:tabular-nums; }
+  #demo-rows td.r::before { display:block; font-size:12px; color:var(--muted); }
+  #demo-rows td:nth-child(2)::before { content:'Boyut'; }
+  #demo-rows td:nth-child(3)::before { content:'Diskte'; }
+  #demo-rows td:nth-child(4)::before { content:'Kazanç'; }
+  #demo-rows td:last-child { font-size:12px; color:var(--muted); }
+  #yontem-sonuc + p + .tbl td { display:flex; gap:6px; justify-content:space-between; }
+  #yontem-sonuc + p + .tbl td::before { content:attr(data-label); color:var(--muted); }
   .hero .wrap { padding-block: 27px; gap: 11px; }
   .hero svg { width: 58px; height: 58px; }
   .hero .wrap > div { flex-basis: 100%; }
@@ -384,7 +403,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <h2>Özet</h2>
   <p class="lead">Dosyaları programlarından her zamanki gibi açabilirsin. Windows’ta WOF, Mac’te APFS ve Linux’ta Btrfs sıkıştırması kullanılır. Dosya işlemleri çevrimdışı çalışır. Güncellemeler için yalnızca resmî GitHub deposuna bağlanılır.</p>
   <div class="cards">
-    <div class="card" style="--c: var(--b1)"><h3>Seçimini ölçer</h3><p>İşaretli satırların sayısı, toplam boyutu ve tahmini kazancı işlem düğmelerinin yanında görünür. Ana klasörle içindeki dosya birlikte seçilse de boyut bir kez sayılır.</p></div>
+    <div class="card" style="--c: var(--b1)"><h3>Seçimini ölçer</h3><p>İşlem düğmelerinin yanında toplam boyutu ve seçtiğin yöntemin tahminini görürsün. Yöntemi değiştirince aynı örnekler kullanılır. İç içe klasörler bir kez sayılır.</p></div>
     <div class="card" style="--c: var(--b2)"><h3>Öneri sunar</h3><p>Taramayı başlattığında uygun disklerdeki klasörlerden örnekler okur. Tahmini kazanca ve son değişikliklere göre “Uygun”, “Kısmen” veya “Önerilmez” sonucunu gösterir.</p></div>
     <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Hafıza sekmesinde açılan yeri ve varsa başarısız dosyaları inceleyebilirsin. Seçtiğin hedefi buradan geri açabilirsin.</p></div>
   </div>
@@ -396,6 +415,22 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   </div>
   <p class="note"><b>Hafıza → Alan değişimi</b> Bir hedefin boyutu son sıkıştırmadan beri arttıysa dosya boyutlarını, diskte kapladığı alanı ve tasarruf değişimini ayrı ayrı incele. En çok büyüyenler önce gelir. <b>Hedeflerde ara</b> raporu bellekte süzer. Aday dosyaların tamamının boyutunu görürsün. Tahmini kazanç için <b>Sıkıştır → Ölç</b> seçeneğini kullan.</p>
   <p class="note"><b>Sıkıştırmadan sonra boş alan azalırsa</b> yeni dosyalar, indeksler, geçici kopyalar ve Geri Dönüşüm Kutusu da yer kullanabilir. Bu turda denenen <a href="https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation">Windows WOF</a> dosyalarında salt okunur aramalar sıkıştırmayı korudu. Bu bilgisayarda dosyayı yazma izniyle açıp kapatmak, içeriği değişmese de WOF sıkıştırmasını kaldırdı. Linux’ta <a href="https://github.com/kilobyte/compsize">compsize</a> ile bir dosyada sıkıştırılmış ve açık blokları birlikte gördük. Btrfs için uygulama dosya boyutlarını ve sayılarını gösterir.</p>
+  <h3 id="bosta-oner">Hafıza → Boştayken öner</h3>
+  <p>RomRedux açıkken bilgisayar beş dakika boşta kalırsa, listedeki daha önce sıkıştırılmış klasörler kontrol edilir. Dosyaların içeriği okunmaz. Bilgisayarı kullanmaya başladığında otomatik kontrol durur. Boşta kalma süresi doğrulanamazsa uygulama bekler. Bu özelliği <b>Hafıza</b> sekmesinden kapatabilirsin.</p>
+  <div class="cards">
+    <article class="card" style="--c: var(--b1)"><h3>Değişimi gör</h3><p>Sıkıştırılmış dosya sayısı düşerken sıkıştırılmamış dosya sayısı artarsa ve uygun dosya varsa öneri çıkabilir. Windows ve Mac’te tasarrufun da düşmesi gerekir. Linux’ta dosya sayıları karşılaştırılır.</p></article>
+    <article class="card" style="--c: var(--b2)"><h3>Klasörleri seç</h3><p><b>İncele</b> güncel durumu yeniden ölçer. Başlangıçta hiçbir klasör işaretli değildir. İstediğin klasörleri seç ve <b>Yeniden sıkıştır</b> düğmesine bas. Kontroller geçerse işlem başlar.</p></article>
+    <article class="card" style="--c: var(--b4)"><h3>Kararı ertele</h3><p><b>Ertele</b> aynı oturumda önerileri altı saat bekletir. <b>Durdur</b> süren kontrolü keser. Haftalık otomatik sıkıştırma ayrı bir seçenek olarak kalır.</p></article>
+  </div>
+  <p class="note"><b>İlk ölçüm</b> Eski kayıtlarda karşılaştırma bilgileri eksikse ilk geçerli kontrolün toplamları profile kaydedilir. Bu kayıt geçmişte kaybolan alanı hesaplamaz. Yeniden sıkıştırma öncesi klasörler ve korumalar tekrar doğrulanır. Görülen kaybın tamamını geri kazanmak her zaman mümkün olmayabilir.</p>
+  <h3 id="tekrar-koruma">Yeniden sıkıştırma neleri atlar?</h3>
+  <div class="cards">
+    <article class="card" style="--c: var(--b1)"><h3>Aynı ad, farklı klasör</h3><p>Haftalık görev ve <b>Yeniden sıkıştır</b>, kayıtlı kimliği doğrular. Bir klasör silinip aynı adla tekrar oluşturulduğunda işlem atlanır. Kimliği olmayan eski kayıtlar için de bu kural geçerlidir.</p></article>
+    <article class="card" style="--c: var(--b2)"><h3>Geri açtığın içerik</h3><p>Alt klasörü geri açınca üst klasörün tekrar işlenmesi durur. Geri açtığın dosya veya klasörü başka bir hedefe taşırsan kimliği tanındığı sürece orada da atlanır. Yanındaki uygun dosyalar işlenebilir.</p></article>
+    <article class="card" style="--c: var(--b4)"><h3>Tekrar dahil et</h3><p>Hedefi <b>Sıkıştır</b> sekmesinde isteyerek seç ve sıkıştır. Ölçüm, tarama ve haftalık işlem kendi başına yeni bir izin oluşturmaz. Sürekli atlanacak klasörleri <b>Korunanlar</b> listesine ekle.</p></article>
+  </div>
+  <p class="note"><b>Geçmişi silme</b> Bir satırı kaldırınca, önceki bir iznin taşınan içeriğe uygulanmaması için nesne kimliği ad ve yol olmadan saklanabilir. Tüm geçmişi temizleyince bu kimlikler ve tekrar izinleri de kaldırılır. Korunanlar listesi yerinde kalır.</p>
+  <p class="note"><b>Linux görev listesi</b> İki okuma uyuşmazsa veya okuma sırasında hata olursa RomRedux değişiklik yapmaz. Yalnızca bu kurulumun tam görev satırını yönetir ve sonucu tekrar okur. Aynı anda başka bir uygulamadan crontab düzenlememek en güvenlisidir.</p>
   <p class="note"><b>Değişmeyen klasörler</b> Yeniden ölçerken RomRedux güncel korumaları, dosya kimliklerini, boyutları ve tarihleri denetler. Eşleşme varsa önceki kazanç tahminini kullanır. Ölçüm dosyaları değiştirmez. <b>Durdur</b> ile kesebilirsin. Sıkıştırma, geri açma ve haftalık işlem dosyaları yeniden inceler.</p>
   <div class="clusters">
     <div class="card"><h3>Önce</h3><div class="cells" data-used="24" data-free="0"></div><p class="small">Dosya diskte olduğu gibi durur.</p></div>
@@ -406,26 +441,28 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 
 <section id="sonuclar" aria-labelledby="test-heading">
   <h2 id="test-heading">0.6.2 test sonuçları</h2>
-  <p class="lead">20 Aralık 2026’da beş arşivi yeniden hazırladık. Windows ve iki Linux mimarisinde uygulama çalıştırıldı. İki Mac paketi yerel bütünlük denetiminden geçti. <b>Mac’te ilk açılış henüz doğrulanmadı.</b></p>
+  <p class="lead">20 Aralık 2026’da kimlik denetimi ve yönteme göre tahmin içeren beş paket hazırlandı. Windows’ta ve iki Linux mimarisinde uygulama çalıştırıldı. Mac paketleri çevrimdışı incelendi. <b>Intel ve Apple Silicon’da ilk açılış henüz doğrulanmadı.</b></p>
   <div class="facts">
     <div><strong>192</strong>Windows görünümü</div>
-    <div><strong>208</strong>Linux pencere denetimi</div>
+    <div><strong>264</strong>Linux pencere denetimi</div>
     <div><strong>88</strong>reddedilen hatalı Mac örneği</div>
     <div><strong>5 / 5</strong>aynı özeti veren arşiv</div>
   </div>
-  <div class="release-data"><a href="#yedi-duzeltme">Yedi düzeltme</a><a href="TEST.md">Test kapsamı ve tekrar adımları</a><span id="local-test-links" hidden></span></div>
+  <div class="release-data"><a href="#yedi-duzeltme">Önceki yedi düzeltme</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a><a href="TEST.md">Test kapsamı ve tekrar adımları</a><span id="local-test-links" hidden></span></div>
   <div class="tbl release-table"><table aria-label="Paketler ve test kapsamı">
     <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Windows 11 x64</th><td>Yerel pencere ve NTFS</td><td>106 alan raporu, 49 koruma, 16 kullanımda dosya ve 20 güncelleme denetimi geçti. 160 tam metin aramasında sıkıştırılmış dosyanın disk boyutu değişmedi.</td></tr>
-      <tr><th scope="row">Linux x64 ve ARM64</th><td>Debian 13 · QEMU · Btrfs</td><td>Her mimaride 66 öz test, 104 pencere, 54 koruma, 31 dosya kullanımı ve 22 güncelleme denetimi geçti. İki mimaride toplam 72 metin aramasında veri blokları değişmedi.</td></tr>
-      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>Windows’ta iki arşivle denetim</td><td>Her pakette 202 gömülü girdi, üç kitaplık ve beş kaynak kaydı doğrulandı. Paket başına 44 hatalı örnek reddedildi. Güncelleyicide 61’er denetim geçti.</td></tr>
+      <tr><th scope="row">Windows 11 x64</th><td>Yerel pencere ve NTFS</td><td>114 motor ve 105 sürüm denetimi, 50 koruma, 7 haftalık işlem, 16 kullanımda dosya ve 20 güncelleme testi geçti. İki temada 224 öneri denetimi ve gerçek oturum sayacıyla 29 ek kontrol geçti.</td></tr>
+      <tr><th scope="row">Linux x64 ve ARM64</th><td>Debian 13 · QEMU · Btrfs</td><td>Her mimaride 66 öz test, 108 sürüm denetimi, 132 pencere, 55 koruma, 31 kullanımda dosya ve 24 güncelleme denetimi geçti. 25 görev listesi denemesi yalnızca yalıtılmış örnekleri kullandı.</td></tr>
+      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>Windows’ta arşiv, Linux’ta .NET kodu</td><td>Her pakette 202 gömülü dosya ve 7 mimari dilimi denetlendi. Her mimaride 22 sürüm, 17 öneri ve 48 arayüz kontrolü Linux’ta geçti. Paket başına 44 hatalı örnek reddedildi. Gerçek Mac sonuçları bekliyor.</td></tr>
       <tr><th scope="row">Mac · Önceki paketler</th><td>19 Aralık · macOS 26.7.3 ve 15.8.3 · APFS</td><td>Her Mac’te 52 koruma, 18 açık dosya ve 23 güncelleme testi geçti. Bu sonuçlar eski dosya düzenine ait.</td></tr>
       <tr><th scope="row">Beş arşiv</th><td>Bağımsız temiz derleme</td><td>Windows x64, Linux x64 ve ARM64, Intel Mac ve Apple Silicon paketlerinin SHA-256 değerleri eşleşti. Toplam 473 dosya kontrol edildi.</td></tr>
     </tbody>
   </table></div>
-  <p class="note"><b>Son paketlerle geçiş</b> Resmî 0.6.1 güncelleyicisiyle hazırlanan geçici kurulumlar Windows’ta ve iki Linux mimarisinde 0.6.2’ye geçti. Mac’te tek seferlik temiz geçiş gerekiyor. Mac’in metinleri ve menüsüyle Windows üzerinde yapılan arayüz benzetiminde 192 görünüm denetlendi. Bu deneme gerçek macOS açılışını kapsamıyor.</p>
-  <p class="note"><b>Atlanan deneme</b> Windows deneme klasörü için 8.3 kısa adı oluşmadı. Mevcut bir kısa adla iki yönlü kimlik denetimi ayrıca geçti. O klasörde dosya işlemi yapılmadı.</p>
+  <p class="note"><b>Boşta kalma</b> Windows ve Linux’ta gerçek oturum sayaçlarıyla öneri çıktı. İki Linux mimarisinde Xvfb ve ayrı birer GNOME Mutter Wayland oturumu kullanıldı. Wayland denemesinde uygulamanın beş dakika eşiğinin iki yanında okuduğu süre, oturumun doğrudan yanıtlarıyla eşleşti.</p>
+  <p class="note"><b>Alan kaybı</b> Windows’ta 160, iki Linux mimarisinde toplam 72 salt okunur aramada sıkıştırma değişmedi. Windows’ta dosyayı yazma yetkisiyle açan test, sıkıştırmayı kaldırabildi. Bu deneyler geçmişte yaşanan 20 GB’lık artışın nedenini kesinleştirmez. 320 metin anahtarı sekiz dilde denetlendi.</p>
+  <p class="note"><b>0.6.1’den geçiş</b> Resmî güncelleyiciyle hazırlanan geçici kurulumlar Windows’ta ve iki Linux mimarisinde 0.6.2’ye geçti. Mac için bir kez temiz kurulum gerekiyor. Her iki Mac arşiviyle 69’ar çevrimdışı güncelleme kontrolü geçti.</p>
+  <p class="note"><b>Kısa adlar ve taşınan dosyalar</b> Yeni NTFS deneme klasörü için 8.3 kısa adı doğrulandı. Geri açılan dosya ve klasör, başka bir hedefin altına taşınıp geçmiş satırı silindikten sonra da korundu.</p>
   <p><b>Önceki pencere testleri · 19 Aralık</b> Windows’ta <b>Son sıkıştırma</b> ve <b>Öneri</b> başlıklarının sağ dış kenarı sabit kaldı. İç ayraçları sürükleyebilirsin. Linux ve macOS için dört sanal makinede 56 tablo ölçümü yaptık. 40 hedef ve 40 öneriyle en dar pencerede bile gereksiz yatay kaydırma oluşmadı.</p>
   <h3 id="mac-gecis">Mac’te 0.6.1’den 0.6.2’ye tek seferlik geçiş</h3>
   <p>Eski güncelleyici dosyaları tek tek kopyaladığı için eski ve yeni sürümün içeriği karışabilir. İki Mac arşivinin adını bu nedenle değiştirdik. <b>0.6.2 yayımlandığında</b> şu adımları bir kez uygula.</p>
@@ -436,6 +473,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   </ol>
   <p><b>İlk açılış</b> Önceki Apple Silicon paketi “hasarlı” uyarısı verdi. Yeni paketlerde <code>CodeResources</code> kaydı ve ücretsiz ad hoc imza var. Bu kopyalar dışarı yüklenmedi. Apple’ın <code>codesign</code> denetimi ve Gatekeeper kararı iki Mac’te de bekliyor. macOS hasar veya zararlı yazılım bildirirse uygulamayı açma.</p>
   <p><b>CMS incelemesi</b> <code>rcodesign verify</code> hem özgün .NET başlatıcısında hem de yeni uygulamada boş CMS alanında hata verdi. <a href="https://developer.apple.com/documentation/lightweightcoderequirements/processcodesigningflags/valueset/isadhocsigned">Apple’ın ad hoc imza açıklamasına</a> göre bu imza türünde CMS bulunmaz. HarfBuzzSharp ve SkiaSharp kitaplıklarının CMS imzaları içerikleriyle eşleşti. <a href="TEST.md">Denetim ayrıntıları</a></p>
+  <p class="note"><b>Mac deneme aracı</b> 12 yerel kontrol geçti. Pencere, Apple imza kontrolü, Gatekeeper ve APFS sonucu ayrı kaydedilir. APFS denemesi için olumlu açılış ve güvenlik sonuçları ile yazılabilir APFS gerekir. Kopyanın kimliği değişirse deneme durur.</p>
 
   <h3 id="yedi-duzeltme">Dosya korumasında neler değişti?</h3>
   <ol class="rules protection-fixes">
@@ -469,7 +507,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
         <li>Bu bilgisayarda açılan toplam yer</li><li>Her işlem kapalı tek satır</li>
         <li>Açılınca işlemin raporu</li><li>Başarısız dosyalar, sebebiyle</li>
         <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li>
-        <li>Alan değişimi · hedeflerde ara</li><li>Yeniden sıkıştır · isteğe bağlı haftalık işlem</li></ul></li>
+        <li>Alan değişimi · hedeflerde ara</li><li><a href="#bosta-oner">Boştayken öner</a> · onayla yeniden sıkıştır</li><li>Yeniden sıkıştır · isteğe bağlı haftalık işlem</li></ul></li>
       <li>Güncelleme<ul>
         <li>Açılışta resmî GitHub sürümünü denetler</li><li>Yeni sürümde Güncelle, Sürüm notları ve Sonra seçeneklerini gösterir</li>
         <li>Paket adı, sürüm, boyut ve SHA-256 doğrulanır</li><li>Eski sürüm, yeni pencere açılana kadar saklanır</li>
@@ -501,7 +539,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 
 <section id="pencere">
   <h2>Pencereyi örnekle dene</h2>
-  <p class="lead">Sistemini seç. <b>Klasör ekle</b> ile örnek listeyi aç, satırları işaretle ve tahmini kazancı izle. <b>Dosya ekle</b> aynı klasörün içindeki dosyayı ayrıca gösterir. <b>Hafıza</b> sekmesinde örnek kazancını grafik üzerinde izle. Bu örnek bilgisayarındaki dosyaları okumaz veya değiştirmez.</p>
+  <p class="lead">Sistemini seç. <b>Klasör ekle</b> ile örnekleri aç ve <b>Yöntem</b> listesini değiştir. Toplam boyut aynı kalırken tahmini kazanç değişebilir. <b>Dosya ekle</b> ile aynı klasörün içindeki dosyayı da seçebilirsin. Bu örnek bilgisayarındaki dosyaları okumaz ve değiştirmez.</p>
   <div class="os-pick" role="group" aria-label="Sistem">
     <button type="button" data-os="win" aria-pressed="true">Windows</button>
     <button type="button" data-os="mac" aria-pressed="false">macOS</button>
@@ -539,7 +577,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
             <button type="button" data-add="folders">Klasör ekle</button>
             <button type="button" data-add="file">Dosya ekle</button>
             <button type="button" id="demo-clear">Listeyi temizle</button>
-            <span class="method" data-mac="Yöntem · LZFSE" data-linux="Yöntem · Zstd">Yöntem · LZX</span>
+          <label class="method" for="demo-method">Yöntem <select id="demo-method" aria-label="Örnekteki sıkıştırma yöntemi"></select></label>
           </div>
           <div class="tbl" tabindex="0" role="region" aria-label="Örnek dosya ve klasörler">
             <table id="demo-rows">
@@ -642,7 +680,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
             <li><b>Arşiv</b><span data-linux="Boyut 0 B · 14 dosya">Disk 0 B · Boyut 0 B</span></li>
           </ul>
         </details>
-        <div class="chips" style="margin-top:10px"><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Alan değişimi</span><span class="chip">Yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
+        <div class="chips" style="margin-top:10px"><span class="chip">☑ Boştayken öner</span><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Alan değişimi</span><span class="chip">Yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
         <p class="say"><b>Hafıza</b> sekmesinde işlem satırını açarak raporu incele. Geçmişi temizlediğinde kişisel notlar ve doğrulanamayan raporlar kalır. <b>Alan değişimi</b> bir karşılaştırma gösterir. <b>Yeniden sıkıştır</b> uygun dosyaları ölçer ve işlemden önce onay ister.</p>
       </div>
 
@@ -721,6 +759,7 @@ C:\Örnek\Dokunma</div>
 
   <h3 style="margin-top:30px">Sıkıştırma yöntemleri</h3>
   <p>Mac’te APFS üzerinde LZFSE kullanılır. Linux’ta Btrfs üzerinde Zstd, Zlib ve LZO seçenekleri bulunur. Windows’ta NTFS üzerinde dört WOF seçeneği vardır. Tablodaki hız ve kazanç sıralaması yaklaşık değerleri gösterir. Sonuç dosya içeriğine göre değişir.</p>
+  <p class="note"><b>Ölçüm</b> Her yöntem için aynı dosya örnekleri kullanılır. XPRESS kendi blok boyutuyla, LZX yaklaşık 32 KiB pencerelerle hesaplanır. Linux’ta Zstd veya LZO kitaplığı yoksa yaklaşık hesap kullanılabilir. Mac’te tek yöntem LZFSE’dir. Eski kayıtta yöntem bilgisi yoksa yeniden ölç.</p>
   <table class="plain card">
     <tr><th>Yöntem</th><th>Kazanç</th><th>Sıkıştırma hızı</th></tr>
     <tr><td><b>LZX</b></td><td>en çok</td><td>en yavaş</td></tr>
@@ -728,6 +767,10 @@ C:\Örnek\Dokunma</div>
     <tr><td>XPRESS8K</td><td>az</td><td>hızlı</td></tr>
     <tr><td>XPRESS4K</td><td>en az</td><td>en hızlı</td></tr>
   </table>
+  <h3 id="yontem-sonuc">Aynı örnekte yöntem farkı</h3>
+  <p>Her yöntem için aynı 8 KiB veri dizisini 1 MiB olana kadar tekrarladık. Bu ölçüm, yöntem değiştirilince kazanç tahmininin nasıl değiştiğini gösterir. Gerçek dosyalarda sonuç farklı olabilir.</p>
+  <div class="tbl release-table"><table aria-label="1 MiB örneğinde tahmin ve diskte ölçülen kazanç"><thead><tr><th scope="col">Sistem ve yöntem</th><th scope="col">Tahmin</th><th scope="col">Ölçülen</th></tr></thead><tbody><tr><th scope="row">Windows · XPRESS4K</th><td data-label="Tahmin">0 KiB</td><td data-label="Ölçülen">0 KiB</td></tr><tr><th scope="row">Windows · XPRESS8K</th><td data-label="Tahmin">0 KiB</td><td data-label="Ölçülen">0 KiB</td></tr><tr><th scope="row">Windows · XPRESS16K</th><td data-label="Tahmin">492 KiB</td><td data-label="Ölçülen">492 KiB</td></tr><tr><th scope="row">Windows · LZX</th><td data-label="Tahmin">756 KiB</td><td data-label="Ölçülen">760 KiB</td></tr><tr><th scope="row">Linux · Zstd</th><td data-label="Tahmin">928 KiB</td><td data-label="Ölçülen">928 KiB</td></tr><tr><th scope="row">Linux · Zlib</th><td data-label="Tahmin">928 KiB</td><td data-label="Ölçülen">928 KiB</td></tr><tr><th scope="row">Linux · LZO</th><td data-label="Tahmin">0 KiB</td><td data-label="Ölçülen">0 KiB</td></tr></tbody></table></div>
+  <p>Linux’ta her mimaride 15 örneğin tamamı ölçümle eşleşti. Btrfs için hesap, 128 KiB’a kadar her parçayı ayrı ele alıyor ve 4 KiB sektör varsayıyor. Bu örneği Mac’te henüz ölçmedik. Üstteki etkileşimli örnek, Windows ve Linux için farklı tekrar uzunluklarında ölçülen oranları örnek boyutlara uygular. Mac değerleri temsilidir.</p>
 </section>
 
 <section id="tarama">
@@ -738,8 +781,8 @@ C:\Örnek\Dokunma</div>
     <li><h3>Kaplar açılır</h3><p>Program Files, Users, AppData gibi klasörlerin kendisi değil, içindeki klasörler aday olur.</p></li>
     <li><h3>Say</h3><p>Aday başına boyut, sıkıştırılmaya değer bayt ve son 14 günde yazılan bayt toplanır.</p></li>
     <li><h3>200 MB eleği</h3><p>Değer baytı 200 MB'ın altında kalan klasör bırakılır.</p></li>
-    <li><h3>Örnekle</h3><p>Boyuta göre seçilen 40 dosyadan 256 KB'lık parçalar okunur ve bellekte sıkıştırılır.</p></li>
-    <li><h3>Tahmin</h3><p>Örneklerin kazanç oranı klasöre uygulanır; tahmin 200 MB'ın altındaysa klasör gösterilmez.</p></li>
+    <li><h3>Örnekle</h3><p>Boyuta göre seçilen en fazla 40 dosyadan, dosya başına en fazla 256 KiB okunur. Aynı örnekler bellekte karşılaştırılır.</p></li>
+    <li><h3>Tahmin</h3><p>En az bir yöntemin tahmini 200 MiB’a ulaştığında klasör listede kalabilir. Seçili yöntem değiştiğinde o yöntemin tahmini görünür.</p></li>
   </ol>
   <h3 style="margin-top:26px">Karar: klasörün son 14 günde değişen payı</h3>
   <div class="band" role="img" aria-label="Değişen pay yüzde 20'nin altındaysa Uygun, yüzde 50'nin altındaysa Kısmen, üstündeyse Önerilmez">
@@ -779,7 +822,9 @@ C:\Örnek\Dokunma</div>
         <li>Sürücü başına doluluk çubuğu</li></ul></li>
       <li>Ortak dosyalar<ul>
         <li>Protection.cs · yollar ve kimlikler</li><li>Profile.cs · kilit ve koruma kopyası</li>
-        <li>SelectionPreview.cs · seçim ve kazanç</li><li>Recompress.cs · haftalık adaylar</li>
+        <li>SelectionPreview.cs · seçim ve kazanç</li><li>GainEstimates.cs · yöntem tahminleri</li><li>RepeatTarget.cs · hedef kimliği ve geri açma geçmişi</li><li>Recompress.cs · haftalık işlemler</li>
+        <li>SessionIdle.cs · oturumun boşta kalma süresi</li><li>IdleSavings.cs · kazanç değişimi ve öneriler</li>
+        <li>IdlePanel.cs · Windows ve ortak arayüzde seçim ve onay</li>
         <li>Update.cs · GitHub paketi</li><li>UpdateReceipt.cs · açılış onayı ve yedek</li></ul></li>
       <li>macOS ve Linux<ul>
         <li>MainWindow.cs · Avalonia</li><li>MacNative.cs · APFS</li><li>LinuxNative.cs · Btrfs</li>
@@ -816,6 +861,7 @@ C:\Örnek\Dokunma</div>
       <li>History satırı<ul>
         <li>When, Action, Path, Algorithm</li><li>Before, After (bayt)</li>
         <li>Files, Changed, Skipped, Failed</li><li>LogicalBytes, PackedFiles, Scope</li><li>Seconds, Cancelled</li>
+        <li>TargetKey, Repeated · tekrar izni</li><li>RestoredObject, RestoreVetoes · geri açma dışlamaları</li>
         <li>Run: işlemin ve raporun adı</li></ul></li>
       <li>reports\&lt;işlem&gt;.txt<ul>
         <li>admin: yönetici miydi</li><li>free: boş alan, önce ve sonra</li>
@@ -878,7 +924,9 @@ C:\Örnek\Dokunma</div>
     <li><h3>Yeniden sıkıştırma</h3><p>Yeni veya güncellenen dosyalar ile daha önce atlananların uygun olanlarını elle ya da haftalık olarak tekrar işleyebilirsin.</p></li>
     <li class="day"><time datetime="2026-12-19">19 Aralık 2026</time></li>
     <li><h3>Ölçüm ve kazanç grafikleri</h3><p>Değişmeyen hedefler için tahmin yeniden kullanılabiliyor. Açılış ölçümü isteğe bağlı. İki tema, ilerleme bilgisi ve Hafıza grafikleri beş ortamda sınandı.</p></li>
-    <li><h3>0.6.2 hazırlandı</h3><p>Toplam boyut ve tahmini kazanç işlem düğmelerine taşındı. Hafıza sekmesinde alan değişimi ve hedef filtresi eklendi. <a href="#yedi-duzeltme">Yedi koruma sorunu</a> düzeltildi. İki Mac arşivi ad hoc imzalı. <a href="#mac-gecis">0.6.1’den geçiş</a> bir kez elle yapılacak. İlk Mac açılışı bekliyor. <a href="#sonuclar">Sonuçları incele</a>.</p></li>
+    <li><h3>0.6.2 hazırlandı</h3><p>Toplam boyut ve tahmini kazanç işlem düğmelerine taşındı. Hafıza sekmesine alan değişimi, hedef filtresi ve <a href="#bosta-oner">Boştayken öner</a> eklendi. <a href="#yedi-duzeltme">Yedi koruma sorunu</a> düzeltildi. İki Mac arşivi ad hoc imzalı. <a href="#mac-gecis">0.6.1’den geçiş</a> bir kez elle yapılacak. İlk Mac açılışı bekliyor. <a href="#sonuclar">Sonuçları incele</a>.</p></li>
+    <li class="day"><time datetime="2026-12-20">20 Aralık 2026</time></li>
+    <li><h3>0.6.2 · Son denetimler</h3><p>Yeniden sıkıştırma artık hedef kimliğini ve geri açma geçmişini kontrol ediyor. Linux zamanlayıcısı güvenilir okuma gerektiriyor. Kazanç tahmini seçili yönteme göre değişiyor. Beş paketin yerel testi ve Mac’te kalan adımlar <a href="#sonuclar">test sonuçlarında</a>.</p></li>
   </ol>
 </section>
 
@@ -1003,7 +1051,25 @@ C:\Örnek\Dokunma</div>
     demo('found').textContent = count ? count + ' hedef' : 'Eşleşen hedef yok.';
   });
   var demoRows = Array.from(demo('rows').tBodies[0].rows);
-  var sample = [{size:6144, gain:6080}, {size:4096, gain:4060}, {size:1024, gain:32}];
+  var sample = [{size:6144}, {size:4096}, {size:1024}];
+  var demoEstimates = {"win": {"LZX": [6024, 3024, 0], "XPRESS16K": [5952, 1968, 0], "XPRESS8K": [5760, 0, 0], "XPRESS4K": [5376, 0, 0]}, "linux": {"Zstd": [5952, 3712, 736], "Zlib": [5952, 3712, 0], "LZO": [5568, 0, 0]}, "mac": {"LZFSE": [6080, 4060, 32]}};
+  var methodPicker = demo('method');
+  function configureMethods() {
+    var system = win.dataset.os || 'win';
+    if (methodPicker.dataset.platform === system) return;
+    methodPicker.replaceChildren();
+    Object.keys(demoEstimates[system]).forEach(function (name) {
+      methodPicker.add(new Option(name, name));
+    });
+    methodPicker.dataset.platform = system;
+    methodPicker.disabled = methodPicker.length === 1;
+  }
+  function proposed(file) {
+    return demoEstimates[methodPicker.dataset.platform][methodPicker.value][sample.indexOf(file)];
+  }
+  methodPicker.addEventListener('change', function () {
+    showDemo('Seçimin aynı kaldı. Tahmin ' + methodPicker.value + ' için güncellendi.');
+  });
   var disks = document.getElementById('demo-disks');
   var systemDisk = disks.children[0], sampleDisk = disks.children[1];
   function selection() {
@@ -1017,6 +1083,7 @@ C:\Örnek\Dokunma</div>
     return kib < 1024 ? kib + ' KB' : (kib/1024).toFixed(1).replace('.', ',') + ' MB';
   }
   function showDemo(note) {
+    configureMethods();
     var picked = selection();
     var files = picked.files;
     var active = picked.shown.length > 0;
@@ -1031,7 +1098,7 @@ C:\Örnek\Dokunma</div>
     function sum(fn) { return files.reduce(function (a,f) { return a + fn(f); },0); }
     demo('count').textContent = picked.count + ' / ' + picked.shown.length;
     demo('size').textContent = files.length ? fmtSample(sum(function(f){return f.size;})) : '–';
-    demo('gain').textContent = files.length ? '≈ ' + fmtSample(sum(function(f){return f.packed ? 0 : f.gain;})) : '–';
+    demo('gain').textContent = files.length ? '≈ ' + fmtSample(sum(function(f){return f.packed ? 0 : proposed(f);})) : '–';
     var linux = win.dataset.os === 'linux';
     var previous = files.some(function(f) {return f.historical;});
     if (files.some(function(f) {return f.pending;})) {
@@ -1094,8 +1161,8 @@ C:\Örnek\Dokunma</div>
     showDemo('Ölçüm tamamlandı. ' + (reused ? reused + ' hedefte değişiklik yok, önceki tahmin kullanıldı.' : 'Örnekler yeniden ölçüldü.'));
   });
   demo('compress').addEventListener('click', function () {
-    recordExample(false);
-    showDemo('Sıkıştırma örneği tamamlandı. Dosya boyutu aynı kaldı, diskteki alan azaldı.');
+    var saved = recordExample(false);
+    showDemo(saved ? 'Sıkıştırma örneği tamamlandı. Diskte ' + fmtSample(saved) + ' yer açıldı.' : 'Bu örnekte ek kazanç yok.');
   });
   demo('restore').addEventListener('click', function () {
     recordExample(true);
@@ -1271,6 +1338,8 @@ C:\Örnek\Dokunma</div>
     selection().files.forEach(function (f) {
       f.pending = false;
       if (Boolean(f.packed) !== open) return;
+      if (!open) f.gain = proposed(f);
+      if (!f.gain) return;
       delta += (open ? -1 : 1)*f.gain;
       f.packed = !open;
       f.restored = open;
@@ -1278,6 +1347,7 @@ C:\Örnek\Dokunma</div>
     });
     if (delta) history.push({ago:0,change:delta});
     refreshGraph();
+    return delta;
   }
   refreshGraph();
   osButtons.forEach(function (button) { button.addEventListener('click', function () { showDemo(); refreshGraph(); }); });

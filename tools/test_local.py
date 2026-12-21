@@ -104,7 +104,7 @@ def main():
         run(["dotnet", "build", "tests/Ui/RomRedux.UiTests.csproj", *dotnet], env)
         run(["dotnet", "publish", "tests/Protection/RomRedux.ProtectionTests.csproj",
              *dotnet, "-r", "win-x64", "--no-self-contained", f"-p:RomReduxAssembly={dll}", "-o", driver], env)
-        for name in ("Engine", "WindowsFeatures", "WindowsAttributes", "WindowsProfile", "WindowsRetention"):
+        for name in ("Engine", "WindowsFeatures", "WindowsGains", "WindowsAttributes", "WindowsProfile", "WindowsRetention"):
             test(name)
         for theme in ("light", "dark"):
             pictures = []
@@ -114,9 +114,10 @@ def main():
                 pictures = ["-Pictures", out]
             test("WindowsUi", "-Theme", theme, *pictures)
             test("WindowsReview", "-Folder", folder / theme, "-Theme", theme, *pictures)
+            test("WindowsIdle", "-Folder", folder / ("idle-" + theme), "-Theme", theme, *pictures)
         test("Protection", "-Driver", driver / "RomRedux.UiTests.exe")
         run(["dotnet", "run", "--file", "tests/WindowsFileUse.cs", "-c", "Release"], env)
-        for mode in ("features", "space-review"):
+        for mode in ("features", "space-review", "idle-savings", "release-checks"):
             run(["dotnet", ui, "--" + mode, folder / mode], env)
         run(["dotnet", ui], env)
         if archive:

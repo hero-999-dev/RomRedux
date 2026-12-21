@@ -7,6 +7,33 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RomRedux;
 
+#if UNIX_TESTS && !MAC_TESTS
+if (args is ["--idle-desktop"])
+{
+    IdleDesktopChecks.Run().GetAwaiter().GetResult();
+    return;
+}
+#endif
+
+if (args is ["--mac-idle-policy"])
+{
+    IdleChecks.MacPolicy();
+    ReleaseChecks.ManagedMac();
+    return;
+}
+
+if (args is ["--release-checks", var releaseFolder])
+{
+    ReleaseChecks.Run(releaseFolder);
+    return;
+}
+
+if (args is ["--idle-savings", var idleFolder])
+{
+    IdleChecks.Run(idleFolder);
+    return;
+}
+
 if (args is ["--space-review", var reviewFolder])
 {
     SpaceChecks.Run(reviewFolder);
@@ -61,9 +88,9 @@ if (args is ["--recovery", var phase, var sandbox])
     RecoveryChecks.Run(phase, sandbox);
     return;
 }
-if (args is ["--native", var data, var pictures])
+if (args is ["--native" or "--native-live-idle", var data, var pictures])
 {
-    NativeWindowChecks.Run(data, pictures);
+    NativeWindowChecks.Run(data, pictures, args[0] == "--native-live-idle");
     return;
 }
 if (args is ["--safety", var files])
@@ -222,6 +249,10 @@ try
                         Require(p.X >= 0 && p.Y >= 0 && p.X + c.Bounds.Width <= width + 1 && p.Y + c.Bounds.Height <= height + 1,
                             $"control outside the window at {p} ({c.Bounds})");
                     }
+                    var licence = controls.OfType<Button>().Single(b => b.Content is TextBlock t && t.Text == L.T("Lisanslar"));
+                    var corner = licence.TranslatePoint(default, window)!.Value;
+                    Require(corner.X >= 0 && corner.Y >= 0 && corner.X + licence.Bounds.Width <= width + 1 &&
+                        corner.Y + licence.Bounds.Height <= height + 1, $"licence link outside the window at {corner}");
                     if (index <= 1)
                     {
                         if (index == 0)
@@ -273,6 +304,22 @@ try
         dialog.Close(false);
         Dispatcher.UIThread.RunJobs();
         if (!answer.IsCompletedSuccessfully || answer.Result) throw new InvalidOperationException("Dialog did not cancel.");
+        // The licence link shows this build's embedded notices, read-only and no larger than its parent.
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is TextBlock t && t.Text == L.T("Lisanslar"))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        var notices = window.OwnedWindows.Single();
+        notices.UpdateLayout();
+        var terms = (TextBox)notices.Content!;
+        if (notices.Title != L.T("Lisanslar") || !terms.IsReadOnly || !terms.IsEffectivelyVisible ||
+            terms.Text != Updater.Notices() || terms.Text.Length < 100_000 ||
+            new[] { "Avalonia", "SIL OPEN FONT LICENSE", "SkiaSharp", "HarfBuzz", "Tmds.DBus", "MicroCom", ".NET Runtime" }
+                .Any(name => !terms.Text.Contains(name, StringComparison.Ordinal)) ||
+            notices.ClientSize.Width > window.ClientSize.Width || notices.ClientSize.Height > window.ClientSize.Height)
+            throw new InvalidOperationException($"{language}: licence window {notices.Title} {notices.ClientSize} {terms.Text?.Length}");
+        notices.Close();
+        Dispatcher.UIThread.RunJobs();
+        if (window.OwnedWindows.Any()) throw new InvalidOperationException("Licence window stayed open");
         tabs.SelectedIndex = 0;
         Dispatcher.UIThread.RunJobs();
         targets.List.SelectedIndex = 0;

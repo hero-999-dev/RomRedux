@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace RomRedux;
 
@@ -20,17 +21,38 @@ public static class Recompress
             if (last is { Action: "compress", Cancelled: false } && Path.IsPathFullyQualified(path)
                 && !guard.IsProtected(path) && Engine.SafePath(path)) list.Add(Engine.Normalize(path));
         }
-        // Both the weekly worker and the confirmation dialog measure exactly the same non-overlapping set.
+        // Read-only diagnostics also support old records with no identity.
         return SelectionPreview.Roots(list);
     }
 
     /// <summary>The measured targets that hold plain files worth compressing.</summary>
     public static List<TargetResult> Loose(IEnumerable<TargetResult> measured) => measured.Where(r => r.LooseFiles > 0).ToList();
 
+    internal static string Hint => L.T("Kimliği doğrulanamayan veya sonradan geri açılan hedefler atlanır. Yeniden dahil etmek için Sıkıştır sekmesinden elle sıkıştır.");
+
+    internal static List<RepeatApproval> Prepare(Memory memory, Engine engine, CancellationToken ct, Algorithm? method = null)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!memory.CheckCurrentProfile()) throw new InvalidOperationException(IdleOffer.Changed);
+        var bound = RepeatTarget.Eligible(memory, engine);
+        if (bound.Count == 0) return [];
+        var result = new List<RepeatApproval>();
+        foreach (var r in engine.ReviewRepeat(memory, bound, ct, method))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (r.Unavailable || r.LooseFiles <= 0 || r.ReviewStamp == null || r.Scope == null) continue;
+            var target = bound[r.Path];
+            if (r.TargetKey == target.Identity && target.Current(engine))
+                result.Add(new(target, r.ReviewStamp, r.Scope, r.LooseFiles, r.Loose, method));
+        }
+        return result;
+    }
+
     /// <summary>
     /// Measures the candidates and compresses the loose ones with <paramref name="method"/>, then writes the run into the
     /// memory as the window would. Does nothing while a RomRedux window is open, so two copies never write one memory file.
-    /// Returns 0 when it ran or had nothing to do, 1 when it could not.
+    /// Returns 0 when it ran or had nothing to do, 1 when it could not, 2 when it ran but left files undone
+    /// (the scheduler then shows the run as not clean; the report names each file).
     /// </summary>
     public static int Headless(Memory memory, Algorithm method, bool elevated)
     {
@@ -46,29 +68,26 @@ public static class Recompress
             Console.Error.WriteLine("The protection list could not be verified. No files were processed.");
             return 1;
         }
-        List<string> candidates = Candidates(memory);
-        if (candidates.Count == 0)
-        {
-            Console.WriteLine("No target compressed by RomRedux.");
-            return 0;
-        }
         try
         {
-            List<string> loose = Loose(memory.CreateEngine().Measure(candidates, CancellationToken.None)).Select(r => r.Path).ToList();
+            var engine = memory.CreateEngine();
+            var loose = Prepare(memory, engine, CancellationToken.None, method);
             if (loose.Count == 0)
             {
-                Console.WriteLine($"{candidates.Count} targets, none loosened.");
+                Console.WriteLine("No verified target with eligible files.");
                 return 0;
             }
-            var engine = memory.CreateEngine();
             var watch = Stopwatch.StartNew();
-            List<TargetResult> results = engine.Compress(loose, method, CancellationToken.None);
+            List<TargetResult> results = engine.CompressRepeated(memory, loose, method, CancellationToken.None);
             watch.Stop();
             memory.ForgetReadings();
             Record(memory, results, method, engine, watch.Elapsed, new RunReport { Elevated = elevated }, DateTime.Now);
             if (!memory.Save()) return 1;
             Console.WriteLine($"{loose.Count} loosened targets compressed again: {results.Sum(r => r.Changed)} files, {results.Sum(r => r.DiskBefore - r.DiskAfter)} bytes freed.");
-            return 0;
+            int undone = results.Sum(r => r.Failed);
+            if (undone == 0) return 0;
+            Console.Error.WriteLine($"{undone} files could not be compressed ({results.Sum(r => r.Busy)} in use or just changed). See the run report.");
+            return 2;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -100,10 +119,13 @@ public static class Recompress
                 LogicalBytes = r.Unavailable ? null : r.Logical,
                 PackedFiles = r.PackedAfter(true),
                 Scope = r.Scope ?? "",
+                TargetKey = r.TargetKey,
+                Repeated = true,
                 Files = r.Files,
                 Changed = r.Changed,
                 Skipped = r.Skipped,
                 Failed = r.Failed,
+                Busy = r.Busy,
                 Seconds = Math.Round(elapsed.TotalSeconds / Math.Max(1, results.Count), 1),
                 Cancelled = engine.Cancelled,
             });
@@ -132,9 +154,11 @@ public static class Schedule
         {
             if (OperatingSystem.IsWindows()) return Run("schtasks", ["/Query", "/TN", TaskName], out _) == 0;
             if (OperatingSystem.IsMacOS()) return File.Exists(Agent);
-            return Run("crontab", ["-l"], out string text) == 0 && text.Contains(Marker, StringComparison.Ordinal);
+            return CronLine(Exe) is { } line && ReadTable(Cron(null)) is { } table &&
+                table.Split('\n').Any(s => s.TrimEnd('\r') == line);
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { return false; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or
+            UnauthorizedAccessException or DecoderFallbackException) { return false; }
     }
 
     /// <summary>Turns the weekly run on or off; null when it worked, otherwise why not.</summary>
@@ -172,28 +196,107 @@ public static class Schedule
                     """);
                 return Run("launchctl", ["bootstrap", $"gui/{uid}", Agent], out string loaded) == 0 ? null : loaded.Trim();
             }
-            Run("crontab", ["-l"], out string table);
-            var lines = table.Split('\n').Where(l => l.Length > 0 && !l.Contains(Marker, StringComparison.Ordinal)
-                && !l.StartsWith("no crontab", StringComparison.Ordinal)).ToList();
-            if (on) lines.Add($"0 12 * * 0 '{Exe.Replace("'", "'\\''")}' --recompress {Marker}");
-            return Run("crontab", ["-"], out string wrote, string.Join("\n", lines) + "\n") == 0 ? null : wrote.Trim();
+            return SetCron(on, Exe, Cron);
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException
+            or DecoderFallbackException or EncoderFallbackException)
         {
             return e.Message;
         }
     }
 
-    static int Run(string file, IEnumerable<string> args, out string output, string? input = null)
+    internal readonly record struct CronResult(int Code, string Output, string Error);
+    static string? CronLine(string exe) =>
+        !exe.StartsWith('/') || exe.Contains('%') || exe.Any(char.IsControl) ? null :
+            $"0 12 * * 0 '{exe.Replace("'", "'\\''")}' --recompress {Marker}";
+
+    // Unknown diagnostics, partial reads, warnings and malformed input are
+    // never a blank table. Only the C locale's exact "no table" reply qualifies.
+    static string? ReadTable(CronResult read)
     {
-        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input != null, UseShellExecute = false, CreateNoWindow = true };
+        if (read.Code == 1 && read.Output.Length == 0 &&
+            read.Error.TrimEnd('\n', '\r') == "no crontab for " + Environment.UserName) return "";
+        if (read.Code != 0 || read.Error.Length != 0 || read.Output.Contains('\0') ||
+            (read.Output.Length > 0 && !read.Output.EndsWith('\n'))) return null;
+        return read.Output;
+    }
+
+    // A null input lists the table. Preserve every unrelated byte, including
+    // blank lines, comments and other installations with the same marker.
+    internal static string? SetCron(bool on, string exe, Func<string?, CronResult> execute)
+    {
+        if (CronLine(exe) is not { } line) return "crontab: invalid executable path";
+        var first = execute(null);
+        if (ReadTable(first) is not { } table)
+            return first.Error.Length == 0 ? "crontab -l: incomplete result" : first.Error.Trim();
+        var output = new StringBuilder();
+        bool kept = false;
+        for (int at = 0; at < table.Length;)
+        {
+            int end = table.IndexOf('\n', at);
+            bool own = table.AsSpan(at, end - at).TrimEnd('\r').SequenceEqual(line);
+            if (!own || (on && !kept)) output.Append(table, at, end - at + 1);
+            kept |= own;
+            at = end + 1;
+        }
+        if (on && !kept) output.Append(line).Append('\n');
+        string wanted = output.ToString();
+        if (wanted == table) return null;
+        // crontab has no compare-and-swap. Never retry by overwriting a change.
+        if (execute(null) != first) return "crontab -l: table changed";
+        var put = execute(wanted);
+        if (put.Code != 0 || put.Error.Length != 0)
+            return put.Error.Length == 0 ? "crontab: write failed" : put.Error.Trim();
+        return ReadTable(execute(null)) == wanted ? null : "crontab -l: verification failed";
+    }
+
+    static CronResult Cron(string? input) => RunCron("crontab", input);
+
+    internal static CronResult RunCron(string executable, string? input)
+    {
+        var utf8 = new UTF8Encoding(false, true);
+        var info = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            RedirectStandardInput = input != null
+        };
+        info.ArgumentList.Add(input == null ? "-l" : "-");
+        info.Environment["LC_ALL"] = info.Environment["LANG"] = "C";
+        info.Environment.Remove("LANGUAGE");
+        byte[]? data = input == null ? null : utf8.GetBytes(input);
+        if (data != null) info.StandardInputEncoding = utf8;
+        using var p = Process.Start(info)!;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = timeout.Token;
+        try
+        {
+            // Read bytes directly so that a BOM is never silently discarded
+            // and an invalid encoding cannot round-trip as replacement text.
+            using var output = new MemoryStream();
+            using var errors = new MemoryStream();
+            var stdout = p.StandardOutput.BaseStream.CopyToAsync(output, token);
+            var stderr = p.StandardError.BaseStream.CopyToAsync(errors, token);
+            if (data != null)
+            {
+                p.StandardInput.BaseStream.WriteAsync(data.AsMemory(), token).AsTask().GetAwaiter().GetResult();
+                p.StandardInput.Close();
+            }
+            Task.WhenAll(stdout, stderr, p.WaitForExitAsync(token)).GetAwaiter().GetResult();
+            return new(p.ExitCode, utf8.GetString(output.ToArray()), utf8.GetString(errors.ToArray()));
+        }
+        catch (OperationCanceledException)
+        {
+            try { p.Kill(); } catch (InvalidOperationException) { }
+            throw new IOException("crontab: timeout");
+        }
+    }
+
+    static int Run(string file, IEnumerable<string> args, out string output)
+    {
+        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (string a in args) info.ArgumentList.Add(a);
         using Process p = Process.Start(info)!;
-        if (input != null)
-        {
-            p.StandardInput.Write(input);
-            p.StandardInput.Close();
-        }
         Task<string> error = p.StandardError.ReadToEndAsync();
         output = p.StandardOutput.ReadToEnd() + error.Result;
         p.WaitForExit(15000);

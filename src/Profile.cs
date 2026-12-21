@@ -284,6 +284,18 @@ public sealed partial class Memory
         return operation = Acquire();
     }
 
+    internal IDisposable? BeginIdleCheck()
+    {
+        if (!CanProcess) return null;
+        var lease = BeginOperation();
+        // Another window won a race. The timer may retry, but it must not
+        // leave this window disabled just because a passive check lost it.
+        if (lease == null && BusyElsewhere) BusyElsewhere = false;
+        return lease;
+    }
+
+    internal bool CheckCurrentProfile() => operation != null && CanProcess && Current();
+
     static void WriteNew(string path, byte[] bytes)
     {
         if (!Engine.SafePath(path, allowMissing: true)) throw new IOException();
