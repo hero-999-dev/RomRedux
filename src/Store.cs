@@ -164,6 +164,10 @@ public sealed partial class Memory
     };
 
     public string Algorithm { get; set; } = nameof(RomRedux.Algorithm.Lzx);
+#if LINUX
+    /// <summary>Btrfs ZSTD level, 1 to 15; used where the kernel takes one (Linux 6.15 and later).</summary>
+    public int ZstdLevel { get; set; } = Native.DefaultZstdLevel;
+#endif
     /// <summary>The window's language, a code from L.Languages; empty follows the system.</summary>
     public string Language { get; set; } = "";
     /// <summary>Light or dark: "" follows the system, "light", "dark".</summary>
@@ -345,8 +349,15 @@ public sealed partial class Memory
         ReadOnlySpan<ulong> parts =
         [
             v.Id.Volume, v.Id.Low, v.Id.High, (ulong)v.Length, (ulong)v.Written, (ulong)v.Changed, (ulong)v.Created,
-            (ulong)v.WriteNsec << 32 | v.ChangeNsec, (ulong)(int)method,
+            (ulong)v.WriteNsec << 32 | v.ChangeNsec, (ulong)(uint)(int)method | Level(method),
         ];
+#if LINUX
+        // No gain at one ZSTD level is not a verdict on a higher one. The default level keeps the keys already stored.
+        static ulong Level(Algorithm method) => method == RomRedux.Algorithm.Zstd && Native.ZstdLevel != Native.DefaultZstdLevel
+            ? (ulong)Native.ZstdLevel << 32 : 0;
+#else
+        static ulong Level(Algorithm method) => 0;
+#endif
         for (int i = 0; i < parts.Length; i++)
             System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(data[(i * sizeof(ulong))..], parts[i]);
         return System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(data));

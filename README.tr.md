@@ -91,7 +91,7 @@ Her paketin içinde `OKU-BENI.txt` (Türkçe) ve `README.txt` (İngilizce) adım
 - **İlk iş öz-test:** `RomRedux --selftest`. Ana klasörde kendi yazdığı dosyalarla sıkıştırır, geri açar,
   her baytı, tarihleri ve izinleri denetler; `SONUÇ: hepsi tuttu.` yazmazsa gerçek klasörlerde kullanma.
 
-Farklar: yöntemler Mac'te LZFSE, Linux'ta Zstd, Zlib, LZO. Dosya yerinde değiştirilmez; sıkışmış hali
+Farklar: yöntemler Mac'te LZFSE, ZLIB ve LZVN; Linux'ta Zstd (Linux 6.15 ve sonrasında 1–15 seviye), Zlib, LZO. Dosya yerinde değiştirilmez; sıkışmış hali
 yanına yazılır, bayt bayt karşılaştırılır, tek adımda yer değiştirir (Linux'ta sıkıştırmayı çekirdek
 yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak yeniden başlat" yerine `sudo`.
 Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
@@ -138,7 +138,7 @@ Aynı örnekleri bellekte tüm yöntemlerle değerlendirir. Yöntemi değiştird
 tara veya seçtiğin klasörler için **Ölç** düğmesini kullan. Eksik ölçümde kısmi kazanç gösterilmez.
 
 Windows'ta XPRESS için 4, 8 ve 16 KiB, LZX'in yaklaşık hesabı için 32 KiB bloklar kullanılır.
-Mac'te LZFSE kullanılır. Linux'ta Zstd, Zlib ve LZO değerlendirilir. İsteğe bağlı Zstd veya
+Mac'te LZFSE, ZLIB ve LZVN değerlendirilir. Linux'ta Zstd, Zlib ve LZO değerlendirilir. İsteğe bağlı Zstd veya
 LZO kitaplığı yoksa o yöntem için yaklaşık hesap yapılır. İçerik, blokların diskteki yerleşimi
 ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tahmini verebilir.
 

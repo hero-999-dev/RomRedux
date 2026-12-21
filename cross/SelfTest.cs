@@ -58,8 +58,36 @@ static class SelfTest
         Expect(preview.EstimatedGain > 0 && preview.EstimatedGain <= preview.Loose, "örneklerden kazanç tahmini alındı");
         Same(folder, before, "önizlemeden sonra");
 
-        Algorithm method = Platform.Algorithms[0].Value;
-        Console.WriteLine($"Sıkıştırılıyor ({method})…");
+        // Every method the window offers, one after the other on the same files.
+        foreach (var (method, _) in Platform.Algorithms)
+            if (!Round(folder, before, preview, method, method.ToString())) return 1;
+#if LINUX
+        // A kernel older than 6.15 refuses the level before it touches the file; the default level must then do the work.
+        bool takesLevel = Native.LevelSupported;
+        Native.LevelSupported = true;
+        Native.ZstdLevel = Native.MaxZstdLevel;
+        bool levelRound = Round(folder, before, preview, Algorithm.Zstd, $"Zstd, seviye {Native.MaxZstdLevel}");
+        Expect(Native.LevelSupported == takesLevel, takesLevel
+            ? "çekirdek seviyeyi kabul etti"
+            : "çekirdek seviyeyi geri çevirdi, varsayılan seviyeyle sıkıştırıldı");
+        Native.ZstdLevel = Native.DefaultZstdLevel;
+        if (!levelRound) return 1;
+#endif
+
+        List<string> left = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(p => Path.GetFileName(p).StartsWith(".romredux~", StringComparison.Ordinal)).ToList();
+        Expect(left.Count == 0, "yanında geçici kopya kalmadı");
+        Expect(Platform.Recover().Count == 0, "yarım iş kaydı boş");
+
+        Console.WriteLine(failures == 0 ? "SONUÇ: hepsi tuttu." : $"SONUÇ: {failures} denetim tutmadı; klasör incelensin diye bırakıldı.");
+        if (failures == 0) Directory.Delete(folder, true);
+        return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>One method: compress, check, open back, check. False only when opening back could not be tried.</summary>
+    static bool Round(string folder, Dictionary<string, Fact> before, TargetResult preview, Algorithm method, string label)
+    {
+        Console.WriteLine($"Sıkıştırılıyor ({label})…");
         TargetResult packed = new Engine().Compress([folder], method, CancellationToken.None)[0];
         Console.WriteLine($"  {packed.Changed} sıkıştırıldı · {packed.Skipped} atlandı · {packed.Failed} başarısız");
         foreach (Failure f in packed.Failures) Console.WriteLine($"  başarısız: {f.Path}: {f.Reason}");
@@ -75,7 +103,7 @@ static class SelfTest
         catch (InvalidOperationException e)
         {
             Console.WriteLine($"HATA: {e.Message}");
-            return 1;
+            return false;
         }
         Console.WriteLine($"  {opened.Changed} geri açıldı · {opened.Skipped} atlandı · {opened.Failed} başarısız");
         foreach (Failure f in opened.Failures) Console.WriteLine($"  başarısız: {f.Path}: {f.Reason}");
@@ -86,15 +114,7 @@ static class SelfTest
                 "geri açılan alan diskteki boyuta ikinci kez eklenmedi");
         Expect(!Compressed(folder, "metin.txt"), "metin.txt artık sıkıştırılmamış");
         Same(folder, before, "geri açmadan sonra");
-
-        List<string> left = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-            .Where(p => Path.GetFileName(p).StartsWith(".romredux~", StringComparison.Ordinal)).ToList();
-        Expect(left.Count == 0, "yanında geçici kopya kalmadı");
-        Expect(Platform.Recover().Count == 0, "yarım iş kaydı boş");
-
-        Console.WriteLine(failures == 0 ? "SONUÇ: hepsi tuttu." : $"SONUÇ: {failures} denetim tutmadı; klasör incelensin diye bırakıldı.");
-        if (failures == 0) Directory.Delete(folder, true);
-        return failures == 0 ? 0 : 1;
+        return true;
     }
 
     static byte[] Repeat(string text, int size)

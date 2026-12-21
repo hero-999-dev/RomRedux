@@ -109,6 +109,14 @@ if (args is ["--mac-file-use", var parentFolder])
     return;
 }
 
+#if UNIX_TESTS && !MAC_TESTS
+if (args is ["--zstd-level", var levelFolder])
+{
+    LevelChecks.Run(levelFolder);
+    return;
+}
+#endif
+
 if (args is ["--linux-file-use", var linuxFolder])
 {
     if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("The file-use tests require Linux and Btrfs.");
@@ -231,7 +239,7 @@ try
                     Require(window.ClientSize == new Size(width, height), $"unexpected viewport {window.ClientSize}");
                     Require((Look.Gray.Color.R > 150) == (theme == ThemeVariant.Dark), "stale system colours");
                     var controls = window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
-                    Require(controls.OfType<ComboBox>().Count() == (index == 0 ? 3 : index == 2 ? 4 : 2), "missing settings");
+                    Require(controls.OfType<ComboBox>().Count() == (index == 0 ? OperatingSystem.IsLinux() ? 4 : 3 : index == 2 ? 4 : 2), "missing settings");
                     if (index == 2)
                     {
                         var graph = Field<SavingsChart>("chart");

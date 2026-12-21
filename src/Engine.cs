@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace RomRedux;
 
 // Windows' WOF methods keep the numbers WOF takes; the others name the method of macOS (APFS) and Linux (Btrfs).
-public enum Algorithm { Xpress4K = 0, Lzx = 1, Xpress8K = 2, Xpress16K = 3, Lzfse = 100, Zstd = 200, Lzo = 201, Zlib = 202 }
+public enum Algorithm { Xpress4K = 0, Lzx = 1, Xpress8K = 2, Xpress16K = 3, Lzfse = 100, Lzvn = 101, Zstd = 200, Lzo = 201, Zlib = 202 }
 
 /// <summary>What became of one file in a run.</summary>
 // NoGain is a skip the system itself decided on: the file would not get smaller.

@@ -90,7 +90,7 @@ In every package `README.txt` (English) and `OKU-BENI.txt` (Turkish) walk throug
   decompresses them, and checks every byte, the dates and the permissions; if it does not print
   `SONUÇ: hepsi tuttu.` ("all checks held"), do not use it on real folders.
 
-Differences: the methods are LZFSE on the Mac and Zstd, Zlib, LZO on Linux. A file is not changed in place; its
+Differences: the methods are LZFSE, ZLIB and LZVN on the Mac and Zstd (levels 1–15 on Linux 6.15 and later), Zlib, LZO on Linux. A file is not changed in place; its
 compressed form is written beside it, compared byte for byte and swapped in one step (on Linux the kernel
 compresses in place). On Linux sizes are approximate (`≈`). `sudo` instead of "Restart as administrator".
 Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/RomRedux/` on Linux.
@@ -138,7 +138,7 @@ rereading the samples. If a previous scan lacks figures for the selected method,
 use **Measure** on your selection. Incomplete selections never show a partial gain.
 
 On Windows the XPRESS estimates use 4, 8 and 16 KiB windows. LZX uses a 32 KiB approximation.
-Mac previews use LZFSE. Linux previews use Zstd, Zlib and LZO, with approximations if the
+Mac previews use LZFSE, ZLIB and LZVN. Linux previews use Zstd, Zlib and LZO, with approximations if the
 optional Zstd or LZO libraries are missing. File contents, block allocation and filesystem
 overhead can all affect actual savings. Two methods can give the same estimate.
 

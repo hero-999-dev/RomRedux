@@ -9,19 +9,32 @@ public sealed record GainEstimates
 {
 #if MAC
     public long? Lzfse { get; init; }
-    internal static ReadOnlySpan<Algorithm> Methods => [Algorithm.Lzfse];
-    internal long? For(Algorithm method) => method == Algorithm.Lzfse ? Lzfse : null;
-    internal static GainEstimates From(long[] bytes) => new() { Lzfse = bytes[0] };
+    public long? Zlib { get; init; }
+    public long? Lzvn { get; init; }
+    internal static ReadOnlySpan<Algorithm> Methods => [Algorithm.Lzfse, Algorithm.Zlib, Algorithm.Lzvn];
+    internal long? For(Algorithm method) => method switch
+    {
+        Algorithm.Lzfse => Lzfse, Algorithm.Zlib => Zlib, Algorithm.Lzvn => Lzvn, _ => null
+    };
+    internal static GainEstimates From(long[] bytes) => new() { Lzfse = bytes[0], Zlib = bytes[1], Lzvn = bytes[2] };
 #elif LINUX
     public long? Zstd { get; init; }
     public long? Zlib { get; init; }
     public long? Lzo { get; init; }
+    /// <summary>The level the ZSTD figure was sampled at; absent means Btrfs's default.</summary>
+    public int? ZstdLevel { get; init; }
     internal static ReadOnlySpan<Algorithm> Methods => [Algorithm.Zstd, Algorithm.Zlib, Algorithm.Lzo];
+    // A ZSTD figure sampled at another level says nothing about this one: it reads as missing.
     internal long? For(Algorithm method) => method switch
     {
-        Algorithm.Zstd => Zstd, Algorithm.Zlib => Zlib, Algorithm.Lzo => Lzo, _ => null
+        Algorithm.Zstd => (ZstdLevel ?? Native.DefaultZstdLevel) == Native.ZstdLevel ? Zstd : null,
+        Algorithm.Zlib => Zlib, Algorithm.Lzo => Lzo, _ => null
     };
-    internal static GainEstimates From(long[] bytes) => new() { Zstd = bytes[0], Zlib = bytes[1], Lzo = bytes[2] };
+    internal static GainEstimates From(long[] bytes) => new()
+    {
+        Zstd = bytes[0], Zlib = bytes[1], Lzo = bytes[2],
+        ZstdLevel = Native.ZstdLevel == Native.DefaultZstdLevel ? null : Native.ZstdLevel,
+    };
 #else
     public long? Lzx { get; init; }
     public long? Xpress16K { get; init; }
@@ -37,7 +50,7 @@ public sealed record GainEstimates
         { Lzx = bytes[0], Xpress16K = bytes[1], Xpress8K = bytes[2], Xpress4K = bytes[3] };
 #endif
 
-    internal long Default => For(Methods[0])!.Value;
+    internal long Default => For(Methods[0]) ?? 0;
     internal bool Valid(long limit)
     {
         foreach (var method in Methods)
@@ -123,7 +136,7 @@ internal sealed class GainEncoder : IDisposable
     }
 
 #if MAC
-    int Pack(Algorithm method, ReadOnlySpan<byte> span) => Native.Encode(span, output);
+    int Pack(Algorithm method, ReadOnlySpan<byte> span) => Native.Encode(span, output, method);
 #elif LINUX
     // The kernel does the real write. Userspace Zstd and LZO are optional.
     // LZO1X_1 requires 16384 dictionary entries, at most 8 bytes each.
@@ -168,7 +181,7 @@ internal sealed class GainEncoder : IDisposable
         {
             if (method == Algorithm.Zstd && zstd)
             {
-                nuint n = Zstd(output, (nuint)output.Length, in MemoryMarshal.GetReference(span), (nuint)span.Length, 3);
+                nuint n = Zstd(output, (nuint)output.Length, in MemoryMarshal.GetReference(span), (nuint)span.Length, Native.ZstdLevel);
                 if (n > 0 && n <= (nuint)output.Length) return (int)n;
             }
             if (method == Algorithm.Lzo && lzo && Lzo(in MemoryMarshal.GetReference(span), (nuint)span.Length,

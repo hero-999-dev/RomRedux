@@ -25,6 +25,9 @@ static class Program
         if (args.Length >= 1 && args[0] == "--recompress")
         {
             Memory memory = Memory.Load(null);
+#if LINUX
+            Native.ZstdLevel = memory.ZstdLevel;
+#endif
             Algorithm saved = Platform.Algorithms.FirstOrDefault(a => a.Value.ToString() == memory.Algorithm, Platform.Algorithms[0]).Value;
             return Recompress.Headless(memory, saved, Platform.Elevated);
         }

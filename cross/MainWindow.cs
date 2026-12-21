@@ -712,19 +712,50 @@ sealed partial class MainWindow : Window
         int saved = Array.FindIndex(Platform.Algorithms, a => a.Value.ToString() == memory.Algorithm);
         algorithm.SelectedIndex = Math.Max(0, saved);
         preview.Method = Method;
-        algorithm.SelectionChanged += (_, _) =>
+        void MethodChanged()
         {
-            if (algorithm.SelectedIndex < 0) return;
-            memory.Algorithm = Method.ToString();
             preview.Method = Method;
             foreach (var (path, status) in preview.ScanRows())
                 if (Row(path) is { } row) row[4] = status;
             RefreshSelection();
             FillSuggestions();
             SaveProfile();
+        }
+#if LINUX
+        Native.ZstdLevel = memory.ZstdLevel;
+        var levelLabel = new TextBlock { Text = L.T("Seviye:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 6, 5) };
+        var level = new ComboBox { Name = "zstdLevel", Margin = new Thickness(0, 0, 5, 5), IsEnabled = Native.LevelSupported };
+        for (int i = 1; i <= Native.MaxZstdLevel; i++) level.Items.Add(i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        level.SelectedIndex = (memory.ZstdLevel is >= 1 and <= Native.MaxZstdLevel ? memory.ZstdLevel : Native.DefaultZstdLevel) - 1;
+        string levelHint = Native.LevelSupported
+            ? L.T("ZSTD seviyesi: yüksek seviye daha çok yer açar, daha yavaş sıkıştırır. Varsayılan 3.")
+            : L.T("Seviye seçimi Linux 6.15 veya sonrasını ister; bu çekirdek 3. seviyeyi kullanır.");
+        ToolTip.SetTip(level, levelHint);
+        ToolTip.SetTip(levelLabel, levelHint);
+        void ShowLevel() => levelLabel.IsVisible = level.IsVisible = Method == Algorithm.Zstd;
+        level.SelectionChanged += (_, _) =>
+        {
+            if (level.SelectedIndex < 0) return;
+            memory.ZstdLevel = Native.ZstdLevel = level.SelectedIndex + 1;
+            MethodChanged();
+        };
+#endif
+        algorithm.SelectionChanged += (_, _) =>
+        {
+            if (algorithm.SelectedIndex < 0) return;
+            memory.Algorithm = Method.ToString();
+#if LINUX
+            ShowLevel();
+#endif
+            MethodChanged();
         };
         algorithm.Margin = new Thickness(0, 0, 5, 5);
         method.Children.Add(algorithm);
+#if LINUX
+        method.Children.Add(levelLabel);
+        method.Children.Add(level);
+        ShowLevel();
+#endif
         toolbar = Pair(list, method);
         selectionBar = BuildSelectionBar();
         readingOptions = BuildReadingOptions();

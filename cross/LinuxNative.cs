@@ -27,6 +27,19 @@ static partial class Native
 
     public const StringComparison PathComparison = StringComparison.Ordinal;
 
+    public const int DefaultZstdLevel = 3, MaxZstdLevel = 15;
+    static int zstdLevel = DefaultZstdLevel;
+
+    /// <summary>The ZSTD level in use: the chosen one where the kernel takes a level, Btrfs's own 3 elsewhere.</summary>
+    public static int ZstdLevel
+    {
+        get => LevelSupported ? zstdLevel : DefaultZstdLevel;
+        set => zstdLevel = value is >= 1 and <= MaxZstdLevel ? value : DefaultZstdLevel;
+    }
+
+    /// <summary>The compressing defragment takes a level since Linux 6.15. Cleared when a kernel refuses the flag.</summary>
+    internal static bool LevelSupported { get; set; } = Environment.OSVersion.Version >= new Version(6, 15);
+
     static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     public static readonly string[] BuiltInProtected =
@@ -125,24 +138,40 @@ static partial class Native
             using SafeHandleZero file = OpenWhenReady(path, st, ref retry, ct, () => OpenForDefrag(path));
             using var watch = Watcher.On(path);
             if (!Ready(path, st, file.Fd, watch, ref retry, ct)) return (Outcome.Failed, L.N("kullanımda"));
-            // A snapshot or clone may have been created while the file was busy.
-            var before = Extents(file.Fd, sync: false);
+            // A snapshot or clone may have been created while the file was busy. The sync also writes out what is
+            // still only in memory: newer kernels (seen on 7.3) pass over such data and leave it uncompressed.
+            var before = Extents(file.Fd, sync: true);
             // Rewriting a block another file or a snapshot shares would give it a second copy: the disk would fill.
             if (before.Shared || (InodeFlags(file.Fd) & FS_NOCOW_FL) != 0) return (Outcome.Skipped, null);
+            uint type = algorithm switch { Algorithm.Zlib => 1u, Algorithm.Lzo => 2u, _ => 3u };
+            // With the level flag the same four bytes hold the type in the first and the level in the second.
+            bool level = type == 3 && LevelSupported && zstdLevel != DefaultZstdLevel;
             var args = new DefragRangeArgs
             {
                 Start = 0,
                 Length = ulong.MaxValue,
-                Flags = BTRFS_DEFRAG_RANGE_COMPRESS | BTRFS_DEFRAG_RANGE_START_IO,
+                Flags = BTRFS_DEFRAG_RANGE_COMPRESS | BTRFS_DEFRAG_RANGE_START_IO | (level ? BTRFS_DEFRAG_RANGE_COMPRESS_LEVEL : 0),
                 ExtentThreshold = 0,
-                CompressType = algorithm switch { Algorithm.Zlib => 1u, Algorithm.Lzo => 2u, _ => 3u },
+                CompressType = level ? type | (uint)zstdLevel << 8 : type,
             };
             watch.Poll();
             if (protection?.Denies(path) ?? !Engine.SafePath(path)) return (Outcome.Failed, L.N("doğrulanamadı"));
             if (watch.Original || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
             ct.ThrowIfCancellationRequested();
             // Defragmentation can make partial progress. Never replay it or a later sync.
-            if (ioctl(file.Fd, BTRFS_IOC_DEFRAG_RANGE, ref args) != 0) return Unix.Outcome(Unix.Errno);
+            int done = ioctl(file.Fd, BTRFS_IOC_DEFRAG_RANGE, ref args);
+            if (done != 0 && level && Unix.Errno == EOPNOTSUPP)
+            {
+                // The kernel checks the flags before it touches the file: nothing has been rewritten yet,
+                // so this is the first defragment, not a replay. From here on the default level is used.
+                LevelSupported = false;
+                args.Flags &= ~BTRFS_DEFRAG_RANGE_COMPRESS_LEVEL;
+                args.CompressType = type;
+                watch.Poll();
+                if (watch.Original || !StillSame(path, st)) return (Outcome.Failed, L.N("kullanımda"));
+                done = ioctl(file.Fd, BTRFS_IOC_DEFRAG_RANGE, ref args);
+            }
+            if (done != 0) return Unix.Outcome(Unix.Errno);
             Unix.Check(fdatasync(file.Fd), "fdatasync");
             // Btrfs keeps a piece uncompressed when compressing it would not save room; a file with none compressed was not worth it.
             return Extents(file.Fd, sync: true).Encoded ? (Outcome.Changed, null) : (Outcome.NoGain, null);
@@ -553,7 +582,8 @@ static partial class Native
     const uint RENAME_EXCHANGE = 2;
     const int IN_NONBLOCK = 0x800, EAGAIN = 11;
     const uint IN_MODIFY = 0x2, IN_CLOSE_WRITE = 0x8, IN_OPEN = 0x20, IN_DONT_FOLLOW = 0x02000000;
-    const ulong BTRFS_DEFRAG_RANGE_COMPRESS = 1, BTRFS_DEFRAG_RANGE_START_IO = 2;
+    const ulong BTRFS_DEFRAG_RANGE_COMPRESS = 1, BTRFS_DEFRAG_RANGE_START_IO = 2, BTRFS_DEFRAG_RANGE_COMPRESS_LEVEL = 4;
+    const int EOPNOTSUPP = 95;
     const ulong BTRFS_IOC_DEFRAG_RANGE = 0x40309410, FS_IOC_FIEMAP = 0xC020660B, FS_IOC_GETFLAGS = 0x80086601, FS_IOC_SETFLAGS = 0x40086602;
     const uint FIEMAP_FLAG_SYNC = 0x1, FIEMAP_EXTENT_LAST = 0x1, FIEMAP_EXTENT_ENCODED = 0x8, FIEMAP_EXTENT_SHARED = 0x2000;
 

@@ -113,7 +113,7 @@ static partial class Native
             if (st.Owner != Unix.User && !Unix.Root) return (Outcome.Denied, Engine.DeniedReason);
             if (DateTime.UtcNow - st.Modified < Unix.Settle) return (Outcome.Failed, L.N("yeni değişti, sonra yeniden dene"));
             if (HasAttribute(path, ResourceForkName)) return (Outcome.Skipped, null);
-            return Rewrite(path, st, compress: true, ct, protection, installed);
+            return Rewrite(path, st, compress: true, ct, protection, installed, algorithm);
         }
         catch (Exception e) when (e is UnixError or IOException or UnauthorizedAccessException)
         {
@@ -155,7 +155,7 @@ static partial class Native
     /// The original is never written to; until the change it stays exactly as it was.
     /// </summary>
     static (Outcome, string?) Rewrite(string path, FileStat st, bool compress, CancellationToken ct,
-        Protection? protection, Action<string?>? installed = null)
+        Protection? protection, Action<string?>? installed = null, Algorithm method = Algorithm.Lzfse)
     {
         using var lease = Unix.Journal.Enter();
         if (!compress) Unix.CheckRoom(path, st.Size);
@@ -167,7 +167,7 @@ static partial class Native
             CopyAcl(path, temp);
             if (compress)
             {
-                if (!WriteCompressed(path, temp, st.Size)) return (Outcome.NoGain, null);
+                if (!WriteCompressed(path, temp, st.Size, method)) return (Outcome.NoGain, null);
             }
             else
             {
@@ -255,7 +255,16 @@ static partial class Native
             Stat(name, out FileStat now) && before.Untouched(now);
     }
 
-    const uint LzfseResource = 12, LzfseInline = 11;
+    // decmpfs types: the data sits beside the header in the attribute, or in the resource fork.
+    const uint ZlibInline = 3, ZlibResource = 4, LzvnInline = 7, LzvnResource = 8, LzfseInline = 11, LzfseResource = 12;
+    // ZLIB's fork is an old-style resource file: a 256-byte header, the block list from 0x104, and this map at the end.
+    const int ZlibHeader = 0x100, ZlibBlocksAt = 0x104;
+    static ReadOnlySpan<byte> ZlibTrailer =>
+    [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0x00, 0x1C, 0x00, 0x32, 0x00, 0x00, 0x63, 0x6D, 0x70, 0x66, 0x00, 0x00, 0x00, 0x0A,
+        0x00, 0x01, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
     const int InlineLimit = 3802 - 16;
     const long MaxSize = int.MaxValue;
     const string DecmpfsName = "com.apple.decmpfs", ResourceForkName = "com.apple.ResourceFork";
@@ -263,10 +272,18 @@ static partial class Native
     /// <summary>
     /// Writes the decmpfs form of the original into the empty copy: a 16-byte header in com.apple.decmpfs and,
     /// unless the whole file fits beside the header, 64 KB blocks in the resource fork after a table of where
-    /// each starts. Returns false when the compressed form would not be smaller.
+    /// each starts. ZLIB keeps its own older fork layout: a start and a length per block, counted from 0x104.
+    /// Returns false when the compressed form would not be smaller.
     /// </summary>
-    static bool WriteCompressed(string path, string temp, long size)
+    static bool WriteCompressed(string path, string temp, long size, Algorithm method)
     {
+        bool zlib = method == Algorithm.Zlib;
+        (uint inline, uint resource) = method switch
+        {
+            Algorithm.Zlib => (ZlibInline, ZlibResource),
+            Algorithm.Lzvn => (LzvnInline, LzvnResource),
+            _ => (LzfseInline, LzfseResource),
+        };
         int blocks = (int)((size + ChunkSize - 1) / ChunkSize);
         var input = new byte[ChunkSize];
         var output = new byte[ChunkSize + 4096];
@@ -279,11 +296,11 @@ static partial class Native
         if (blocks == 1)
         {
             int n = from.ReadAtLeast(input, (int)size, throwOnEndOfStream: true);
-            int packed = Encode(input.AsSpan(0, n), output);
+            int packed = Encode(input.AsSpan(0, n), output, method);
             if (packed == 0 || packed >= size) return false;
             if (packed <= InlineLimit)
             {
-                BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), LzfseInline);
+                BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), inline);
                 SetAttribute(temp, DecmpfsName, [.. header, .. output.AsSpan(0, packed)]);
                 return true;
             }
@@ -291,7 +308,7 @@ static partial class Native
         }
 
         // The table holds one start per block and the end of the last; Mac's own byte order, little-endian on both chips.
-        var table = new byte[(blocks + 1) * 4];
+        var table = new byte[zlib ? ZlibBlocksAt + 4 + blocks * 8 : (blocks + 1) * 4];
         long at = table.Length;
         using (var fork = new FileStream(temp + "/..namedfork/rsrc", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1 << 16))
         {
@@ -301,30 +318,72 @@ static partial class Native
                 int want = (int)Math.Min(ChunkSize, size - (long)i * ChunkSize);
                 int n = from.ReadAtLeast(input, want, throwOnEndOfStream: true);
                 if (n != want) throw new IOException(L.N("dosya okunurken kısaldı"));
-                int packed = Encode(input.AsSpan(0, n), output);
+                int packed = Encode(input.AsSpan(0, n), output, method);
                 if (packed == 0) throw new IOException(L.N("sıkıştırma kütüphanesi bir bloğu yazamadı"));
-                BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(i * 4), (uint)at);
+                if (zlib)
+                {
+                    BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(ZlibBlocksAt + 4 + i * 8), (uint)(at - ZlibBlocksAt));
+                    BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(ZlibBlocksAt + 8 + i * 8), (uint)packed);
+                }
+                else BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(i * 4), (uint)at);
                 fork.Write(output, 0, packed);
                 at += packed;
                 if (at >= size) return false;
             }
-            BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(blocks * 4), (uint)at);
+            if (zlib)
+            {
+                // Big-endian, as resource files are; only the block list is little-endian.
+                fork.Write(ZlibTrailer);
+                BinaryPrimitives.WriteUInt32BigEndian(table, ZlibHeader);
+                BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(4), (uint)at);
+                BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(8), (uint)(at - ZlibHeader));
+                BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(12), (uint)ZlibTrailer.Length);
+                BinaryPrimitives.WriteUInt32BigEndian(table.AsSpan(ZlibHeader), (uint)(at - ZlibBlocksAt));
+                BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(ZlibBlocksAt), (uint)blocks);
+                at += ZlibTrailer.Length;
+            }
+            else BinaryPrimitives.WriteUInt32LittleEndian(table.AsSpan(blocks * 4), (uint)at);
             fork.Position = 0;
             fork.Write(table);
             fork.Flush(flushToDisk: true);
         }
         if (at + 16 >= size) return false;
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), LzfseResource);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4), resource);
         SetAttribute(temp, DecmpfsName, header);
         return true;
     }
 
     // A block LZFSE cannot shrink comes out as its own stored form, a few bytes longer: the output has room for that.
-    internal static unsafe int Encode(ReadOnlySpan<byte> input, byte[] output)
+    // ZLIB and LZVN have no stored form of their own: a block they cannot shrink is written as it is after one
+    // marker byte, 0xFF for ZLIB and 0x06 for LZVN. The kernel reads the result back before any file changes place.
+    internal static unsafe int Encode(ReadOnlySpan<byte> input, byte[] output, Algorithm method = Algorithm.Lzfse)
     {
+        if (method == Algorithm.Zlib)
+        {
+            int n = 0;
+            try
+            {
+                using var to = new MemoryStream(output, 0, output.Length, writable: true);
+                using (var z = new System.IO.Compression.ZLibStream(to,
+                    new System.IO.Compression.ZLibCompressionOptions { CompressionLevel = 5 }, leaveOpen: true)) z.Write(input);
+                n = (int)to.Position;
+            }
+            catch (NotSupportedException) { }
+            return n > 0 && n <= input.Length ? n : Stored(input, output, 0xFF);
+        }
+        int packed;
         fixed (byte* src = input)
         fixed (byte* dst = output)
-            return (int)compression_encode_buffer(dst, (nuint)output.Length, src, (nuint)input.Length, null, COMPRESSION_LZFSE);
+            packed = (int)compression_encode_buffer(dst, (nuint)output.Length, src, (nuint)input.Length, null,
+                method == Algorithm.Lzvn ? COMPRESSION_LZVN : COMPRESSION_LZFSE);
+        return method == Algorithm.Lzvn && (packed == 0 || packed > input.Length) ? Stored(input, output, 0x06) : packed;
+
+        static int Stored(ReadOnlySpan<byte> input, byte[] output, byte marker)
+        {
+            output[0] = marker;
+            input.CopyTo(output.AsSpan(1));
+            return input.Length + 1;
+        }
     }
 
     // ---------------------------------------------------------------- extended attributes and ACL
@@ -544,7 +603,7 @@ static partial class Native
     const int ACL_TYPE_EXTENDED = 0x100;
     const int AT_FDCWD = -2, AT_SYMLINK_NOFOLLOW = 0x20;
     const uint PROC_ALL_PIDS = 1, PROC_LISTPIDSPATH_EXCLUDE_EVTONLY = 0x2;
-    const int COMPRESSION_LZFSE = 0x801;
+    const int COMPRESSION_LZFSE = 0x801, COMPRESSION_LZVN = 0x900;
     const int O_EVTONLY = 0x8000, O_NOFOLLOW = 0x100, O_CLOEXEC = 0x1000000;
     const short EVFILT_VNODE = -4;
     const ushort EV_ADD = 0x1, EV_CLEAR = 0x20;

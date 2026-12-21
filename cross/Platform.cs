@@ -11,6 +11,8 @@ static class Platform
     public static (Algorithm Value, string Label)[] Algorithms =>
     [
         (Algorithm.Lzfse, L.T("LZFSE — macOS'un kendi yöntemi")),
+        (Algorithm.Zlib, L.T("ZLIB — LZFSE'ye yakın kazanç, daha yavaş")),
+        (Algorithm.Lzvn, L.T("LZVN — en hızlı, daha az kazanç")),
     ];
 
     public static string ScanIntro =>

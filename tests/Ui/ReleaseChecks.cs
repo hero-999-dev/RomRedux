@@ -202,10 +202,12 @@ static class ReleaseChecks
     internal static void ManagedMac()
     {
         History("/Example/Projects");
-        Check(GainEstimates.Methods.ToArray().SequenceEqual([Algorithm.Lzfse]), "LZFSE-only package");
-        var gains = GainEstimates.From([12]);
-        Check(gains.Valid(18) && !gains.Valid(11) && gains.For(Algorithm.Lzfse) == 12 && gains.For(Algorithm.Zstd) == null,
-            "Mac gain mapping");
+        Check(GainEstimates.Methods.ToArray().SequenceEqual([Algorithm.Lzfse, Algorithm.Zlib, Algorithm.Lzvn]), "three Mac methods");
+        var gains = GainEstimates.From([12, 11, 10]);
+        Check(gains.Valid(18) && !gains.Valid(11) && gains.For(Algorithm.Lzfse) == 12 && gains.For(Algorithm.Zlib) == 11 &&
+            gains.For(Algorithm.Lzvn) == 10 && gains.For(Algorithm.Zstd) == null, "Mac gain mapping");
+        var older = System.Text.Json.JsonSerializer.Deserialize<GainEstimates>("{\"Lzfse\":12}")!;
+        Check(!older.Valid(18) && older.For(Algorithm.Lzfse) == 12, "an LZFSE-only estimate from an older release is measured again");
         Check(typeof(Native).GetMethod("Encode", System.Reflection.BindingFlags.NonPublic |
             System.Reflection.BindingFlags.Static) != null, "Mac in-memory encoder");
         Console.WriteLine($"Mac managed release checks passed. {checks} checks.");
@@ -285,6 +287,29 @@ static class ReleaseChecks
             const long saved = 8 * (128 - 12) * 1024;
             Check(gains.For(Algorithm.Zstd) == saved && gains.For(Algorithm.Zlib) == saved,
                 "Btrfs rounds each extent independently");
+#if UNIX_TESTS && !MAC_TESTS
+            bool takesLevel = Native.LevelSupported;
+            try
+            {
+                Native.LevelSupported = true;
+                Native.ZstdLevel = 9;
+                Check(Native.ZstdLevel == 9 && gains.For(Algorithm.Zstd) == null && !gains.Valid(bytes.Length) &&
+                    gains.For(Algorithm.Zlib) == saved, "a ZSTD estimate from another level reads as missing");
+                var atNine = GainEstimates.From([5, 4, 3]);
+                Check(atNine.ZstdLevel == 9 && atNine.For(Algorithm.Zstd) == 5, "an estimate records its ZSTD level");
+                Native.LevelSupported = false;
+                Check(Native.ZstdLevel == Native.DefaultZstdLevel && atNine.For(Algorithm.Zstd) == null &&
+                    gains.For(Algorithm.Zstd) == saved, "a kernel without levels uses and estimates the default");
+                Native.LevelSupported = true;
+                Native.ZstdLevel = 99;
+                Check(Native.ZstdLevel == Native.DefaultZstdLevel, "an impossible level falls back to the default");
+            }
+            finally
+            {
+                Native.ZstdLevel = Native.DefaultZstdLevel;
+                Native.LevelSupported = takesLevel;
+            }
+#endif
             var tail = new byte[(128 + 4) * 1024];
             using var encoder = new GainEncoder();
             encoder.Include(tail, tail.Length, tail.Length, 1, CT);
