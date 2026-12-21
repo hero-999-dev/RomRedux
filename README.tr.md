@@ -8,7 +8,7 @@ programlarını alıştığın konumdan açmaya devam edebilirsin. Başlamadan �
 [Sekiz dilde çevrimdışı kılavuz](RomRedux-Guide.html) · [English](README.md)
 
 Bu depodaki kaynak kod **0.6.2** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
-Bazı özellikler o sürümde bulunmayabilir. Örnekleri denemek için HTML dosyasını kaydedip
+Örnekleri denemek için HTML dosyasını kaydedip
 tarayıcında aç.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
@@ -66,7 +66,7 @@ Bilinmesi gerekenler:
 Windows'ta `python tools/package_cross.py <klasör>` komutuyla dört paketi üretebilirsin.
 .NET 10 SDK ve [Mac imza aracı](TEST.md#mac-paketlerini-hazırlama) gerekir.
 
-| Yerel 0.6.2 paketi | Nerede çalışır |
+| 0.6.2 paketi | Nerede çalışır |
 |---|---|
 | `RomRedux-macOS-AppleSilicon-App.tar.gz` | M1 ve sonrası Mac'ler |
 | `RomRedux-macOS-Intel-App.tar.gz` | Intel Mac'ler |
@@ -75,12 +75,12 @@ Windows'ta `python tools/package_cross.py <klasör>` komutuyla dört paketi üre
 
 Her paketin içinde `OKU-BENI.txt` (Türkçe) ve `README.txt` (İngilizce) adım adım kurulumu anlatır. Kısaca:
 
-- **Mac (APFS).** `RomRedux.app`'i Uygulamalar'a taşı. Yerel 0.6.2 paketindeki ücretsiz ad hoc imza
+- **Mac (APFS).** `RomRedux.app`'i Uygulamalar'a taşı. 0.6.2 paketindeki ücretsiz ad hoc imza
   paket bütünlüğünü denetler. Apple Developer ID imzası ve noter onayı yok. macOS ilk açılışı engelleyebilir.
   İndirdiğin paketi resmî sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır. macOS uyarı verirse
   [Apple'ın açıklamasını](https://support.apple.com/tr-tr/102445) oku. Hasarlı veya zararlı olarak
   işaretlenen bir uygulamayı açma.
-- **Mac’te 0.6.1’den geçiş.** 0.6.2 yayımlandığında **Güncellemeye bak** düğmesini kullan.
+- **Mac’te 0.6.1’den geçiş.** **Güncellemeye bak** düğmesini kullan.
   Sorulduğunda resmî GitHub sayfasını açıp işlemcine uygun `-App.tar.gz` dosyasını indir. Devam
   eden işlemin bitmesini bekle ve RomRedux’u kapat. Finder’da eski uygulamayı ayrı bir klasöre taşı.
   Yeni uygulamayı bir bütün olarak kur. Klasörleri birleştirme ve yeni kopyayı doğrulayana kadar
@@ -97,8 +97,8 @@ yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak yeni
 Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
 19.12.2026'da pencere ve öz-test kontrolleri Apple Silicon ve Intel Mac (APFS) ile Ubuntu x64 ve ARM64
 (Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac'teki ilk “kullanımda” uyarısı
-ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. Bu Mac testleri yeni paket imzasından önce
-yapıldı. Güncellenmiş arşivlerin macOS üzerinde ilk açılış denemesi bekliyor.
+ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. 21.12.2026'da 0.6.2 kodu,
+üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux ARM64'te geçti.
 
 ## Hızlı başlangıç
 

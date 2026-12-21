@@ -7,8 +7,7 @@ Space changes** to see which folders have grown since their last compression.
 [Download the latest release](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
 [Offline guide in eight languages](RomRedux-Guide.html) · [Türkçe](README.tr.md)
 
-This source tree is **0.6.2**. The download link serves the latest published release, which
-may have fewer features. Save the HTML guide and open the file in a browser to try the examples.
+This source tree is **0.6.2**. The download link serves the latest published release. Save the HTML guide and open the file in a browser to try the examples.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See [macOS and Linux](MAC.md)
@@ -64,7 +63,7 @@ Good to know:
 Build the packages on Windows with `python tools/package_cross.py <folder>`. The build needs the
 .NET 10 SDK and the [pinned ad hoc signing tool](TEST.md#mac-paketlerini-hazırlama).
 
-| Local 0.6.2 package | Runs on |
+| 0.6.2 package | Runs on |
 |---|---|
 | `RomRedux-macOS-AppleSilicon-App.tar.gz` | M1 and later Macs |
 | `RomRedux-macOS-Intel-App.tar.gz` | Intel Macs |
@@ -73,12 +72,12 @@ Build the packages on Windows with `python tools/package_cross.py <folder>`. The
 
 In every package `README.txt` (English) and `OKU-BENI.txt` (Turkish) walk through the install. In short:
 
-- **Mac (APFS).** Move `RomRedux.app` to Applications. The local 0.6.2 build uses a free ad hoc
+- **Mac (APFS).** Move `RomRedux.app` to Applications. The 0.6.2 package uses a free ad hoc
   signature for bundle integrity. It has no Developer ID or notarization. macOS may still block
   the first launch. Verify your download against `SHA256SUMS.txt` on the official release page.
   Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS warns you.
   Do not open anything flagged as damaged or malicious.
-- **Moving from 0.6.1 on Mac.** Once 0.6.2 is released, choose **Check for updates** and open the
+- **Moving from 0.6.1 on Mac.** Choose **Check for updates** and open the
   official GitHub release when prompted. Pick the `-App.tar.gz` for your Mac. Finish any work,
   quit RomRedux and move the old app to a separate folder in Finder. Install the entire new app
   without merging folders. Keep the old copy until the new one works. Leave
@@ -97,7 +96,7 @@ Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/Ro
 On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel Mac VMs (APFS)
 and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The [test notes](MAC.md) explain
 the initial file-in-use warning on Intel and the retry and recovery tests on both systems.
-Those Mac runs predate the new bundle signatures. First launch of the updated archives on macOS is pending.
+On 2026-12-21 the 0.6.2 code, including all three Mac methods, passed on both Mac types and on Linux ARM64.
 
 ## Quick start
 
