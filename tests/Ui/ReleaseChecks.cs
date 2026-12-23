@@ -15,6 +15,74 @@ static class ReleaseChecks
         checks++;
     }
 
+    // Never the real entries: a folder and a registry key made for this check alone, and removed after it.
+    static void BackgroundStart()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "romredux-background-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string mac = Autostart.Plist("/Applications/A & B/RomRedux");
+            Check(System.Xml.Linq.XDocument.Parse(mac).Descendants("string").Select(s => s.Value)
+                .SequenceEqual(["io.github.hero-999-dev.romredux.background", "/Applications/A & B/RomRedux", Background.Argument]), "background LaunchAgent");
+            Check(Autostart.Desktop("/opt/My Games/RomRedux").Contains("\nExec=\"/opt/My Games/RomRedux\" --background\n"), "background autostart entry");
+            foreach (string bad in new[] { "relative", "/opt/a\"b", "/opt/a`b", "/opt/$HOME", "/opt/a\\b", "/opt/%f", "/opt/a\nb" })
+            {
+                bool refused = false;
+                try { Autostart.Desktop(bad); } catch (IOException) { refused = true; }
+                Check(refused, "unsafe background path");
+            }
+            string entry = Path.Combine(root, "autostart", "romredux.desktop");
+            Autostart.SetFile(entry, "/opt/RomRedux", true);
+            Check(File.Exists(entry), "background entry written");
+            Autostart.SetFile(entry, "/opt/RomRedux", false);
+            Autostart.SetFile(entry, "/opt/RomRedux", false);
+            Check(!File.Exists(entry), "background entry removed");
+
+            if (OperatingSystem.IsWindows())
+            {
+                const string exe = @"C:\A b\RomRedux.exe", approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+                string name = @"Software\RomRedux-Test-" + Guid.NewGuid().ToString("N");
+                try
+                {
+                    using var user = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+                    Check(!Autostart.InRegistry(user, exe), "background off by default");
+                    Autostart.SetRegistry(user, exe, true);
+                    using (var run = user.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                        Check(Autostart.InRegistry(user, exe) && !Autostart.InRegistry(user, @"C:\other.exe") &&
+                            (string?)run!.GetValue("RomRedux") == "\"C:\\A b\\RomRedux.exe\" --background", "background registered for this copy");
+                    using (var list = user.CreateSubKey(approved)) list.SetValue("RomRedux", new byte[] { 3, 0, 0, 0 });
+                    Check(!Autostart.InRegistry(user, exe), "turned off in Windows' own list");
+                    Autostart.SetRegistry(user, exe, true);
+                    Check(Autostart.InRegistry(user, exe), "turned on again");
+                    Autostart.SetRegistry(user, exe, false);
+                    Check(!Autostart.InRegistry(user, exe), "background unregistered");
+                }
+                finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, false); }
+            }
+
+            string profile = Path.Combine(root, "memory.json");
+            Check(!Background.Running(profile), "no background copy yet");
+            using (FileStream? first = Background.Claim(profile))
+                Check(first != null && Background.Running(profile) && Background.Claim(profile) == null, "one background copy only");
+            Check(!Background.Running(profile), "background copy gone");
+            using (var self = System.Diagnostics.Process.GetCurrentProcess())
+                Check(Background.OnItsWay(self, 0) && !Background.OnItsWay(self, 30000) && !Background.OnItsWay(null, 0), "one window for a double click");
+
+            bool wanted = true, others = true;
+            var check = new BackgroundCheck(Memory.Load(profile), null, () => wanted, () => others);
+            Check(check.Beat() && !check.Looking && check.Offers.Count == 0, "background copy gives way to a window");
+            wanted = false;
+            Check(!check.Beat(), "background copy ends with its setting");
+            Memory kept = Memory.Load(profile);
+            Check(!kept.StayOpen, "closing ends the program by default");
+            kept.StayOpen = true;
+            Check(kept.Save() && Memory.Load(profile).StayOpen, "staying open is remembered");
+            Check(new BackgroundCheck(kept, null, () => false, () => true).Beat(), "background copy stays without starting at sign-in");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     static void Cron()
     {
         const string exe = "/opt/Game's disk/RomRedux";
@@ -39,30 +107,53 @@ static class ReleaseChecks
         })
         {
             table = bad;
-            Check(Schedule.SetCron(true, exe, Execute) != null && Schedule.SetCron(false, exe, Execute) != null &&
+            Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Execute) != null && Schedule.SetCron(Schedule.Repeat.Off, exe, Execute) != null &&
                 writes == 0 && table == bad, "read failure never writes");
         }
         foreach (string unsafePath in new[] { "relative", "/opt/one\ntwo", "/opt/name%percent", "/opt/a\rb" })
-            Check(Schedule.SetCron(true, unsafePath, Execute) != null && writes == 0, "unsafe schedule path");
+            Check(Schedule.SetCron(Schedule.Repeat.Weekly, unsafePath, Execute) != null && writes == 0, "unsafe schedule path");
         table = new(0, existing, "");
-        Check(Schedule.SetCron(false, exe, Execute) == null && writes == 0, "marker alone is not ownership");
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, Execute) == null && writes == 0, "marker alone is not ownership");
         reads = 0;
-        Check(Schedule.SetCron(true, exe, Execute) == null && writes == 1 && reads == 3 &&
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Execute) == null && writes == 1 && reads == 3 &&
             table.Output == existing + line, "preserve exact original, quote executable, reread and verify");
-        Check(Schedule.SetCron(true, exe, Execute) == null && writes == 1, "enable is idempotent");
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Execute) == null && writes == 1, "enable is idempotent");
         table = new(0, line + existing + line, "");
-        Check(Schedule.SetCron(false, exe, Execute) == null && writes == 2 && table.Output == existing,
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, Execute) == null && writes == 2 && table.Output == existing,
             "only exact owned rows removed");
         table = missing;
-        Check(Schedule.SetCron(false, exe, Execute) == null && writes == 2, "absent table stays absent");
-        Check(Schedule.SetCron(true, exe, Execute) == null && writes == 3 && table.Output == line, "explicit absence");
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, Execute) == null && writes == 2, "absent table stays absent");
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Execute) == null && writes == 3 && table.Output == line, "explicit absence");
+        // Daily and weekly replace each other; a line of another copy stays whichever is chosen.
+        string daily = line.Replace("0 12 * * 0 ", "0 12 * * * ");
+        table = new(0, existing + line, "");
+        Check(Schedule.InCron(table.Output, exe) == Schedule.Repeat.Weekly && Schedule.InCron(existing, exe) == Schedule.Repeat.Off,
+            "weekly line read back");
+        Check(Schedule.SetCron(Schedule.Repeat.Daily, exe, Execute) == null && table.Output == existing + daily &&
+            Schedule.InCron(table.Output, exe) == Schedule.Repeat.Daily, "daily replaces weekly");
+        int before = writes;
+        Check(Schedule.SetCron(Schedule.Repeat.Daily, exe, Execute) == null && writes == before, "daily is idempotent");
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Execute) == null && table.Output == existing + line, "weekly replaces daily");
+        table = new(0, daily + existing + line, "");
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, Execute) == null && table.Output == existing, "off removes both");
+        foreach (var repeat in new[] { Schedule.Repeat.Weekly, Schedule.Repeat.Daily })
+        {
+            string plist = Schedule.Plist(repeat, "/Applications/A & B/RomRedux");
+            Check(Schedule.InPlist(plist) == repeat && System.Xml.Linq.XDocument.Parse(plist).Descendants("string")
+                .Any(s => s.Value == "/Applications/A & B/RomRedux"), "LaunchAgent " + repeat);
+            string[] task = Schedule.TaskArguments(repeat, @"C:\A b\RomRedux.exe", elevated: true);
+            Check(task.Contains(repeat == Schedule.Repeat.Daily ? "DAILY" : "WEEKLY") && task.Contains("SUN") == (repeat == Schedule.Repeat.Weekly) &&
+                task[^2..].SequenceEqual(["/RL", "HIGHEST"]) && task[4] == "\"C:\\A b\\RomRedux.exe\" --recompress", "task " + repeat);
+            Check(Schedule.InTask($"<CalendarTrigger><ScheduleBy{(repeat == Schedule.Repeat.Daily ? "Day" : "Week")}>") == repeat, "task read " + repeat);
+        }
+        table = new(0, line, "");
         reads = writes = 0;
-        Check(Schedule.SetCron(false, exe, input =>
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, input =>
             input == null && reads == 1 ? new(0, existing, "") : Execute(input)) != null &&
             writes == 0, "another editor changed the table");
-        Check(Schedule.SetCron(false, exe, input => input == null ? table : new(2, "", "disk full")) != null,
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, input => input == null ? table : new(2, "", "disk full")) != null,
             "write failure reported");
-        Check(Schedule.SetCron(false, exe, input => input == null ? table : new(0, "", "")) != null,
+        Check(Schedule.SetCron(Schedule.Repeat.Off, exe, input => input == null ? table : new(0, "", "")) != null,
             "read-back conflict reported");
     }
 
@@ -94,14 +185,14 @@ static class ReleaseChecks
         var read = Call(null);
         Check(read.Code == 1 && read.Output == Encoding.UTF8.GetString(bytes) && read.Error.Trim() == "read error",
             "stdout and stderr kept separate");
-        Check(Schedule.SetCron(true, exe, Call) != null && !File.Exists(mock + ".log"), "failed listing refused");
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Call) != null && !File.Exists(mock + ".log"), "failed listing refused");
         File.Delete(mock + ".fail");
         File.WriteAllBytes(table, [0xff, 0x0a]);
         bool invalid = false;
-        try { Schedule.SetCron(true, exe, Call); } catch (DecoderFallbackException) { invalid = true; }
+        try { Schedule.SetCron(Schedule.Repeat.Weekly, exe, Call); } catch (DecoderFallbackException) { invalid = true; }
         Check(invalid && !File.Exists(mock + ".log"), "invalid UTF-8 refused");
         File.WriteAllBytes(table, bytes);
-        Check(Schedule.SetCron(true, exe, Call) == null && Schedule.SetCron(false, exe, Call) == null &&
+        Check(Schedule.SetCron(Schedule.Repeat.Weekly, exe, Call) == null && Schedule.SetCron(Schedule.Repeat.Off, exe, Call) == null &&
             File.ReadAllBytes(table).SequenceEqual(bytes) && File.ReadAllLines(mock + ".log").Length == 2,
             "unchanged original bytes through the real process adapter");
     }
@@ -226,6 +317,7 @@ static class ReleaseChecks
         string Make(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
         string folder = Make("weekly"), child = Make("weekly/member");
         Cron();
+        BackgroundStart();
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");
         History(folder);
@@ -328,7 +420,7 @@ static class ReleaseChecks
         var c = new SelectionPreview();
         a.Remember(preview, "measure", false);
         b.Restore(folder, preview.Reading!);
-        var suggestion = new Suggestion { Path = folder, Logical = bytes.Length, Compressible = bytes.Length, Gains = gains };
+        var suggestion = new Suggestion { Path = folder, Logical = bytes.Length, OnDisk = bytes.Length, Compressible = bytes.Length, Gains = gains };
         c.Remember(suggestion);
         foreach (var algorithm in GainEstimates.Methods)
         {
@@ -339,6 +431,13 @@ static class ReleaseChecks
             {
                 view.Method = algorithm;
                 Check(view.Summary([folder, child], 2, false).Gain == $"≈ {Fmt.Bytes(expected)}", "selection " + algorithm);
+                // The method list shows every method's figure, whichever one is selected.
+                foreach (var each in GainEstimates.Methods)
+                {
+                    long saving = gains.For(each)!.Value;
+                    var (left, saved) = view.Estimate([folder, child], false, each);
+                    Check(saved.StartsWith($"≈ {Fmt.Bytes(saving)} (") && left.StartsWith("≈ "), "method list " + each);
+                }
             }
             Check(c.ScanRows().Single().Status == SelectionPreview.ScanStatus(expected), "transferred " + algorithm);
         }
@@ -346,6 +445,9 @@ static class ReleaseChecks
         suggestion.SelectMethod(method);
         c.Remember(suggestion);
         Check(suggestion.NeedsEstimate && !c.Summary([folder], 1, false).Gain.StartsWith('≈'), "legacy scan");
+        Check(c.Estimate([folder], false, method) == ("–", "–") && c.Estimate([folder], true, method).Saving == L.T("ölçülüyor…") &&
+            a.Estimate([folder, folder + "-unmeasured"], false, method) == ("–", "–") && a.Estimate([], true, method) == ("–", "–"),
+            "no partial figures in the method list");
         Check(before == Facts(sample) && !Packed(sample), "method changes did not write files");
 
         // Establish an explicit compression and restore a child. A scheduled

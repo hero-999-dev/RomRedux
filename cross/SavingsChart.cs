@@ -69,17 +69,16 @@ sealed class SavingsChart : Control
         foreach (long level in Data.Axis)
         {
             g.DrawLine(rule, new Point(left, Y(level)), new Point(right, Y(level)));
-            Label(Fmt.Bytes(level), left - 8, Y(level), 1);
         }
         g.DrawLine(zero, new Point(left, floor), new Point(right, floor));
-        double bar = Math.Min(28, Data.Spacing(width) * .64);
+        double bar = Data.BarWidth(width);
         Point[] positions = Enumerable.Range(0, Data.Points.Length).Select(i => new Point(X(i), Y(Data.Value(i)))).ToArray();
         if (Data.Bars)
         {
             for (int i = 0; i < positions.Length; i++)
             {
                 var point = positions[i];
-                if (Data.Value(i) != 0) g.DrawRectangle(Data.Value(i) > 0 ? Look.Gain : Look.Warn, null,
+                if (Data.Value(i) != 0) g.DrawRectangle(Data.Value(i) > 0 ? Look.Accent : Look.Gray, null,
                     new Rect(point.X - bar/2, Math.Min(point.Y, floor), bar, Math.Max(1, Math.Abs(point.Y - floor))), 2, 2);
             }
         }
@@ -112,7 +111,19 @@ sealed class SavingsChart : Control
             g.DrawLine(zero, new Point(point.X, Y(Data.High)), new Point(point.X, Y(Data.Low)));
             g.DrawEllipse(Look.Accent, null, point, 5, 5);
         }
-        if (Data.Points.Length == 1) Label(Savings.Day(Data.Points[0].From), (left+right)/2, height-13, .5);
+        // Inside the plot, above their own line and over the drawing, so the chart keeps its whole width.
+        foreach (long level in Data.Axis)
+        {
+            if (level == 0) continue;
+            var text = new FormattedText(Fmt.Bytes(level), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, 12, Look.Gray);
+            g.FillRectangle(Look.Soft, new Rect(left, Y(level) - text.Height - 2, text.Width + 4, text.Height));
+            g.DrawText(text, new Point(left, Y(level) - text.Height - 2));
+        }
+        double date = new FormattedText(Savings.Day(Data.Points[0].From), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            Typeface.Default, 12, Look.Gray).Width;
+        if (Data.DateEach(width, date))
+            for (int i = 0; i < positions.Length; i++) Label(Savings.Day(Data.Points[i].From), positions[i].X, height-13, .5);
+        else if (Data.Points.Length == 1) Label(Savings.Day(Data.Points[0].From), (left+right)/2, height-13, .5);
         else
         {
             Label(Savings.Day(Data.Points[0].From), left, height-13, 0);

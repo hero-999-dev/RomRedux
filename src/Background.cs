@@ -1,0 +1,288 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace RomRedux;
+
+/// <summary>
+/// The copy that sits beside the clock without a window. It only looks, by the same rules as an open window,
+/// and compresses nothing. The window is always a program of its own, with whatever rights the user gives it.
+/// </summary>
+internal static class Background
+{
+    internal const string Argument = "--background", ReviewArgument = "--review";
+
+    internal static string Option => L.T("Arka planda başlat");
+    internal static string Hint => L.T("Oturum açılınca RomRedux penceresiz başlar ve saatin yanında durur. “Boştayken öner” açıksa listedeki klasörleri kontrol eder, bir şey bulursa bildirir. Kendiliğinden sıkıştırmaz.");
+    internal static string OpenText => L.T("RomRedux’u aç");
+    internal static string QuitText => L.T("Çıkış");
+    internal static string StayOption => L.T("Kapatınca arka planda açık kal");
+    internal static string StayHint => L.T("Pencereyi X ile kapatınca RomRedux sağ altta, saatin yanındaki simgede açık kalır. Simgeye tıklayınca pencere açılır, sağ tıklayınca menüsü çıkar. Tamamen kapatmak için menüden “Çıkış”ı seç.");
+
+    /// <summary>True in a window opened from the notice, which goes straight to the question.</summary>
+    internal static bool Reviewing { get; set; }
+
+    static Process? opening;
+    static long openedAt;
+
+    /// <summary>
+    /// Opens the window from the icon. A window takes a moment to appear, and every further click until then would
+    /// open one more, so for half a minute the one on its way is waited for.
+    /// </summary>
+    internal static void OpenWindow(string? argument)
+    {
+        if (OnItsWay(opening, Environment.TickCount64 - openedAt)) return;
+        opening?.Dispose();
+        opening = Start(argument);
+        openedAt = Environment.TickCount64;
+    }
+
+    internal static bool OnItsWay(Process? started, long milliseconds) =>
+        started != null && milliseconds < 30000 && !started.HasExited;
+
+    static string LockOf(string profile) => profile + ".background";
+
+    /// <summary>Marks this process as the background copy until the result is closed, or null when there already is one.</summary>
+    internal static FileStream? Claim(string profile)
+    {
+        if (profile.Length == 0) return null;
+        // Another copy may be asking at this very moment whether there is one, which holds the file for an instant.
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(profile)!);
+                return new FileStream(LockOf(profile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 5) return null;
+                Thread.Sleep(50);
+            }
+        }
+    }
+
+    internal static bool Running(string profile)
+    {
+        try
+        {
+            using var probe = new FileStream(LockOf(profile), FileMode.Open, FileAccess.Read, FileShare.None);
+            return false;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException) { return false; }
+        catch (IOException) { return true; }
+    }
+
+    /// <summary>How many other copies of this program run, windows and scheduled runs alike.</summary>
+    internal static int Others()
+    {
+        Process[] all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "RomRedux"));
+        foreach (Process p in all) p.Dispose();
+        return all.Length - 1;
+    }
+
+    /// <summary>The started copy, or null when it could not start. The caller disposes it.</summary>
+    internal static Process? Start(string? argument)
+    {
+        try
+        {
+            var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            if (argument != null) info.ArgumentList.Add(argument);
+            return Process.Start(info);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { return null; }
+    }
+
+#if !MAC && !LINUX
+    /// <summary>
+    /// Starts the background copy. From a window with administrator rights the desktop is asked to do it, so the copy gets
+    /// the user's own rights. Where the desktop does not answer, the next sign-in starts it.
+    /// </summary>
+    internal static void StartCopy(bool elevated)
+    {
+        if (!elevated) { Start(Argument)?.Dispose(); return; }
+        try
+        {
+            dynamic windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))!)!; // ShellWindows
+            object place = 0, none = Type.Missing;
+            int handle;
+            dynamic? desktop = windows.FindWindowSW(ref place, ref none, 8, out handle, 1); // SWC_DESKTOP, SWFO_NEEDDISPATCH
+            desktop?.Document.Application.ShellExecute(Environment.ProcessPath!, Argument, "", "open", 0);
+        }
+        catch (Exception e) when (e is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidCastException or ArgumentException) { }
+    }
+#endif
+}
+
+/// <summary>Whether the background copy starts when the user signs in. It never gets administrator rights.</summary>
+internal static class Autostart
+{
+    const string Label = "io.github.hero-999-dev.romredux.background";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    const string ValueName = "RomRedux";
+
+    /// <summary>Under sudo the setting would land in the administrator's session instead of the user's.</summary>
+    internal static bool Available =>
+#if MAC || LINUX
+        !Unix.Root;
+#else
+        true;
+#endif
+
+    static string File
+    {
+        get
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (OperatingSystem.IsMacOS()) return Path.Combine(home, "Library", "LaunchAgents", Label + ".plist");
+            string? config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            return Path.Combine(Path.IsPathFullyQualified(config ?? "") ? config! : Path.Combine(home, ".config"), "autostart", "romredux.desktop");
+        }
+    }
+
+    internal static bool Current()
+    {
+        try
+        {
+            string exe = Environment.ProcessPath!;
+            if (OperatingSystem.IsWindows()) return InRegistry(Registry.CurrentUser, exe);
+            return System.IO.File.Exists(File) && System.IO.File.ReadAllText(File) == Entry(exe);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
+    /// <summary>Null when it worked, otherwise why not.</summary>
+    internal static string? Set(bool on)
+    {
+        try
+        {
+            string exe = Environment.ProcessPath!;
+            if (OperatingSystem.IsWindows()) SetRegistry(Registry.CurrentUser, exe, on);
+            else SetFile(File, exe, on);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return e.Message; }
+    }
+
+    static string Entry(string exe) => OperatingSystem.IsMacOS() ? Plist(exe) : Desktop(exe);
+
+    internal static void SetFile(string file, string exe, bool on)
+    {
+        if (!on)
+        {
+            if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
+            return;
+        }
+        string entry = Entry(exe);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        System.IO.File.WriteAllText(file, entry);
+    }
+
+    static string Command(string exe) => $"\"{exe}\" {Background.Argument}";
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static bool InRegistry(RegistryKey user, string exe)
+    {
+        using RegistryKey? run = user.OpenSubKey(RunKey);
+        if (!Command(exe).Equals(run?.GetValue(ValueName) as string, StringComparison.OrdinalIgnoreCase)) return false;
+        // Turned off in Windows' own list of startup apps, the entry stays and an odd first byte says so.
+        using RegistryKey? approved = user.OpenSubKey(ApprovedKey);
+        return approved?.GetValue(ValueName) is not byte[] { Length: > 0 } state || (state[0] & 1) == 0;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static void SetRegistry(RegistryKey user, string exe, bool on)
+    {
+        using RegistryKey run = user.CreateSubKey(RunKey);
+        if (on) run.SetValue(ValueName, Command(exe));
+        else run.DeleteValue(ValueName, throwOnMissingValue: false);
+        using RegistryKey? approved = user.OpenSubKey(ApprovedKey, writable: true);
+        approved?.DeleteValue(ValueName, throwOnMissingValue: false);
+    }
+
+    internal static string Plist(string exe) => $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>Label</key><string>{Label}</string>
+          <key>ProgramArguments</key><array><string>{System.Security.SecurityElement.Escape(exe)}</string><string>{Background.Argument}</string></array>
+          <key>RunAtLoad</key><true/>
+        </dict>
+        </plist>
+        """;
+
+    // Exec has two layers of escaping. A path that would need them is refused instead of being guessed at.
+    internal static string Desktop(string exe) => exe.StartsWith('/') && !exe.Any(c => char.IsControl(c) || "\"`$\\%".Contains(c))
+        ? $"[Desktop Entry]\nType=Application\nName=RomRedux\nExec=\"{exe}\" {Background.Argument}\nTerminal=false\n"
+        : throw new IOException("autostart: invalid executable path");
+}
+
+/// <summary>What the background copy does at every beat of its clock. All of it runs on the thread of that clock.</summary>
+internal sealed class BackgroundCheck
+{
+    readonly string profile;
+    readonly IdleSavings idle;
+    readonly Func<bool> wanted, others;
+    readonly (DateTime, long) image = Stamp(Environment.ProcessPath!);
+    (DateTime, long) read;
+    Memory memory;
+
+    internal BackgroundCheck(Memory memory, IdleSavings? idle = null, Func<bool>? wanted = null, Func<bool>? others = null)
+    {
+        this.memory = memory;
+        profile = memory.ProfileFile;
+        read = Stamp(profile);
+        this.idle = idle ?? new IdleSavings();
+        this.wanted = wanted ?? Autostart.Current;
+        this.others = others ?? (() => Background.Others() > 0);
+    }
+
+    internal event Action? Found;
+    internal IReadOnlyList<IdleOffer> Offers => idle.Offers;
+    internal string Notice => idle.Notice;
+
+    static (DateTime, long) Stamp(string file)
+    {
+        try { var f = new FileInfo(file); return f.Exists ? (f.LastWriteTimeUtc, f.Length) : default; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return default; }
+    }
+
+    internal bool Looking => idle.Checking;
+    internal void Stop() => idle.Reset();
+
+    /// <summary>False when this copy has to end: both settings that keep it were turned off, or an update put another program in its place.</summary>
+    internal bool Beat()
+    {
+        if (!wanted() && !memory.StayOpen || Stamp(Environment.ProcessPath!) != image)
+        {
+            idle.Reset();
+            return false;
+        }
+        // A window or a scheduled run goes first; the memory file is theirs meanwhile.
+        if (others())
+        {
+            idle.Cancel();
+            return true;
+        }
+        if (idle.Checking) return true;
+        var now = Stamp(profile);
+        if (now != read)
+        {
+            read = now;
+            memory = Memory.Load(profile);
+            L.Use(memory.Language);
+            idle.Reset();
+        }
+        _ = Check();
+        return true;
+    }
+
+    async Task Check()
+    {
+        if (!await idle.CheckAsync(memory, () => !others(), _ => { })) return;
+        read = Stamp(profile); // a first reading may just have been written by this check itself
+        if (idle.Offers.Count > 0) Found?.Invoke();
+    }
+}

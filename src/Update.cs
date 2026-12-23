@@ -21,6 +21,9 @@ sealed record Release(Version Version, string Tag, string Page, string? Asset, s
 static class Updater
 {
     public const string Repo = "hero-999-dev/RomRedux";
+    /// <summary>Where the window's support link leads.</summary>
+    public const string SupportPage = "https://buymeacoffee.com/hero999";
+
     public static string ReleasesPage => $"https://github.com/{Repo}/releases/latest";
     const string OldSuffix = ".old";
     public static bool CheckOnStartup => !JustUpdated &&
@@ -464,7 +467,7 @@ static class Updater
             confirmation = null;
             _ = Task.Run(async () =>
             {
-                WaitForPrevious(previousPid, false);
+                WaitForPrevious(previousPid);
                 await SelfWork;
                 CompletePending();
             });
@@ -482,15 +485,12 @@ static class Updater
     /// <summary>What the app does to a freshly unpacked exe before it takes the old one's place (Windows: LZX).</summary>
     public static Action<string>? Prepare { get; set; }
 
-    /// <summary>
-    /// Starts a new copy, which waits for this one to close: the updated one ("--after-update"), or the same one
-    /// again after a change that needs a new start, such as the language ("--restart").
-    /// </summary>
-    public static void Restart(bool updated = true)
+    /// <summary>Starts the updated copy, which waits for this one to close.</summary>
+    public static void Restart()
     {
         string exe = Environment.ProcessPath!;
         string pid = Environment.ProcessId.ToString();
-        string flag = updated ? "--after-update" : "--restart";
+        const string flag = "--after-update";
         if (OperatingSystem.IsMacOS() && Place() is { } place)
             Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-n", place.Root, "--args", flag, pid } });
         else
@@ -504,22 +504,20 @@ static class Updater
     public static string[] AfterStart(string[] args)
     {
         int at = Array.IndexOf(args, "--after-update");
-        bool updated = at >= 0;
-        if (!updated) at = Array.IndexOf(args, "--restart");
         if (at < 0 || at + 1 >= args.Length || !int.TryParse(args[at + 1], out previousPid)) return args;
-        JustUpdated = updated;
+        JustUpdated = true;
         int skip = 2;
-        if (updated && at + 3 < args.Length && args[at + 2] == "--confirm" &&
+        if (at + 3 < args.Length && args[at + 2] == "--confirm" &&
             Guid.TryParseExact(args[at + 3], "N", out _))
         {
             confirmation = args[at + 3];
             skip = 4;
         }
-        else WaitForPrevious(previousPid, updated);
+        else WaitForPrevious(previousPid);
         return args.Where((_, i) => i < at || i >= at + skip).ToArray();
     }
 
-    static void WaitForPrevious(int pid, bool updated)
+    static void WaitForPrevious(int pid)
     {
         try
         {
@@ -529,7 +527,7 @@ static class Updater
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { return; }
         // Never sweep unrelated files by suffix, even inside a portable installation.
-        if (updated && OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe)
+        if (OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe)
         {
             string backup = exe + OldSuffix;
             try

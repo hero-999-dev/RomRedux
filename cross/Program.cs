@@ -33,7 +33,14 @@ static class Program
         }
         if (args.Length >= 1 && args[0] == "--selftest")
             return SelfTest.Run(args.Length >= 2 ? args[1] : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "romredux-selftest"));
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        Memory? unseen = args.Length >= 1 && args[0] == Background.Argument ? Memory.Load(null) : null;
+        using FileStream? only = unseen == null ? null : Background.Claim(unseen.ProfileFile);
+        if (unseen != null && only == null) return 0;
+        App.Unseen = unseen;
+        Background.Reviewing = args.Contains(Background.ReviewArgument);
+        AppBuilder app = BuildAvaloniaApp();
+        if (unseen != null) app = app.With(new MacOSPlatformOptions { ShowInDock = false });
+        app.StartWithClassicDesktopLifetime(args);
         return 0;
     }
 
@@ -53,13 +60,20 @@ static class Program
 
 sealed class App : Application
 {
+    /// <summary>The memory of the copy that runs without a window, or null when a window is to open.</summary>
+    internal static Memory? Unseen;
+    Tray? tray;
+
     public override void Initialize()
     {
         // Compact, and the text size of the Windows window: Fluent's own sizes are made for touch.
         Styles.Add(new FluentTheme { DensityStyle = DensityStyle.Compact });
         Styles.Add(Set<Window>(TemplatedControl.FontSizeProperty, 13.0));
-        Styles.Add(Set<Button>(Layoutable.MinHeightProperty, 26.0));
-        Styles.Add(Set<ComboBox>(Layoutable.MinHeightProperty, 26.0));
+        Styles.Add(Set<Button>(Layoutable.MinHeightProperty, 30.0));
+        Styles.Add(Set<ComboBox>(Layoutable.MinHeightProperty, 30.0));
+        Styles.Add(Set<ComboBox>(TemplatedControl.CornerRadiusProperty, new CornerRadius(6)));
+        Styles.Add(Set<ComboBox>(TemplatedControl.BackgroundProperty, Look.Surface));
+        Styles.Add(Set<ComboBox>(TemplatedControl.BorderBrushProperty, Look.Line));
         Styles.Add(Set<TabItem>(Layoutable.MinHeightProperty, 30.0));
         Styles.Add(Set<TabItem>(TemplatedControl.PaddingProperty, new Thickness(12, 2)));
         RequestedThemeVariant = Look.Variant(Memory.Load(null).Theme);
@@ -77,7 +91,15 @@ sealed class App : Application
     {
         Look.Apply(ActualThemeVariant);
         ActualThemeVariantChanged += (_, _) => Look.Apply(ActualThemeVariant);
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new MainWindow();
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            if (Unseen == null) desktop.MainWindow = new MainWindow();
+            else
+            {
+                L.Use(Unseen.Language);
+                tray = new Tray(this, desktop, new BackgroundCheck(Unseen));
+            }
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

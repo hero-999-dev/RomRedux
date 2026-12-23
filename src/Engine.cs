@@ -68,6 +68,12 @@ public sealed class TargetResult
         EstimatedGain = gains?.Default;
     }
     public bool Unavailable;
+
+    /// <summary>
+    /// A compression that found nothing there, as on a drive that is not plugged in. It gets no history line:
+    /// that would pass for the latest compression, and the folder's return would look like lost savings.
+    /// </summary>
+    public bool Missed(bool compress) => compress && Unavailable && Files == 0 && Changed == 0 && Failed == 0;
     public bool ReusedEstimate { get; internal set; }
     public string? TargetKey { get; internal set; }
     internal NodeId? RestoredObject;
@@ -170,9 +176,33 @@ public sealed class Engine
     readonly ManualResetEventSlim go = new(true);
     readonly Stopwatch pausedFor = new();
     readonly object pauseLock = new();
-    bool inRun;
+    volatile bool inRun;
+    Stopwatch? running;
 
     public bool Paused => !go.IsSet;
+
+    /// <summary>Whether Pause would do something now: files are being changed, or a measurement is reading.</summary>
+    public bool CanPause => inRun;
+
+    void BeginPausable(Stopwatch clock)
+    {
+        lock (pauseLock)
+        {
+            inRun = true;
+            running = clock;
+            clock.Restart();
+        }
+    }
+
+    void EndPausable()
+    {
+        lock (pauseLock)
+        {
+            inRun = false;
+            pausedFor.Stop();
+            go.Set();
+        }
+    }
 
     /// <summary>How long the run stood paused, to leave out of its duration.</summary>
     public TimeSpan PausedTime => pausedFor.Elapsed;
@@ -183,7 +213,7 @@ public sealed class Engine
         {
             if (!go.IsSet || !inRun) return;
             go.Reset();
-            Work.Stop();
+            running!.Stop();
             pausedFor.Start();
         }
     }
@@ -194,7 +224,7 @@ public sealed class Engine
         {
             if (go.IsSet) return;
             pausedFor.Stop();
-            if (inRun) Work.Start();
+            if (inRun) running!.Start();
             go.Set();
         }
     }
@@ -271,13 +301,20 @@ public sealed class Engine
 
     /// <summary>One read-only pass for the selection. Unlike the full-drive scan, small targets count too.</summary>
     public List<TargetResult> Preview(IReadOnlyList<string> targets, CancellationToken ct) =>
-        Scan(targets, ct, collect: false, preview: true).Results;
+        ReadForPreview(targets, ct, null);
 
     // Only the selection preview may reuse a gain estimate. Measure (including
     // the weekly worker), Compress and Decompress always use a fresh inventory.
     internal List<TargetResult> PreviewSelection(IReadOnlyList<string> targets, CancellationToken ct,
         IReadOnlyDictionary<string, Measurement> previous) =>
-        Scan(targets, ct, collect: false, preview: true, previous: previous).Results;
+        ReadForPreview(targets, ct, previous);
+
+    // The one reading that can be paused: the user started it and is watching it.
+    List<TargetResult> ReadForPreview(IReadOnlyList<string> targets, CancellationToken ct, IReadOnlyDictionary<string, Measurement>? previous)
+    {
+        try { return Scan(targets, ct, collect: false, preview: true, previous: previous).Results; }
+        finally { EndPausable(); }
+    }
 
     public List<TargetResult> Compress(IReadOnlyList<string> targets, Algorithm algorithm, CancellationToken ct) =>
         CompressCore(targets, algorithm, ct, null, null);
@@ -450,7 +487,7 @@ public sealed class Engine
             Working = false;
             try
             {
-                var samples = results.Select(_ => new GainSample(protection)).ToArray();
+                var samples = results.Select(_ => new GainSample(protection, go)).ToArray();
                 foreach (Item i in items)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -512,52 +549,36 @@ public sealed class Engine
         TotalTargets = roots.Count;
         var options = new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = ct };
         var scanned = new ConcurrentBag<(Suggestion Folder, GainSample Sample)>();
-        Parallel.ForEach(roots, options, root =>
+        // The threads share folders, not whole roots: one large root would otherwise keep a single thread busy
+        // while the others wait. Last in, first out, so roots are finished one after another.
+        using var work = new BlockingCollection<(Candidate Root, string Dir)>(new ConcurrentStack<(Candidate, string)>());
+        int unfinished = roots.Count;
+        foreach (string root in roots) work.Add((new Candidate(root, new(protection, go)), root), ct);
+        if (unfinished == 0) work.CompleteAdding();
+        DateTime recent = DateTime.UtcNow.AddDays(-RecentDays);
+        Parallel.For(0, threads, options, _ =>
         {
-            var folder = new Suggestion { Path = root };
-            var sample = new GainSample(protection);
-            DateTime recent = DateTime.UtcNow.AddDays(-RecentDays);
-            var stack = new Stack<string>();
-            stack.Push(root);
-            while (stack.Count > 0)
+            foreach (var (root, dir) in work.GetConsumingEnumerable(ct))
             {
-                ct.ThrowIfCancellationRequested();
-                string dir = stack.Pop();
-                if (protection.Denies(dir)) continue;
-                CurrentFile = dir;
                 try
                 {
-                    var info = new DirectoryInfo(dir);
-                    foreach (FileInfo f in info.EnumerateFiles("*", Flat))
+                    foreach (string below in Look(root, dir, recent, ct))
                     {
-                        ct.ThrowIfCancellationRequested();
-                        if (protection.ByName(f.FullName)) continue;
-                        long length;
-                        try { length = f.Length; }
-                        catch (IOException) { continue; }
-                        var (onDisk, compressed, blocked) = Native.Inspect(f.FullName, length, out var version);
-                        if (protection.ByFileId(version.Id)) continue;
-                        folder.Files++;
-                        folder.Logical += length;
-                        folder.OnDisk += onDisk;
-                        if (f.LastWriteTimeUtc > recent) folder.RecentBytes += length;
-                        Interlocked.Increment(ref ScannedFiles);
-                        Interlocked.Add(ref ScannedBytes, length);
-                        // A blocked file is not even read: on a Mac it may live in iCloud and reading would download it.
-                        if (blocked || !Worth(f.FullName, length, compressed)) continue;
-                        folder.Compressible += length;
-
-                        sample.Add(f.FullName, length);
-                    }
-                    foreach (DirectoryInfo d in info.EnumerateDirectories("*", Flat))
-                    {
-                        if (!protection.ByName(d.FullName)) stack.Push(d.FullName);
+                        Interlocked.Increment(ref root.Open);
+                        work.Add((root, below), ct);
                     }
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                finally
+                {
+                    // Also after a failure, or the other threads would wait for this folder for ever.
+                    if (Interlocked.Decrement(ref root.Open) == 0)
+                    {
+                        if (root.Folder.Compressible >= MinGain) scanned.Add((root.Folder, root.Sample));
+                        Interlocked.Increment(ref FinishedTargets);
+                        if (Interlocked.Decrement(ref unfinished) == 0) work.CompleteAdding();
+                    }
+                }
             }
-            if (folder.Compressible >= MinGain) scanned.Add((folder, sample));
-            Interlocked.Increment(ref FinishedTargets);
         });
 
         TotalTargets = scanned.Count;
@@ -578,6 +599,75 @@ public sealed class Engine
         return worthIt.OrderByDescending(s => s.EstimatedGain).ToList();
     }
 
+    sealed class Candidate(string path, GainSample sample)
+    {
+        public readonly Suggestion Folder = new() { Path = path };
+        public readonly GainSample Sample = sample;
+        public int Open = 1;
+    }
+
+    // Counts one folder's files into its root and returns the folders below it.
+    List<string> Look(Candidate root, string dir, DateTime recent, CancellationToken ct)
+    {
+        var below = new List<string>();
+        ct.ThrowIfCancellationRequested();
+        if (dir == root.Folder.Path ? protection.Denies(dir) : protection.DeniesBelow(dir)) return below;
+        CurrentFile = dir;
+        int files = 0;
+        long logical = 0, disk = 0, changed = 0;
+        var worth = new List<(string Path, long Length)>();
+        try
+        {
+            var info = new DirectoryInfo(dir);
+            foreach (FileInfo f in info.EnumerateFiles("*", Flat))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (protection.ByName(f.FullName)) continue;
+                long length;
+                try { length = f.Length; }
+                catch (IOException) { continue; }
+                long onDisk = length;
+                if (!ListingIsEnough(f, length))
+                {
+                    (onDisk, bool compressed, bool blocked) = Native.Inspect(f.FullName, length, out var version);
+                    if (protection.ByFileId(version.Id)) continue;
+                    // A blocked file is not even read: on a Mac it may live in iCloud and reading would download it.
+                    if (!blocked && Worth(f.FullName, length, compressed)) worth.Add((f.FullName, length));
+                }
+                files++;
+                logical += length;
+                disk += onDisk;
+                if (f.LastWriteTimeUtc > recent) changed += length;
+                Interlocked.Increment(ref ScannedFiles);
+                Interlocked.Add(ref ScannedBytes, length);
+            }
+            foreach (DirectoryInfo d in info.EnumerateDirectories("*", Flat))
+            {
+                if (!protection.ByName(d.FullName)) below.Add(d.FullName);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        lock (root)
+        {
+            root.Folder.Files += files;
+            root.Folder.Logical += logical;
+            root.Folder.OnDisk += disk;
+            root.Folder.RecentBytes += changed;
+            foreach (var (path, length) in worth)
+            {
+                root.Folder.Compressible += length;
+                root.Sample.Add(path, length);
+            }
+        }
+        return below;
+    }
+
+    // Opening a file is what costs time on Windows. One that is never compressed is counted from the folder
+    // listing alone, unless the listing says that NTFS itself stores it smaller.
+    static bool ListingIsEnough(FileInfo file, long length) => OperatingSystem.IsWindows() &&
+        !Worth(file.FullName, length, compressed: false) &&
+        (file.Attributes & (FileAttributes.Compressed | FileAttributes.SparseFile)) == 0;
+
     static bool Media(string path, long length)
     {
         string extension = Path.GetExtension(path);
@@ -591,7 +681,7 @@ public sealed class Engine
     // Both ways of adding a target use the same size-weighted sample, bounded independently of folder size.
     // One entry more than the sample is kept: its key is the threshold that tells how likely
     // each kept file was to be drawn, so a file that is always drawn is not counted like a rare one.
-    sealed class GainSample(Protection protection)
+    sealed class GainSample(Protection protection, ManualResetEventSlim go)
     {
         readonly PriorityQueue<(string Path, long Length), double> files = new();
         long eligible;
@@ -608,7 +698,7 @@ public sealed class Engine
         {
             if (eligible == 0) return GainEstimates.From(new long[GainEstimates.Methods.Length]);
             return SampleGains(Weighted(files.UnorderedItems.Select(s => (s.Element.Path, s.Element.Length, s.Priority)).ToList()),
-                eligible, ct, protection);
+                eligible, ct, protection, go);
         }
     }
 
@@ -640,14 +730,14 @@ public sealed class Engine
         (int)Math.Clamp(Math.Min(Math.Round(share * SampleCount), length / SampleBytes), 1, MaxPieces);
 
     static GainEstimates? SampleGains(List<(string Path, long Length, double Weight)> samples, long eligible,
-        CancellationToken ct, Protection protection)
+        CancellationToken ct, Protection protection, ManualResetEventSlim go)
     {
         var buffer = new byte[SampleBytes];
         using var encoder = new GainEncoder();
         double all = samples.Sum(s => s.Weight);
         foreach (var (path, length, weight) in samples)
         {
-            ct.ThrowIfCancellationRequested();
+            go.Wait(ct);
             try
             {
                 if (protection.Denies(path) || Native.Probe(path, length).Blocked) continue;
@@ -671,14 +761,14 @@ public sealed class Engine
         return encoder.Finish(eligible);
     }
 
-    void StartReading(int targets)
+    void StartReading(int targets, bool pausable = false)
     {
         Working = EstimatingBatch = false;
         ScannedBytes = PriorFiles = 0;
         ScannedFiles = FinishedTargets = 0;
         TotalTargets = targets;
         CurrentFile = "";
-        ReadingTime.Restart();
+        if (pausable) BeginPausable(ReadingTime); else ReadingTime.Restart();
     }
 
     (List<TargetResult> Results, List<Item> Items) Scan(IReadOnlyList<string> targets, CancellationToken ct,
@@ -689,14 +779,16 @@ public sealed class Engine
     {
         bool strict = watching != null || repeating != null;
         var enumeration = strict ? CheckedFlat : Flat;
-        StartReading(targets.Count);
+        // The checks nobody waits for stay on one thread.
+        var side = new ParallelOptions { MaxDegreeOfParallelism = strict ? 1 : threads, CancellationToken = ct };
+        StartReading(targets.Count, preview);
         if (previous != null && targets.All(t => previous.TryGetValue(t, out var item) && item.Valid(DateTime.UtcNow)))
             PriorFiles = targets.Sum(t => (long)previous[t].Files);
         var results = new List<TargetResult>();
         var items = new List<Item>();
         for (int t = 0; t < targets.Count; t++)
         {
-            ct.ThrowIfCancellationRequested();
+            go.Wait(ct);
             Phase = L.N("Taranıyor");
             FinishedTargets = t;
             CurrentFile = targets[t];
@@ -728,21 +820,25 @@ public sealed class Engine
                 r.Unavailable = true;
                 continue;
             }
-            GainSample? sample = preview ? new(protection) : null;
+            GainSample? sample = preview ? new(protection, go) : null;
             using var scan = previous != null || strict ? new MeasurementScan(r.Path) : null;
-            void Include(FileInfo file)
+            void Include(FileInfo file, Reading? reading)
             {
                 ct.ThrowIfCancellationRequested();
-                if (!protection.ByName(file.FullName)) Add(file, t, r, collect ? items : null, sample, scan, veto, settled);
+                Add(file, reading, t, r, collect ? items : null, sample, scan, veto, settled);
             }
             var stack = new Stack<string>();
-            if ((attributes & FileAttributes.Directory) == 0) Include(new FileInfo(r.Path));
+            if ((attributes & FileAttributes.Directory) == 0)
+            {
+                var single = new FileInfo(r.Path);
+                if (!protection.ByName(single.FullName)) Include(single, Read(single));
+            }
             else stack.Push(r.Path);
             while (stack.Count > 0)
             {
-                ct.ThrowIfCancellationRequested();
+                go.Wait(ct);
                 string dir = stack.Pop();
-                if (protection.Denies(dir, restored: veto))
+                if (dir == r.Path ? protection.Denies(dir, restored: veto) : protection.DeniesBelow(dir, veto))
                 {
                     if (dir == r.Path) r.Unavailable = true;
                     continue;
@@ -751,7 +847,20 @@ public sealed class Engine
                 try
                 {
                     var info = new DirectoryInfo(dir);
-                    foreach (FileInfo f in info.EnumerateFiles("*", enumeration)) Include(f);
+                    foreach (FileInfo[] part in info.EnumerateFiles("*", enumeration).Where(f => !protection.ByName(f.FullName)).Chunk(512))
+                    {
+                        // Asking Windows about a file is slow and may go side by side. Counting keeps the folder's
+                        // own order: the fingerprint of a measurement depends on it.
+                        var readings = new Reading?[part.Length];
+                        void Ask(int i)
+                        {
+                            go.Wait(ct);
+                            readings[i] = Read(part[i]);
+                        }
+                        if (part.Length < 8) for (int i = 0; i < part.Length; i++) Ask(i);
+                        else Parallel.For(0, part.Length, side, Ask);
+                        for (int i = 0; i < part.Length; i++) Include(part[i], readings[i]);
+                    }
                     foreach (DirectoryInfo d in info.EnumerateDirectories("*", enumeration))
                     {
                         ct.ThrowIfCancellationRequested();
@@ -789,17 +898,26 @@ public sealed class Engine
         return (results, items);
     }
 
-    void Add(FileInfo file, int target, TargetResult r, List<Item>? items, GainSample? sample, MeasurementScan? scan,
-        Func<NodeId, bool>? restored, Func<FileVersion, bool>? settled = null)
+    readonly record struct Reading(long Length, long OnDisk, bool Compressed, bool Blocked, FileVersion Version, bool Reliable);
+
+    static Reading? Read(FileInfo file)
     {
         long length;
         try { length = file.Length; }
-        catch (IOException)
+        catch (IOException) { return null; }
+        var (onDisk, compressed, blocked) = Native.InspectMeasured(file.FullName, length, out var version, out bool reliable);
+        return new(length, onDisk, compressed, blocked, version, reliable);
+    }
+
+    void Add(FileInfo file, Reading? reading, int target, TargetResult r, List<Item>? items, GainSample? sample, MeasurementScan? scan,
+        Func<NodeId, bool>? restored, Func<FileVersion, bool>? settled = null)
+    {
+        if (reading == null)
         {
             if (scan != null) scan.Complete = false;
             return;
         }
-        var (onDisk, compressed, blocked) = Native.InspectMeasured(file.FullName, length, out var version, out bool reliable);
+        var (length, onDisk, compressed, blocked, version, reliable) = reading.Value;
         if (protection.ByFileId(version.Id) || restored?.Invoke(version.Id) == true) return;
         if (scan != null && !reliable) scan.Complete = false;
         bool eligible = !blocked && Worth(file.FullName, length, compressed) && settled?.Invoke(version) != true;
@@ -828,12 +946,8 @@ public sealed class Engine
         TotalBytes = work.Sum(i => i.Length);
         TotalFiles = work.Count;
         Phase = phase;
-        lock (pauseLock)
-        {
-            inRun = true;
-            Work.Restart();
-            Working = true;
-        }
+        BeginPausable(Work);
+        Working = true;
 
         // Where the system cannot tell a file's own new size (Linux), the gain is what the disks gained.
         var comparer = StringComparer.FromComparison(Native.PathComparison);
@@ -895,12 +1009,7 @@ public sealed class Engine
         finally
         {
             try { me.PriorityClass = before; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            lock (pauseLock)
-            {
-                inRun = false;
-                pausedFor.Stop();
-                go.Set();
-            }
+            EndPausable();
             Work.Stop();
             if (freeBefore != null) ShareFreed(freeBefore, results);
             foreach (TargetResult r in results)

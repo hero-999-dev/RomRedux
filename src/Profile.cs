@@ -29,6 +29,7 @@ public sealed partial class Memory
     [JsonIgnore] public bool BusyElsewhere { get; private set; }
     [JsonIgnore] public bool CanProcess => !NeedsReview && !IsStale && !SaveFailed && !Unavailable && !BusyElsewhere;
 
+    internal string ProfileFile => file;
     string CopyFile => file + ".protection.json";
     string LockFile => file + ".lock";
     static readonly byte[] LockHeader = "RomRedux.Profile.1\n"u8.ToArray();
@@ -74,6 +75,27 @@ public sealed partial class Memory
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
+
+    /// <summary>
+    /// A small file beside the memory for figures that can be read again at any time, with the same care about links as
+    /// the memory itself. It never decides anything: a missing or broken one only means reading once more.
+    /// </summary>
+    internal byte[]? ReadBeside(string name)
+    {
+        try { return Beside(name) is { } path ? ReadProfile(path) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal void WriteBeside(string name, byte[] bytes)
+    {
+        try
+        {
+            if (Beside(name) is { } path && Directory.Exists(Path.GetDirectoryName(path))) Replace(path, bytes, Digest(ReadProfile(path)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    string? Beside(string name) => file.Length == 0 ? null : Path.Combine(Path.GetDirectoryName(file)!, name);
 
     static string? Digest(byte[]? bytes) => bytes == null ? null : Convert.ToHexString(SHA256.HashData(bytes));
 

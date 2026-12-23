@@ -7,7 +7,7 @@ internal sealed class Savings
 {
     internal static readonly int[] Ranges = [7, 30, 90, 0];
     internal static string[] RangeNames => [L.T("7 gün"), L.T("30 gün"), L.T("90 gün"), L.T("Tümü")];
-    internal static string[] Modes => [L.T("Toplam kazanç"), L.T("Dönemlik değişim")];
+    internal static string[] Modes => [L.T("Toplam kazanç"), L.T("İşlem başına değişim")];
     internal static string Instructions => L.T("Değerleri görmek için grafiğin üzerine gel veya ok tuşlarını kullan.");
     internal static string Day(DateTime date) => Fmt.When(date).Split(' ')[0];
     internal static string Amount(long bytes) =>
@@ -15,7 +15,9 @@ internal sealed class Savings
 
     internal readonly record struct Point(DateTime From, DateTime Through, long Delta, long Balance)
     {
-        internal string Date => From == Through ? Day(From) : Day(From) + " – " + Day(Through);
+        // One operation has its time, a day in the running total has none.
+        internal string Date => From.Date != Through.Date ? Day(From) + " – " + Day(Through)
+            : From == Through && From.TimeOfDay != default ? Fmt.When(From) : Day(From);
     }
 
     internal Point[] Points { get; private set; } = [];
@@ -38,16 +40,16 @@ internal sealed class Savings
         Bars = bars;
         today = today.Date;
         int since = Ranges[range];
-        var daily = new SortedDictionary<DateTime, decimal>();
-        foreach (var h in history)
-        {
-            DateTime date = h.When.Date;
-            if (date == default || date > today || (since != 0 && (today - date).Days >= since)) continue;
-            daily[date] = daily.GetValueOrDefault(date) + ((decimal)h.Before - h.After);
-        }
+        HistoryEntry[] shown = history.Where(h => h.When.Date is var date && date != default && date <= today &&
+            (since == 0 || (today - date).Days < since)).ToArray();
         Points = [];
         Low = High = 0;
-        if (daily.Count == 0) return;
+        if (shown.Length == 0) return;
+        if (bars) { PerRun(shown); return; }
+
+        var daily = new SortedDictionary<DateTime, decimal>();
+        foreach (var h in shown)
+            daily[h.When.Date] = daily.GetValueOrDefault(h.When.Date) + ((decimal)h.Before - h.After);
 
         DateTime first = since == 0 ? daily.First().Key : today.AddDays(1 - since);
         int days = (today - first).Days + 1;
@@ -66,6 +68,24 @@ internal sealed class Savings
         }
     }
 
+    // One bar for each operation, side by side: days on which nothing was done take no room.
+    void PerRun(HistoryEntry[] shown)
+    {
+        var runs = Memory.Runs(shown).Select(run => (When: run[0].When, Delta: run.Sum(h => (decimal)h.Before - h.After)))
+            .OrderBy(run => run.When).ToArray();
+        // One that changed nothing would be a gap as well.
+        if (runs.Any(run => run.Delta != 0)) runs = runs.Where(run => run.Delta != 0).ToArray();
+        decimal running = 0;
+        Points = runs.Chunk((runs.Length + 44) / 45).Select(part =>
+        {
+            decimal delta = part.Sum(run => run.Delta);
+            running += delta;
+            return new Point(part[0].When, part[^1].When, Clamp(delta), Clamp(running));
+        }).ToArray();
+        High = Math.Max(0, Points.Max(p => p.Delta));
+        Low = Math.Min(0, Points.Min(p => p.Delta));
+    }
+
     internal bool Select(int i)
     {
         int next = i < 0 || Points.Length == 0 ? -1 : Math.Min(i, Points.Length - 1);
@@ -78,10 +98,15 @@ internal sealed class Savings
         ? (direction < 0 ? Points.Length - 1 : 0) : Math.Clamp(Focus + direction, 0, Points.Length - 1));
 
     // The two native renderers use exactly the same geometry and hit testing.
-    internal const double Left = 92, Right = 15, Top = 12, Bottom = 27;
-    internal double Spacing(double width) => Math.Max(1, width - Left - Right) / Math.Max(1, Points.Length);
-    internal double X(int i, double width) => Left + (i + .5) * Spacing(width);
+    internal const double Left = 14, Right = 14, Top = 24, Bottom = 27;
+    // A line runs from edge to edge; bars, and a single point, stand in the middle of their share.
+    bool Edge => !Bars && Points.Length > 1;
+    internal double Spacing(double width) => Math.Max(1, width - Left - Right) / (Edge ? Points.Length - 1 : Math.Max(1, Points.Length));
+    internal double X(int i, double width) => Left + (i + (Edge ? 0 : .5)) * Spacing(width);
+    internal double BarWidth(double width) => Math.Min(240, Spacing(width) * .78);
+    /// <summary>Whether every bar has room for its own date below it; otherwise only the first and the last date are shown.</summary>
+    internal bool DateEach(double width, double text) => Bars && Spacing(width) >= text + 10;
     internal double Y(long v, double height) => Top + Fraction(v) * Math.Max(1, height - Top - Bottom);
     internal int Hit(double x, double width) =>
-        x < Left || x > width - Right ? -1 : Math.Min(Points.Length - 1, (int)((x - Left) / Spacing(width)));
+        x < Left || x > width - Right ? -1 : Math.Min(Points.Length - 1, (int)((x - Left) / Spacing(width) + (Edge ? .5 : 0)));
 }

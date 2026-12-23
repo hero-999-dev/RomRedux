@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.LogicalTree;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -166,6 +167,47 @@ try
     if (preview.Summary([sibling], 1, false).Gain != $"≈ {Fmt.Bytes(0)}") throw new InvalidOperationException("Past saving counted again");
     preview.Remember(new TargetResult { Path = sibling, Logical = 1000, DiskAfter = 500 }, "compress", true);
     if (preview.Summary([sibling], 1, false).Gain != L.T("Ölç ile güncelle")) throw new InvalidOperationException("Stopped run shown as complete");
+    // A deleted target was looked at: it is left out and named, and the others keep their totals.
+    string goneTarget = Path.Combine(folder, "Gone");
+    preview.Remember(new TargetResult { Path = goneTarget, Unavailable = true }, "measure", false);
+    var kept = new TargetResult { Path = sibling, Logical = 1000, DiskAfter = 1000 };
+    kept.Estimate(GainEstimates.From([400, 300, 200, 100]));
+    preview.Remember(kept, "measure", false);
+    if (preview.LeftOutNote([sibling]) != null || preview.LeftOutNote([goneTarget, sibling]) == null ||
+        preview.Summary([goneTarget, sibling], 2, false).Gain != $"≈ {Fmt.Bytes(400)}" ||
+        GainEstimates.Methods.ToArray().Any(m => !preview.Estimate([goneTarget, sibling], false, m).Saving.StartsWith('≈')) ||
+        preview.Summary([goneTarget], 1, false).Gain != "–" || preview.Estimate([goneTarget], false, preview.Method).Size != "–" ||
+        preview.Estimate([goneTarget, sibling, child], false, preview.Method).Size != "–")
+        throw new InvalidOperationException("An unreadable target hid the totals, or an unmeasured one did not.");
+    // The line that accounts for the drive uses the space on the disk, never the size before compression.
+    long mib = 1 << 20;
+    void Measured(long logical, long disk)
+    {
+        var result = new TargetResult { Path = sibling, Logical = logical, DiskAfter = disk };
+        result.Estimate(GainEstimates.From([4, 3, 2, 1]));
+        preview.Remember(result, "measure", false);
+    }
+    Measured(long.MaxValue / 4, mib);
+    preview.Remember(new Suggestion { Path = parent, Logical = 4 * mib, OnDisk = 2 * mib, EstimatedGain = 0 });
+    string share = preview.DiskShare([sibling, parent], []);
+    if (preview.DiskText([sibling, parent, goneTarget]) != Fmt.Bytes(3 * mib) || !share.Contains(Fmt.Bytes(3 * mib)) || share.Contains('\n') ||
+        preview.DiskShare([sibling, child], []) != "" || preview.DiskText([sibling, child]) != "–" || preview.DiskShare([], []) != "" ||
+        preview.DiskShare([sibling], [Path.Combine(folder, "Never read")]) == preview.DiskShare([sibling], []))
+        throw new InvalidOperationException("Disk share is not the space on the disk, or shown while something is unmeasured: " + preview.DiskText([sibling, parent, goneTarget]) + " | " + share);
+    Measured(1, long.MaxValue / 4);
+    if (preview.DiskShare([sibling], []) != "") throw new InvalidOperationException("A share that does not add up was shown.");
+    preview.Remember(kept, "measure", false);
+    preview.Forget(goneTarget);
+    // A target that is not there is told apart, leaves the counts and comes back with its folder.
+    var looked = SelectionPreview.FindMissing([goneTarget, folder, @"\\server\share\gone"]);
+    if (!looked.SequenceEqual([goneTarget]) || !preview.SetMissing([goneTarget, folder], looked).SequenceEqual([goneTarget]) ||
+        !preview.IsMissing(goneTarget) || preview.IsMissing(folder) || preview.SetMissing([goneTarget, folder], looked).Count != 0 ||
+        preview.Summary([folder], 2, false).Count != "1 / 1" || preview.MissingNote == null ||
+        !preview.SetMissing([goneTarget], []).SequenceEqual([goneTarget]) || preview.Summary([folder, goneTarget], 2, false).Count != "2 / 2")
+        throw new InvalidOperationException("A target that is gone was not told apart, or did not come back.");
+    preview.SetMissing([goneTarget], [goneTarget]);
+    preview.Drop(goneTarget);
+    if (preview.Missing != 0) throw new InvalidOperationException("A removed target is still counted as missing.");
     int views = 0;
     foreach (var (language, _) in L.Languages)
     {
@@ -175,7 +217,7 @@ try
         Dispatcher.UIThread.RunJobs();
         empty.UpdateLayout();
         var first = empty.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
-        if (first.Any(c => c is Table or ProgressBar or TextBox) || first.OfType<ComboBox>().Count() != 2 ||
+        if (first.Any(c => c is Table or ProgressBar or TextBox) || first.OfType<ComboBox>().Any() ||
             !first.OfType<Button>().Any(b => Equals(b.Content, L.T("Klasör ekle")) && b.IsEnabled) ||
             !first.OfType<Button>().Any(b => Equals(b.Content, L.T("Dosya ekle")) && b.IsEnabled) ||
             first.OfType<Button>().Any(b => Equals(b.Content, L.T("Ölç")) || Equals(b.Content, L.T("Sıkıştır"))))
@@ -192,6 +234,8 @@ try
         var count = Field<TextBlock>("selectedCount");
         var size = Field<TextBlock>("totalSize");
         var gain = Field<TextBlock>("estimatedGain");
+        if (Field<MethodList>("algorithm").SelectedIndex != -1) throw new InvalidOperationException($"{language}: a method is marked at the start");
+        Field<MethodList>("algorithm").SelectedIndex = 0;
         foreach (var row in targets.Rows)
             Call("ShowRow", new TargetResult { Path = (string)row.Tag, Files = 4, Logical = 32L << 30,
                 DiskAfter = 23L << 30, EstimatedGain = 5L << 30 }, "measure", false);
@@ -226,7 +270,7 @@ try
             {
                 window.Width = width;
                 window.Height = height;
-                for (int index = 0; index < 4; index++)
+                for (int index = 0; index < 5; index++)
                 {
                     tabs.SelectedIndex = index;
                     Dispatcher.UIThread.RunJobs();
@@ -239,7 +283,29 @@ try
                     Require(window.ClientSize == new Size(width, height), $"unexpected viewport {window.ClientSize}");
                     Require((Look.Gray.Color.R > 150) == (theme == ThemeVariant.Dark), "stale system colours");
                     var controls = window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
-                    Require(controls.OfType<ComboBox>().Count() == (index == 0 ? OperatingSystem.IsLinux() ? 4 : 3 : index == 2 ? 4 : 2), "missing settings");
+                    Require(controls.OfType<ComboBox>().Count() == (index == 0 ? OperatingSystem.IsLinux() ? 1 : 0 : index == 2 ? 2 : index == 4 ? 3 : 0), "missing settings");
+                    if (index == 4)
+                        foreach (string name in new[] { "background", "stayOpen", "autoMeasure", "idleOption" })
+                            Require(Field<CheckBox>(name).IsEffectivelyVisible && Field<CheckBox>(name).IsEnabled, $"{name} missing from the settings");
+                    if (index == 0)
+                    {
+                        // Every method stays in view, side by side above the buttons and the list, with whole figures.
+                        var methods = Field<MethodList>("algorithm");
+                        var items = methods.Items.OfType<ListBoxItem>().ToArray();
+                        double end = methods.TranslatePoint(default, window)!.Value.Y + methods.Bounds.Height;
+                        Require(items.Length == GainEstimates.Methods.Length && end <= targets.TranslatePoint(default, window)!.Value.Y &&
+                            controls.OfType<Button>().Where(b => Equals(b.Content, L.T("Klasör ekle")))
+                                .All(b => end <= b.TranslatePoint(default, window)!.Value.Y), "method list is not above the targets");
+                        foreach (var item in items)
+                        {
+                            var at = item.TranslatePoint(default, methods)!.Value;
+                            Require(at.X >= 0 && at.X + item.Bounds.Width <= methods.Bounds.Width + 1 && at.Y == items[0].TranslatePoint(default, methods)!.Value.Y &&
+                                at.Y >= 0 && at.Y + item.Bounds.Height <= methods.Bounds.Height + 1, $"method hidden at {at} of {methods.Bounds}");
+                            foreach (var t in item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.TextTrimming == Avalonia.Media.TextTrimming.None))
+                                Require(t.TextLayout.Width <= t.Bounds.Width + 1, $"clipped method figure {t.Text}");
+                            Require(item.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text!.StartsWith($"≈ {Fmt.Bytes(10L << 30)} (")), "method saving");
+                        }
+                    }
                     if (index == 2)
                     {
                         var graph = Field<SavingsChart>("chart");
@@ -251,22 +317,32 @@ try
                             graph.Data.Bars == (theme == ThemeVariant.Dark), "history graph controls");
                         Require(Field<TextBlock>("chartCaption").Text == graph.Data.Caption, "stale chart caption");
                     }
-                    foreach (Control c in controls.Where(c => c is ComboBox or Button { Content: string }))
+                    foreach (Control c in controls.Where(c => index != 4 && c is ComboBox or Button { Content: string }))
                     {
                         var p = c.TranslatePoint(default, window)!.Value;
                         Require(p.X >= 0 && p.Y >= 0 && p.X + c.Bounds.Width <= width + 1 && p.Y + c.Bounds.Height <= height + 1,
                             $"control outside the window at {p} ({c.Bounds})");
                     }
-                    var licence = controls.OfType<Button>().Single(b => b.Content is TextBlock t && t.Text == L.T("Lisanslar"));
-                    var corner = licence.TranslatePoint(default, window)!.Value;
-                    Require(corner.X >= 0 && corner.Y >= 0 && corner.X + licence.Bounds.Width <= width + 1 &&
-                        corner.Y + licence.Bounds.Height <= height + 1, $"licence link outside the window at {corner}");
+                    var heights = controls.Where(c => c is ComboBox or Button { Content: string } and not CheckBox)
+                        .GroupBy(c => Math.Round(c.Bounds.Height, 1)).Select(g => $"{g.Key} {(g.First() as Button)?.Content ?? g.First().Name ?? "list"}").ToArray();
+                    Require(heights.Length == 1, $"buttons and lists of different heights: {string.Join(", ", heights)}");
+                    // The settings may be longer than the page; everything else fits the window above.
+                    if (index == 4)
+                    {
+                        var page = (ScrollViewer)((TabItem)tabs.Items[4]!).GetLogicalDescendants().OfType<ScrollViewer>().First();
+                        Require(page.Extent.Width <= page.Viewport.Width + 1, "settings wider than the page");
+                        foreach (string name in new[] { "Güncellemeye bak", "Geliştiriciyi destekle", "Lisanslar" })
+                            Require(controls.OfType<Button>().Count(b => Equals(b.Content, L.T(name))) == 1, $"{name} missing from the settings");
+                    }
                     if (index <= 1)
                     {
                         if (index == 0)
                         {
+                            double[] middles = [.. new Control[] { Field<TextBlock>("readingNote"), Field<Button>("remove") }
+                                .Select(c => c.TranslatePoint(new Point(0, c.Bounds.Height / 2), window)!.Value.Y)];
+                            Require(middles.Max() - middles.Min() <= 1, $"note and buttons not on one line: {string.Join(", ", middles)}");
                             var auto = Field<CheckBox>("autoMeasure");
-                            Require(auto.IsEffectivelyVisible && auto.IsEnabled && auto.IsChecked == false, "startup preference");
+                            Require(auto.IsEnabled && auto.IsChecked == false, "startup preference");
                             var button = Field<Button>("measure");
                             var right = gain.TranslatePoint(default, window)!.Value.X + gain.Bounds.Width;
                             Require(right < button.TranslatePoint(default, window)!.Value.X, "totals overlap actions");
@@ -312,9 +388,33 @@ try
         dialog.Close(false);
         Dispatcher.UIThread.RunJobs();
         if (!answer.IsCompletedSuccessfully || answer.Result) throw new InvalidOperationException("Dialog did not cancel.");
+        // Several targets are confirmed before a compression, with their total; "no" starts nothing. One target is not asked about.
+        string Asked()
+        {
+            Call("Start", "compress");
+            Dispatcher.UIThread.RunJobs();
+            var box = window.OwnedWindows.Single();
+            string text = string.Join("\n", box.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+            box.Close(false);
+            Dispatcher.UIThread.RunJobs();
+            return text;
+        }
+        string asked = Asked();
+        var estimates = Field<SelectionPreview>("preview");
+        if (!asked.Contains(Fmt.Bytes(64L << 30)) || !asked.Contains($"≈ {Fmt.Bytes(10L << 30)}") || Field<bool>("busy") ||
+            estimates.CompressQuestion([m.Targets[0]]) != null || estimates.CompressQuestion([m.Targets[0], m.Targets[0]]) != null)
+            throw new InvalidOperationException($"{language}: compression question {asked}");
+        string unmeasured = estimates.CompressQuestion([m.Targets[0], Path.Combine(folder, "never-measured")])!;
+        if (unmeasured.Contains('≈') || unmeasured.Contains(Fmt.Bytes(32L << 30))) throw new InvalidOperationException($"{language}: partial total {unmeasured}");
         // The licence link shows this build's embedded notices, read-only and no larger than its parent.
-        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is TextBlock t && t.Text == L.T("Lisanslar"))
+        var sections = Field<TabControl>("tabs");
+        int shown = sections.SelectedIndex;
+        sections.SelectedIndex = 4;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is string t && t == L.T("Lisanslar"))
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        sections.SelectedIndex = shown;
         Dispatcher.UIThread.RunJobs();
         var notices = window.OwnedWindows.Single();
         notices.UpdateLayout();
@@ -348,6 +448,7 @@ try
         if (!updated.Save()) throw new IOException("Unable to reset the test memory.");
         m = updated;
     }
+    FeatureChecks.Swap(Path.Combine(folder, "empty.json"));
     Console.WriteLine($"{Platform.System} - {views} views passed.");
 }
 finally

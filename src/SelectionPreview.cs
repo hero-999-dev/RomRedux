@@ -5,12 +5,18 @@ namespace RomRedux;
 sealed class SelectionPreview
 {
     static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
-    readonly record struct Reading(long? Size, long? Gain, GainEstimates? Gains = null, bool FromScan = false)
+    readonly record struct Reading(long? Size, long? Disk, long? Gain, GainEstimates? Gains = null, bool FromScan = false,
+        Algorithm? Used = null, bool LeftOut = false)
     {
-        internal long? For(Algorithm method) => Gains == null ? Gain : Gains.For(method);
+        // Just compressed: nothing is left for that method, but another one has not been estimated.
+        internal long? For(Algorithm method) =>
+            Gains != null ? Gains.For(method) : Used is { } used && used != method ? null : Gain;
     }
     readonly Dictionary<string, Reading> readings = new(Paths);
     public Algorithm Method { get; set; } = GainEstimates.Methods[0];
+    /// <summary>False until a method is picked in the window. Method is then the one remembered, for Suggestions and repeats only.</summary>
+    public bool Chosen { get; set; } = true;
+    public static string ChooseFirst => L.T("Önce bir sıkıştırma yöntemi seç.");
 
     public static string CheckHint => L.T("Kutularla seçim yap. Üst klasör işaretliyse içindekiler de işlenir.");
     public static string AutoHint => L.T("Açıksa kayıtlı hedefler açılışta yeniden ölçülür. Büyük klasörlerde bu işlem uzun sürebilir.");
@@ -31,7 +37,7 @@ sealed class SelectionPreview
     public bool IncludesHistory(IEnumerable<string> paths) => historical.Count != 0 && Roots(paths).Any(historical.Contains);
     public void Restore(string path, Measurement entry)
     {
-        readings[path] = new(entry.Size, null, entry.Gains);
+        readings[path] = new(entry.Size, entry.Disk, null, entry.Gains);
         historical.Add(path);
     }
 
@@ -46,16 +52,69 @@ sealed class SelectionPreview
     public void Remember(Suggestion s)
     {
         historical.Remove(s.Path);
-        readings[s.Path] = s.NeedsEstimate ? new(s.Logical, null, FromScan: true)
-            : new(s.Logical, s.EstimatedGain, s.Gains, true);
+        readings[s.Path] = s.NeedsEstimate ? new(s.Logical, s.OnDisk, null, FromScan: true)
+            : new(s.Logical, s.OnDisk, s.EstimatedGain, s.Gains, true);
+    }
+
+    // Targets that are not on the computer now. They stay in the list, because a drive may come back, but nothing counts them.
+    readonly HashSet<string> missing = new(Paths);
+    public int Missing => missing.Count;
+    public bool IsMissing(string path) => missing.Contains(path);
+    public static string NotFound => L.T("Bulunamadı");
+    public string? MissingNote => missing.Count == 0 ? null : L.F("Listedeki {0:N0} hedef bulunamadı, sayılara katılmıyor.", missing.Count);
+
+    /// <summary>Which targets are not there. A folder this user may not open is there; a network path is never asked.</summary>
+    public static List<string> FindMissing(IEnumerable<string> targets) => targets.Where(path =>
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+        try
+        {
+            if (OperatingSystem.IsWindows() && new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Network) return false;
+            _ = File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or DriveNotFoundException) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+    }).ToList();
+
+    /// <summary>Takes over what a look at these targets found. Returns the ones that went missing or came back.</summary>
+    public List<string> SetMissing(IReadOnlyList<string> targets, IReadOnlyCollection<string> gone)
+    {
+        var now = new HashSet<string>(gone, Paths);
+        var changed = targets.Where(path => now.Contains(path) != missing.Contains(path)).ToList();
+        foreach (string path in changed)
+        {
+            Forget(path);
+            if (now.Contains(path)) missing.Add(path); else missing.Remove(path);
+        }
+        return changed;
+    }
+
+    public static bool Same(string a, string b) => Paths.Equals(a, b);
+
+    /// <summary>The target has left the list.</summary>
+    public void Drop(string path)
+    {
+        Forget(path);
+        missing.Remove(path);
+    }
+
+    /// <summary>What the totals do not include, or null when every checked target is in them.</summary>
+    public string? LeftOutNote(IEnumerable<string> paths)
+    {
+        int count = Roots(paths).Count(p => readings.TryGetValue(p, out var reading) && reading.LeftOut);
+        return count == 0 ? null : L.F("Listedeki {0:N0} hedef okunamadı, toplama katılmadı.", count);
     }
 
     public void Remember(TargetResult r, string action, bool cancelled)
     {
         historical.Remove(r.Path);
         long? gain = cancelled || r.Failed > 0 ? null : action == "compress" ? 0 : r.EstimatedGain;
-        readings[r.Path] = r.Unavailable ? new(null, null)
-            : new(r.Logical, gain, gain != null && action != "compress" ? r.Gains : null);
+        // Looked at and nothing could be read: one such target must not hide the totals of all the others.
+        bool unread = !cancelled && (r.Unavailable || action == "measure" && gain == null);
+        readings[r.Path] = r.Unavailable || unread ? new(null, null, null, LeftOut: unread)
+            : new(r.Logical, r.DiskAfter, gain, gain != null && action != "compress" ? r.Gains : null,
+                Used: action == "compress" ? Method : null);
     }
 
     public void StartMeasurement(IReadOnlyList<string> paths)
@@ -99,6 +158,18 @@ sealed class SelectionPreview
         return roots;
     }
 
+    /// <summary>What to ask before several targets are compressed in one go. One target needs no question.</summary>
+    public string? CompressQuestion(IReadOnlyList<string> paths)
+    {
+        int targets = Roots(paths).Count;
+        if (targets < 2) return null;
+        string method = Method.ToString().ToUpperInvariant();
+        var (_, size, gain) = Summary(paths, 0, false);
+        return gain.StartsWith('≈')
+            ? L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\nToplam boyut {2}, tahmini kazanç {3}.\n\nDevam edilsin mi?", targets, method, size, gain)
+            : L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\nHepsi ölçülmediği için toplam kazanç bilinmiyor. Vazgeçip önce Ölç’e basabilirsin.\n\nYine de devam edilsin mi?", targets, method);
+    }
+
     // Keep the first checked volume visible in the compact, one-row disk strip.
     public static string[] Volumes(IEnumerable<string> paths) =>
         paths.Where(Path.IsPathFullyQualified).Select(Native.VolumeOf).Distinct(Paths).ToArray();
@@ -110,17 +181,95 @@ sealed class SelectionPreview
         return index < 0 ? int.MaxValue : index;
     }
 
+    /// <summary>What one method would leave on the disk and save for the checked rows, beside its name in the list.</summary>
+    public (string Size, string Saving) Estimate(IReadOnlyList<string> paths, bool measuring, Algorithm method)
+    {
+        string pending = measuring && paths.Count != 0 ? L.T("ölçülüyor…") : "–";
+        decimal disk = 0, saving = 0;
+        bool counted = false;
+        foreach (string path in Roots(paths))
+        {
+            // As in the total: no partial sums, except for targets already found unreadable (LeftOutNote).
+            if (readings.TryGetValue(path, out var reading) && reading.LeftOut) continue;
+            counted = true;
+            if (reading.Disk is not long now || now < 0 ||
+                reading.For(method) is not long gain) return ("–", pending);
+            disk += now;
+            saving += Math.Clamp(gain, 0, now);
+        }
+        if (!counted) return ("–", "–");
+        long before = Savings.Clamp(disk), saved = Savings.Clamp(saving);
+        return ($"≈ {Fmt.Bytes(before - saved)}", $"≈ {Fmt.Bytes(saved)} ({Fmt.Percent(saved, before)})");
+    }
+
+    /// <summary>What the checked targets take on the disk now, all of them or those of one volume. Null until all are known.</summary>
+    long? OnDisk(IReadOnlyList<string> paths, string? volume = null)
+    {
+        decimal disk = 0;
+        bool counted = false;
+        foreach (string path in Roots(paths))
+        {
+            if (!readings.TryGetValue(path, out var reading)) return null;
+            if (reading.LeftOut) continue;
+            if (reading.Disk is not long now || now < 0) return null;
+            counted = true;
+            if (volume == null || Paths.Equals(Native.VolumeOf(path), volume)) disk += now;
+        }
+        return counted ? Savings.Clamp(disk) : null;
+    }
+
+    public string DiskText(IReadOnlyList<string> paths) => OnDisk(paths) is long disk ? Fmt.Bytes(disk) : "–";
+
+    public static string SizeHint => L.T("Dosyaların sıkıştırılmamış boyutu. Diskte kapladıkları yer daha küçük olabilir.");
+    public static string DiskHint => L.T("İşaretli dosyaların diskte gerçekten kapladığı yer.");
+    public static string ShareHint => L.T("İşaretliler diskte kapladıkları yerle sayılır. Diğer: işaretli olmayan dosyalar, sistem dosyaları ve okunamayan yerler.");
+
+    /// <summary>
+    /// One line per checked volume that accounts for the whole drive, so that the total size, which is counted before
+    /// compression, is not taken for used space. Empty while a target is unmeasured or the drive cannot be asked.
+    /// </summary>
+    public string DiskShare(IReadOnlyList<string> paths, IReadOnlyList<string> shielded)
+    {
+        var lines = new List<string>();
+        foreach (string volume in Volumes(paths).Take(3))
+        {
+            if (OnDisk(paths, volume) is not long chosen) return "";
+            long total, free;
+            try
+            {
+                var drive = new DriveInfo(volume);
+                if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
+                (total, free) = (drive.TotalSize, drive.AvailableFreeSpace);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { continue; }
+            long rest = total - free - chosen;
+            // Several names of one file, or a change since the measurement: no line rather than one that does not add up.
+            if (rest < 0) continue;
+            string name = Path.TrimEndingDirectorySeparator(volume).TrimEnd('\\');
+            if (name.Length == 0) name = volume;
+            lines.Add(FolderSizes.Total(shielded, volume) is { } kept && kept.Bytes <= rest
+                ? L.F("{0} {1} = işaretliler {2} + korunan {3} + diğer {4} + boş {5}", name, Fmt.Bytes(total), Fmt.Bytes(chosen),
+                    (kept.Partial ? "≥ " : "") + Fmt.Bytes(kept.Bytes), Fmt.Bytes(rest - kept.Bytes), Fmt.Bytes(free))
+                : L.F("{0} {1} = işaretliler {2} + korunan ve diğer {3} + boş {4}", name, Fmt.Bytes(total), Fmt.Bytes(chosen),
+                    Fmt.Bytes(rest), Fmt.Bytes(free)));
+        }
+        return string.Join('\n', lines);
+    }
+
     public (string Count, string Size, string Gain) Summary(IReadOnlyList<string> paths, int rows, bool measuring)
     {
-        string count = $"{paths.Count:N0} / {rows:N0}";
+        string count = $"{paths.Count:N0} / {rows - missing.Count:N0}";
         if (paths.Count == 0) return (count, "–", "–");
         long size = 0;
         long? gain = 0;
+        bool counted = false;
         string pending = measuring ? L.T("ölçülüyor…") : L.T("Ölç ile güncelle");
         foreach (string path in Roots(paths))
         {
             // A partial sum could be mistaken for the total. Show a prompt until all rows are known.
             if (!readings.TryGetValue(path, out var reading)) return (count, "–", pending);
+            if (reading.LeftOut) continue;
+            counted = true;
             if (reading.Size is not long measured) return (count, "–", "–");
             long? selected = reading.For(Method);
             if (measured < 0 || measured > long.MaxValue - size || selected > long.MaxValue - gain)
@@ -128,6 +277,7 @@ sealed class SelectionPreview
             size += measured;
             gain += selected;
         }
-        return (count, Fmt.Bytes(size), gain is long bytes ? $"≈ {Fmt.Bytes(bytes)}" : pending);
+        if (!counted) return (count, "–", "–");
+        return (count, Fmt.Bytes(size), !Chosen ? L.T("Yöntem seç") : gain is long bytes ? $"≈ {Fmt.Bytes(bytes)}" : pending);
     }
 }

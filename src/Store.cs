@@ -174,6 +174,8 @@ public sealed partial class Memory
     public string Theme { get; set; } = "";
     /// <summary>In-window, metadata-only checks. Never enables the independent weekly task.</summary>
     public bool SuggestWhenIdle { get; set; } = true;
+    /// <summary>Closing the window leaves the copy beside the clock running.</summary>
+    public bool StayOpen { get; set; }
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
@@ -194,10 +196,12 @@ public sealed partial class Memory
     /// The history as runs, oldest first: one press of Sıkıştır or Geri aç with every target it took.
     /// Lines carry their run's name; the older ones without a name are told apart by their time.
     /// </summary>
-    public List<List<HistoryEntry>> Runs()
+    public List<List<HistoryEntry>> Runs() => Runs(History);
+
+    internal static List<List<HistoryEntry>> Runs(IEnumerable<HistoryEntry> history)
     {
         var runs = new List<List<HistoryEntry>>();
-        foreach (HistoryEntry h in History)
+        foreach (HistoryEntry h in history)
         {
             List<HistoryEntry>? last = runs.Count > 0 ? runs[^1] : null;
             bool same = last != null && last[0].Action == h.Action && last[0].Run == h.Run

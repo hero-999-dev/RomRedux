@@ -128,6 +128,16 @@ static class SpaceChecks
         Require(loss.LogicalChange == 0 && loss.PackedChange == -1 &&
             (Native.PerFileSizes ? loss.DiskChange == 1044480 && loss.SavingsChange == -1044480 : loss.DiskChange == null && loss.SavingsChange == null),
             "stable contents with changed storage");
+        SpaceReview Tell(HistoryEntry was, TargetResult now, bool same = true) => new(memory, [new SpaceReview.Row(now, was, same)], 0);
+        var back = Tell(before, after);
+        Require(back.CanRecompress && (Native.PerFileSizes
+            ? back.Headline == L.F("Son sıkıştırmadan beri {0} geri doldu.", Fmt.Bytes(1044480)) && back.Grown.EndsWith("   Library")
+            : back.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.")), "the headline is the room that came back");
+        var steady = Tell(before, new TargetResult { Path = "Library", Files = 1, DiskBefore = 4096, Logical = 1 << 20, AlreadyCompressed = 1 });
+        Require(steady.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.") && steady.Grown == "" && !steady.CanRecompress &&
+            steady.Note == L.T("Yeniden sıkıştırılacak dosya yok."), "nothing came back");
+        var apart = Tell(before, after, same: false);
+        Require(apart.Grown == "" && apart.Headline == apart.Summary, "no growth claimed without a baseline");
         var unsupported = new SpaceReview.Row(after, before, false);
         Require(unsupported.LogicalChange == null && unsupported.DiskChange == null && unsupported.PackedChange == null,
             "incomparable means unknown");
@@ -165,31 +175,30 @@ static class SpaceChecks
                 box.Show();
                 void Layout() { Dispatcher.UIThread.RunJobs(); box.UpdateLayout(); }
                 Layout();
-                var tabs = box.GetVisualDescendants().OfType<TabControl>().Single();
-                var summary = box.GetVisualDescendants().OfType<TextBox>().First(c => c.IsEffectivelyVisible && c.IsReadOnly);
-                require(summary.Text == review.Summary && summary.Bounds.Height >= 90, language + " summary");
-                box.Width = 750;
-                box.Height = 520;
-                Layout();
-                require(summary.Text == review.Overview && review.Metrics.Length == 3 &&
-                    review.Metrics.All(metric => box.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(t => t.IsEffectivelyVisible && t.Text == metric.Value && t.TextLayout.Width <= t.Bounds.Width + 1)), language + " metrics");
-                box.Width = 430;
-                box.Height = 340;
-                Layout();
-                require(summary.Text == review.Summary && summary.Bounds.Height >= 90, language + " compact summary");
-                tabs.SelectedIndex = 1;
-                Layout();
-                var controls = box.GetVisualDescendants().OfType<TextBox>().Where(c => c.IsEffectivelyVisible).ToArray();
-                var filter = controls.Single(c => !c.IsReadOnly);
-                var rows = controls.Single(c => c.IsReadOnly);
-                require(rows.Bounds.Height > 65 && filter.Bounds.Height > 0 && rows.Text == review.Details(), language + " list");
+                T[] Shown<T>() where T : Control => box.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible).ToArray();
+                bool Fits() => Shown<Button>().All(b => b.TranslatePoint(new Point(b.Bounds.Width, 0), box) is { } end && end.X <= box.Bounds.Width);
+                var list = Shown<TextBox>().Single();
+                require(list.Text == review.Grown && list.Text.Contains("Example 25") && list.Bounds.Height >= 60 &&
+                    Shown<SelectableTextBlock>()[0].Text == review.Headline && Fits(), language + " growing targets");
+                require(Shown<Button>().Any(b => SpaceReview.Again.Equals(b.Content)) == review.CanRecompress, language + " recompress offered");
+                void Toggle(string name)
+                {
+                    Shown<Button>().Single(b => name.Equals(b.Content))
+                        .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Layout();
+                }
+                Toggle(SpaceReview.More);
+                var filter = Shown<TextBox>().Single(c => !c.IsReadOnly);
+                var rows = Shown<TextBox>().Single(c => c.IsReadOnly);
+                require(rows.Bounds.Height >= 50 && filter.Bounds.Height > 0 && rows.Text == review.Full() && Fits(), language + " details");
                 filter.Text = "Example 23";
                 Layout();
                 require(rows.Text == review.Details(filter.Text) && !rows.Text!.Contains("Example 1"), language + " filter");
                 filter.Text = "";
                 Layout();
-                require(rows.Text == review.Details(), language + " clear filter");
+                require(rows.Text == review.Full(), language + " clear filter");
+                Toggle(SpaceReview.Less);
+                require(Shown<TextBox>().Single() == list, language + " short view again");
                 box.Close();
             }
             main.Close();

@@ -117,6 +117,14 @@ internal sealed class Protection
         return false;
     }
 
+    /// <summary>
+    /// For walking down from a folder that Denies has passed: asks only about this folder, not again about every
+    /// one above it. Good for listing names and sizes. Before a file's contents are read or changed, Denies has the word.
+    /// </summary>
+    public bool DeniesBelow(string dir, Func<NodeId, bool>? restored = null) =>
+        ByName(dir) || !Identify(dir, false, out var id, out bool folder, out var canonical) ||
+        !folder || ByFileId(id) || restored?.Invoke(id) == true || (canonical != null && Contains(physical, canonical));
+
     static bool Missing(string path)
     {
         try { File.GetAttributes(path); }

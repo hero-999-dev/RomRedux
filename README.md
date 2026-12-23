@@ -1,13 +1,19 @@
 # RomRedux
 
+[![downloads](https://img.shields.io/github/downloads/hero-999-dev/RomRedux/total?style=flat-square&label=downloads)](https://github.com/hero-999-dev/RomRedux/releases)
+[![stars](https://img.shields.io/github/stars/hero-999-dev/RomRedux?style=flat-square&label=stars)](https://github.com/hero-999-dev/RomRedux/stargazers)
+[![release](https://img.shields.io/github/v/release/hero-999-dev/RomRedux?style=flat-square&label=release)](https://github.com/hero-999-dev/RomRedux/releases/latest)
+![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-175ed0?style=flat-square)
+[![Support the dev](https://img.shields.io/badge/Support%20the%20dev-ffdd00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/hero999)
+
 RomRedux compresses selected folders and files in place. Keep opening games and programs
 from their usual locations. Measure potential savings before you start and use **History →
-Space changes** to see which folders have grown since their last compression.
+What filled up again?** to see which folders have grown since their last compression.
 
 [Download the latest release](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
 [Offline guide in eight languages](RomRedux-Guide.html) · [Türkçe](README.tr.md)
 
-This source tree is **0.6.2**. The download link serves the latest published release. Save the HTML guide and open the file in a browser to try the examples.
+This source tree is **0.6.3**. The download link serves the latest published release. Save the HTML guide and open the file in a browser to try the examples.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See [macOS and Linux](MAC.md)
@@ -15,7 +21,7 @@ for file protection details and setup.
 
 The window speaks eight languages: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. On
 first launch it picks the system language (English if that one is not in the list); the `Language` box at the
-bottom of the window changes it and remembers the choice. Report files are written in Turkish in every language.
+`Settings` tab changes it and remembers the choice. Report files are written in Turkish in every language.
 
 ## Documents
 
@@ -63,7 +69,7 @@ Good to know:
 Build the packages on Windows with `python tools/package_cross.py <folder>`. The build needs the
 .NET 10 SDK and the [pinned ad hoc signing tool](TEST.md#mac-paketlerini-hazırlama).
 
-| 0.6.2 package | Runs on |
+| Package | Runs on |
 |---|---|
 | `RomRedux-macOS-AppleSilicon-App.tar.gz` | M1 and later Macs |
 | `RomRedux-macOS-Intel-App.tar.gz` | Intel Macs |
@@ -91,7 +97,7 @@ In every package `README.txt` (English) and `OKU-BENI.txt` (Turkish) walk throug
 
 Differences: the methods are LZFSE, ZLIB and LZVN on the Mac and Zstd (levels 1–15 on Linux 6.15 and later), Zlib, LZO on Linux. A file is not changed in place; its
 compressed form is written beside it, compared byte for byte and swapped in one step (on Linux the kernel
-compresses in place). On Linux sizes are approximate (`≈`). `sudo` instead of "Restart as administrator".
+compresses in place). On Linux sizes are approximate (`≈`). `sudo` instead of "Open as administrator".
 Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/RomRedux/` on Linux.
 On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel Mac VMs (APFS)
 and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The [test notes](MAC.md) explain
@@ -103,9 +109,13 @@ On 2026-12-21 the 0.6.2 code, including all three Mac methods, passed on both Ma
 1. Choose `Add folder` or `Add file`, or drag folders and files into the middle of the window.
 2. Check the boxes for the items to process. The action buttons show the checked count, total size
    and estimated saving alongside them. Clicking a row highlights it for removal from the list.
-3. Review the estimate, choose a method and press `Compress` to start. For folders under Program Files
-   on Windows, you can first use `Restart as administrator`.
-4. Review the report in `History`. Use `Decompress selected` there to undo the operation if needed.
+   Items that are no longer on the computer are dimmed, say `Not found` and are not counted. They come back with their drive;
+   `Remove missing` takes them out of the list.
+3. The methods stand side by side above the buttons, each with its estimated size and saving for the checked items.
+   None is marked at launch: pick one and press `Compress` to start. With two or more targets RomRedux asks first, showing their total
+   size and estimated saving, or saying that not all of them are measured. For folders under Program Files
+   on Windows, you can first use `Open as administrator: for protected folders` next to `Remove from list`.
+4. Review the report in `History`. Right-click a record there and choose `Decompress selected` to undo the operation if needed.
 
 For help finding folders to compress, choose `Scan computer` in `Suggestions`, check the folders
 you want and press `Add checked to list`.
@@ -114,18 +124,21 @@ you want and press `Add checked to list`.
 
 Adding a folder or file starts a read-only measurement. On later launches, the list opens with any
 available previous measurements, marked with their dates. Choose `Measure` to check for changes.
-Enable `Measure on startup` below the list to check saved local targets automatically. The setting is
-off by default. You can stop a measurement at any time.
+Enable `Measure on startup` on the **Settings** tab to check saved local targets automatically. The setting is
+off by default. You can stop a measurement at any time. While it runs, the method and the settings can still be changed.
 
 RomRedux keeps up to 512 aggregate readings for seven days in the local profile. A new measurement
 checks the current protection rules and file metadata before reusing a matching estimate. Changes
-trigger new sampling. Compression, decompression and weekly runs always inspect the files again.
+trigger new sampling. Compression, decompression and automatic runs always inspect the files again.
 The cache stores no sample contents or individual file list.
 
 
 Total size is the logical size of the files, excluding protected folders. If you check both a parent
 and its child, their contents are counted and processed once. Add a child folder to `Protected`
 to exclude it from a parent operation.
+
+`On disk` is the space the checked files really take. The line below it splits the whole drive into
+checked, protected, other and free; checked files are counted there by their space on the disk.
 
 The estimate covers additional savings. RomRedux reads up to 40 eligible files per target, 256 KiB
 at a time. Large files are picked more often, and each sampled file counts in proportion to the
@@ -168,32 +181,43 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   scan's result is remembered.
 - **Progress** shows the current path, files, bytes, speed and elapsed time. The estimated time left
   appears when there is enough progress to calculate it. Pausing stops the work clock.
-- **Savings chart** in History shows cumulative savings or changes per period. Choose the last 7, 30
+- **Savings chart** in History shows cumulative savings or the change of each operation, one bar per operation. Choose the last 7, 30
   or 90 days or all available history. Hover or use the arrow keys to inspect a point. `Home` and `End`
   select the first and last points. Restoring files reduces net savings. The chart uses the remaining
   records, so deleting a record changes it. Live free space is shown above the tabs.
 - **History** shows net savings recorded by past runs, the date of the last compression and every run. Each run
   (one press of `Compress` or `Decompress`) is one closed row; opened, it shows its own report: on-disk size
   before and after, file counts, the change in free space, whether it ran as administrator, failed files (by
-  target first, file by file when opened, with the reason) and each target. `Decompress selected` decompresses
+  target first, file by file when opened, with the reason) and each target. `Decompress selected`, on the right-click menu, decompresses
   the selected target, or all targets if another row of the run is selected. `Delete record` removes the
   selected entry. `Clear history` asks for confirmation before removing all entries. RomRedux deletes a report
   only when its last entry is removed and the folder, file identity and content digest match. It leaves
   personal notes, edited files and unverifiable reports from earlier versions in place.
   Very old records show only a failure count for each target.
-- **History → Space changes** compares currently listed targets with their last completed compression.
-  It reads file metadata with the existing exclusions, counts nested targets once and shows the largest
-  increases first. **Find a target** filters the report in memory. It never rescans a drive.
-  When the baseline allows it, compare file sizes, disk usage and the change in savings separately.
+- **History → What filled up again?** tells whether the space you saved is still there. It says how much came back
+  since the last completed compression and lists the folders that have grown, largest first.
+  It only looks; **Recompress** in the same window measures again and asks before it writes anything.
+  **Details** shows every comparison and has a search box that filters the report in memory.
+  Progress, **Stop** and the short answer stay in the History tab.
+  It reads file metadata with the existing exclusions, counts nested targets once and never rescans a drive.
+  When the baseline allows it, Details lists file sizes, disk usage and the change in savings separately.
   If a folder grows by 2 MiB in file sizes and 3 MiB on disk, the difference is a 1 MiB fall in savings.
   Btrfs shows logical sizes and counts. A file can contain both compressed and uncompressed blocks
   after an edit and still count as compressed. For a closer look at Btrfs extents, see
   [compsize](https://github.com/kilobyte/compsize). Older records lack some measurements.
   A changed protection scope or a replaced directory can invalidate a comparison.
-- **History → Suggest when idle** is on by default. While RomRedux is open, five minutes without
+- **Settings → Start in the background** is off by default. When you sign in, RomRedux then starts without a
+  window and stays beside the clock. It follows the same rules as an open window, tells you when it finds
+  something and never compresses by itself. **Open RomRedux** in its menu shows the window, **Quit** ends it.
+  It runs without administrator rights. Some Linux desktops do not show such an icon; the notice still comes
+  where `notify-send` exists.
+- **Settings → Keep running in the background when closed** is off by default. With it on, closing the window with X
+  leaves RomRedux running as the same icon beside the clock. A click opens the window; **Quit** in its menu closes
+  RomRedux completely.
+- **Settings → Suggest when idle** is on by default. While RomRedux is open, 30 minutes without
   input trigger a metadata check of previously compressed local folders still on your list.
   Activity stops the automatic check. If the desktop cannot report idle time, the check waits.
-  This option never starts compression or enables the weekly task.
+  This option never starts compression or enables the automatic repeat.
   An offer requires fewer compressed files, more plain files and at least one eligible candidate.
   Windows and macOS also require a measured drop in savings. Btrfs shows counts.
   Adding files alone or deleting files alone does not trigger an offer. Several changes can
@@ -202,10 +226,10 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   Choose **Review**, check the folders you want and confirm with **Recompress**.
   Newly added files in those folders may also qualify. The amount recovered can differ from
   the measured drop. **Remind me later** pauses suggestions for six hours in this session.
-- **Recompress** measures eligible files again and asks for confirmation before processing them.
+- Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.
-  **Automatically once a week** optionally runs on Sunday at noon through Task Scheduler on Windows,
-  a LaunchAgent on macOS or crontab on Linux. For a manual run use `RomRedux --recompress`.
+  **Settings** holds the automatic repeat: off (the default), once a week on Sunday at noon, or
+  every day at noon. It runs through Task Scheduler on Windows, a LaunchAgent on macOS or crontab on Linux. For a manual run use `RomRedux --recompress`.
   The worker leaves the profile alone while the main window is open. It exits with 0 when every
   file was handled, 2 when the run was saved but a file could not be processed, and 1 when
   nothing could be done or saved. A file that another program had open, or that changed during
@@ -223,8 +247,10 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   a name or path so an earlier permission cannot include that content. Clearing all history
   removes these IDs and repeat permissions. Keep permanent exclusions in **Protected**.
   On Linux a failed or ambiguous crontab read cancels the edit. Only this installation's
-  exact weekly entry is managed.
+  exact entry is managed.
 - **Protected tab:** folders no run ever enters. `C:\Windows` and `WindowsApps` are fixed.
+  The space each takes on the disk is shown beside it; the figures arrive while the tab is open. `≥` means some of
+  the folder could not be read, `–` that there is nothing to measure. Only names and sizes are read.
   RomRedux remembers paths and available file system identities. A protected folder renamed on the
   same volume stays protected, as does a new folder at the old path. Alternate drive letters, Linux
   bind mounts and equivalent spellings of the same APFS name are checked too.
@@ -261,10 +287,10 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   the wait. Permission failures are never retried.
 - If a program is running from inside the selected folders (an open game, say), `Compress` and `Decompress`
   name it and ask before starting; the most space is freed with the program closed.
-- For protected folders like Program Files the app has a `Restart as administrator` button.
+- For protected folders like Program Files the app has a `Open as administrator: for protected folders` button next to `Remove from list`.
 - `Stop` is safe: every file is either finished or not touched at all.
-- `Pause` holds a run after the files already in hand; `Resume` goes on from there. Paused time is not counted.
-- `Theme:` at the bottom picks System, Light or Dark; it applies when the app reopens.
+- `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
+- In `Settings`, `Theme:` picks System, Light or Dark, `Language:` one of eight languages. Both apply at once; the app does not restart.
 - Selected drives appear first. Scroll the drive list for the others. Hover over a shortened
   path or status to see its full text.
 - If a queued file changes, RomRedux skips it. Measure the folder again before starting a new run.
@@ -274,15 +300,15 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   the estimate includes the full temporary copies that may coexist with the originals. If two
   copies have conflicting edits, both are kept and the window reports their locations.
 - While a run is going the app runs at low priority and leaves two cores free; the computer stays usable.
-- **Licences:** the `Licenses` link beside the version number shows the licence texts of the components
+- **Licences:** the `Licenses` button in `Settings` shows the licence texts of the components
   each package carries: .NET on every system, and Avalonia, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus
   and the Inter font on macOS and Linux. The texts are inside the program file, so no copy is without them.
 
 ## Updates
 
-- Click the version number for [official GitHub releases](https://github.com/hero-999-dev/RomRedux/releases/latest).
-  The app checks this repository at startup and when you click `Check for updates`. If GitHub cannot
-  be reached or limits requests, a note appears at the bottom of the window.
+- The version stands at the end of `Settings`. The app checks the [official GitHub releases](https://github.com/hero-999-dev/RomRedux/releases/latest)
+  of this repository at startup and when you click `Check for updates`. If GitHub cannot
+  be reached or limits requests, a note appears under the button in `Settings`.
 - `Update` asks for confirmation, saves your settings, downloads the matching package and checks
   the release, file size and GitHub SHA-256 digest. A failed check blocks installation. The app
   sends no target paths, history or protected list with its requests.
@@ -343,7 +369,7 @@ folder of the first computer that opens it:
 
 | Field | What it holds |
 |---|---|
-| `Algorithm` | The chosen method (`Lzx`, `Xpress16K`, `Xpress8K`, `Xpress4K`). |
+| `Algorithm` | The method picked last, used for Suggestions and automatic repeats; the window marks none at launch (`Lzx`, `Xpress16K`, `Xpress8K`, `Xpress4K`). |
 | `Targets` | The paths on the Compress list. |
 | `Excluded` | The paths added to Protected. |
 | `ProtectionFormat`, `ReportProofs` | Profile format and identity records with SHA-256 digests for new reports. |

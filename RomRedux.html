@@ -409,14 +409,14 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   </div>
   <h3 id="bes-yenilik">0.6.2’de neler değişti?</h3>
   <div class="cards">
-    <article class="card" style="--c: var(--b1)"><h3>Ölçüm ve açılış</h3><p>Yeni hedef ekleyince ölçüm başlar. Uygulamayı yeniden açtığında varsa önceki değerleri tarihleriyle görürsün. <b>Açılışta ölç</b> başlangıçta kapalıdır. İstersen işaretle veya <b>Ölç</b> ile kendin yenile.</p></article>
+    <article class="card" style="--c: var(--b1)"><h3>Ölçüm ve açılış</h3><p>Yeni hedef ekleyince ölçüm başlar. Uygulamayı yeniden açtığında varsa önceki değerleri tarihleriyle görürsün. <b>Ayarlar → Açılışta ölç</b> başlangıçta kapalıdır. İstersen işaretle veya <b>Ölç</b> ile kendin yenile.</p></article>
     <article class="card" style="--c: var(--b2)"><h3>Görünüm ve ilerleme</h3><p>Açık ve koyu temalarda toplamlar işlem düğmelerinin yanında belirginleşti. Dosya sayısını, hızı ve geçen süreyi izle. Yeterli bilgi oluşunca kalan süre de görünür. Duraklama süreye eklenmez.</p></article>
-    <article class="card" style="--c: var(--b4)"><h3>Kazanç grafiği</h3><p>Hafıza sekmesinde işlemlerin net kazancını çizgiyle, dönemlik değişimi sütunlarla izle. Son 7, 30, 90 günü veya tüm geçmişi seç. Grafik işlem kayıtlarına dayanır.</p></article>
+    <article class="card" style="--c: var(--b4)"><h3>Kazanç grafiği</h3><p>Hafıza sekmesinde işlemlerin net kazancını çizgiyle, her işlemin değişimini sütunlarla izle. Son 7, 30, 90 günü veya tüm geçmişi seç. Grafik işlem kayıtlarına dayanır.</p></article>
   </div>
-  <p class="note"><b>Hafıza → Alan değişimi</b> Bir hedefin boyutu son sıkıştırmadan beri arttıysa dosya boyutlarını, diskte kapladığı alanı ve tasarruf değişimini ayrı ayrı incele. En çok büyüyenler önce gelir. <b>Hedeflerde ara</b> raporu bellekte süzer. Aday dosyaların tamamının boyutunu görürsün. Tahmini kazanç için <b>Sıkıştır → Ölç</b> seçeneğini kullan.</p>
+  <p class="note"><b>Hafıza → Ne geri doldu?</b> Sıkıştırarak kazandığın yerin ne kadarının geri dolduğunu ve hangi klasörlerin büyüdüğünü gösterir. Yalnızca bakar. <b>Yeniden sıkıştır</b> önce yeniden ölçer, sonra sorar. <b>Ayrıntılar</b> bütün karşılaştırmayı ve aramayı açar. Aday dosyaların tamamının boyutunu görürsün. Tahmini kazanç için <b>Sıkıştır → Ölç</b> seçeneğini kullan.</p>
   <p class="note"><b>Sıkıştırmadan sonra boş alan azalırsa</b> yeni dosyalar, indeksler, geçici kopyalar ve Geri Dönüşüm Kutusu da yer kullanabilir. Bu turda denenen <a href="https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation">Windows WOF</a> dosyalarında salt okunur aramalar sıkıştırmayı korudu. Bu bilgisayarda dosyayı yazma izniyle açıp kapatmak, içeriği değişmese de WOF sıkıştırmasını kaldırdı. Linux’ta <a href="https://github.com/kilobyte/compsize">compsize</a> ile bir dosyada sıkıştırılmış ve açık blokları birlikte gördük. Btrfs için uygulama dosya boyutlarını ve sayılarını gösterir.</p>
-  <h3 id="bosta-oner">Hafıza → Boştayken öner</h3>
-  <p>RomRedux açıkken bilgisayar beş dakika boşta kalırsa, listedeki daha önce sıkıştırılmış klasörler kontrol edilir. Dosyaların içeriği okunmaz. Bilgisayarı kullanmaya başladığında otomatik kontrol durur. Boşta kalma süresi doğrulanamazsa uygulama bekler. Bu özelliği <b>Hafıza</b> sekmesinden kapatabilirsin.</p>
+  <h3 id="bosta-oner">Ayarlar → Boştayken öner</h3>
+  <p>RomRedux açıkken bilgisayar 30 dakika boşta kalırsa, listedeki daha önce sıkıştırılmış klasörler kontrol edilir. Dosyaların içeriği okunmaz. Bilgisayarı kullanmaya başladığında otomatik kontrol durur. Boşta kalma süresi doğrulanamazsa uygulama bekler. Bu özelliği <b>Ayarlar</b> sekmesinden kapatabilirsin. Aynı sekmedeki <b>Arka planda başlat</b> açıksa RomRedux oturum açılınca penceresiz başlar, saatin yanında durur ve bulduğunu bildirir. Kendiliğinden sıkıştırmaz. <b>Kapatınca arka planda açık kal</b> açıksa pencereyi X ile kapattığında RomRedux aynı simgede çalışmayı sürdürür. Tamamen kapatmak için simgenin menüsünden <b>Çıkış</b>’ı seç.</p>
   <div class="cards">
     <article class="card" style="--c: var(--b1)"><h3>Değişimi gör</h3><p>Sıkıştırılmış dosya sayısı düşerken sıkıştırılmamış dosya sayısı artarsa ve uygun dosya varsa öneri çıkabilir. Windows ve Mac’te tasarrufun da düşmesi gerekir. Linux’ta dosya sayıları karşılaştırılır.</p></article>
     <article class="card" style="--c: var(--b2)"><h3>Klasörleri seç</h3><p><b>İncele</b> güncel durumu yeniden ölçer. Başlangıçta hiçbir klasör işaretli değildir. İstediğin klasörleri seç ve <b>Yeniden sıkıştır</b> düğmesine bas. Kontroller geçerse işlem başlar.</p></article>
@@ -506,15 +506,15 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
       <li>Hafıza sekmesi<ul>
         <li>Bu bilgisayarda açılan toplam yer</li><li>Her işlem kapalı tek satır</li>
         <li>Açılınca işlemin raporu</li><li>Başarısız dosyalar, sebebiyle</li>
-        <li>Seçileni geri aç · Kaydı sil · Geçmişi temizle</li>
-        <li>Alan değişimi · hedeflerde ara</li><li><a href="#bosta-oner">Boştayken öner</a> · onayla yeniden sıkıştır</li><li>Yeniden sıkıştır · isteğe bağlı haftalık işlem</li></ul></li>
+        <li>Kaydı sil · Geçmişi temizle · sağ tıkla geri aç</li>
+        <li>Ne geri doldu? · büyüyen klasörler</li><li><a href="#bosta-oner">Boştayken öner</a> · onayla yeniden sıkıştır</li></ul></li>
       <li>Güncelleme<ul>
         <li>Açılışta resmî GitHub sürümünü denetler</li><li>Yeni sürümde Güncelle, Sürüm notları ve Sonra seçeneklerini gösterir</li>
         <li>Paket adı, sürüm, boyut ve SHA-256 doğrulanır</li><li>Eski sürüm, yeni pencere açılana kadar saklanır</li>
-        <li>Güncellemeye bak düğmesi denetimi yineler</li><li>Sürüm numarası GitHub indirme sayfasını açar</li></ul></li>
+        <li>Güncellemeye bak düğmesi denetimi yineler</li><li>Sürüm numarası Ayarlar sekmesinin sonundadır</li></ul></li>
       <li>Dil<ul>
         <li>Türkçe · English · Deutsch · Français · Italiano · Español · Polski · Português</li>
-        <li>İlk açılışta sistemin dili</li><li>Alttaki Dil kutusu değiştirir, hafızada kalır</li>
+        <li>İlk açılışta sistemin dili</li><li>Ayarlar sekmesindeki Dil kutusu değiştirir, hafızada kalır</li>
         <li>Raporlar Türkçe yazılır</li></ul></li>
       <li>Korunanlar sekmesi<ul>
         <li>Windows ve WindowsApps sabit</li><li>Senin eklediğin klasörler</li>
@@ -592,7 +592,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
           </div>
           <div class="reading-row">
             <span id="demo-reading" role="status"></span>
-            <label><input id="demo-auto" type="checkbox"> Açılışta ölç</label>
+            <label><input id="demo-auto" type="checkbox"> Açılışta ölç (Ayarlar)</label>
             <button type="button" id="demo-reopen">Örneği yeniden aç</button>
           </div>
           <div class="actions">
@@ -639,7 +639,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
         <div><b id="demo-history-total">Örnek işlem geçmişi</b></div>
         <div class="graph-options">
           <output id="demo-chart-caption" aria-live="polite">Net kazanç</output>
-          <label>Grafik<select id="demo-mode"><option value="total">Toplam kazanç</option><option value="delta">Dönemlik değişim</option></select></label>
+          <label>Grafik<select id="demo-mode"><option value="total">Toplam kazanç</option><option value="delta">İşlem başına değişim</option></select></label>
           <label>Dönem<select id="demo-period"><option value="7">7 gün</option><option value="30">30 gün</option><option value="90">90 gün</option><option value="0">Tümü</option></select></label>
         </div>
         <figure class="plot">
@@ -663,7 +663,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
           </details>
         </div>
         <details id="demo-scope">
-          <summary>Alan değişimi örneği</summary>
+          <summary>“Ne geri doldu?” ayrıntıları örneği</summary>
           <p class="example-help">Bağımsız bir örnek. Burada arama yalnızca aşağıdaki üç satırı süzer. Bilgisayarındaki klasörler okunmaz.</p>
           <div class="scope-grid" aria-label="Örnek ölçümler">
             <div><span data-linux="Toplam boyut farkı">Diskteki değişim</span><strong data-linux="+2,0 GB">+3,0 GB</strong></div>
@@ -680,8 +680,8 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
             <li><b>Arşiv</b><span data-linux="Boyut 0 B · 14 dosya">Disk 0 B · Boyut 0 B</span></li>
           </ul>
         </details>
-        <div class="chips" style="margin-top:10px"><span class="chip">☑ Boştayken öner</span><span class="chip">Seçileni geri aç</span><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Alan değişimi</span><span class="chip">Yeniden sıkıştır</span><span class="chip">☐ Haftada bir kendiliğinden</span></div>
-        <p class="say"><b>Hafıza</b> sekmesinde işlem satırını açarak raporu incele. Geçmişi temizlediğinde kişisel notlar ve doğrulanamayan raporlar kalır. <b>Alan değişimi</b> bir karşılaştırma gösterir. <b>Yeniden sıkıştır</b> uygun dosyaları ölçer ve işlemden önce onay ister.</p>
+        <div class="chips" style="margin-top:10px"><span class="chip">Kaydı sil</span><span class="chip">Geçmişi temizle</span><span class="chip">Ne geri doldu?</span></div>
+        <p class="say"><b>Hafıza</b> sekmesinde işlem satırını açarak raporu incele. Geçmişi temizlediğinde kişisel notlar ve doğrulanamayan raporlar kalır. <b>Ne geri doldu?</b> büyüyen klasörleri gösterir. Bir kaydı geri açmak için ona sağ tıkla ve <b>Seçileni geri aç</b>’ı seç.</p>
       </div>
 
       <div class="panel" role="tabpanel" id="p3" aria-labelledby="t3" hidden>
@@ -707,7 +707,7 @@ C:\Örnek\Dokunma</div>
       <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.6.2</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
     </div>
   </div>
-  <p class="note">Bu etkileşimli örnekte boyutlar temsilîdir. <b>Listeyi temizle</b> örnek pencereyi ve grafiği başlangıç durumuna döndürür. Uygulamada sürüm numarasına tıklamak GitHub’daki son yayını açar. <b>Güncellemeye bak</b> yeni sürüm olup olmadığını denetler.</p>
+  <p class="note">Bu etkileşimli örnekte boyutlar temsilîdir. <b>Listeyi temizle</b> örnek pencereyi ve grafiği başlangıç durumuna döndürür. Uygulamada sürüm numarası Ayarlar sekmesinin sonundadır. <b>Güncellemeye bak</b> yeni sürüm olup olmadığını denetler.</p>
 </section>
 
 <section id="akis">
@@ -816,7 +816,7 @@ C:\Örnek\Dokunma</div>
         <li>WofSetFileDataLocation</li><li>FSCTL_DELETE_EXTERNAL_BACKING</li>
         <li>GetCompressedFileSizeW</li><li>AppUserModelID</li></ul></li>
       <li>Store.cs<ul>
-        <li>Memory · işlem kayıtları</li><li>HistoryEntry · geçmiş satırı</li><li>SpaceReview · alan değişimi</li>
+        <li>Memory · işlem kayıtları</li><li>HistoryEntry · geçmiş satırı</li><li>SpaceReview · ne geri doldu</li>
         <li>RunReport · rapor ve doğrulama</li><li>Fmt · boyut ve süre</li></ul></li>
       <li>DiskPanel.cs<ul>
         <li>Sürücü başına doluluk çubuğu</li></ul></li>
@@ -1231,13 +1231,17 @@ C:\Örnek\Dokunma</div>
     var bars = demo('mode').value === 'delta';
     points = [];
     selectedPoint = -1;
-    for (var i = 0; i < range; i += step) {
+    // One bar per operation; idle days take no room.
+    if (bars) history.forEach(function (item) {
+      if (item.ago < range) points.push({label:shortDate(item.ago), value:item.change});
+    });
+    else for (var i = 0; i < range; i += step) {
       var oldest = range - 1 - i, newest = Math.max(0, oldest - step + 1);
       points.push({label:shortDate(oldest) + (oldest === newest ? '' : ' – ' + shortDate(newest)), value:0});
     }
     history.forEach(function (item) {
       total += item.change;
-      if (item.ago < range) points[Math.floor((range - 1 - item.ago) / step)].value += item.change;
+      if (!bars && item.ago < range) points[Math.floor((range - 1 - item.ago) / step)].value += item.change;
     });
     points.forEach(function (point) { running += point.value; if (!bars) point.value = running; });
     demo('history-total').textContent = 'Örnek işlem geçmişi · ' + history.length + ' işlem · ' + chartAmount(total, true);
@@ -1281,7 +1285,7 @@ C:\Örnek\Dokunma</div>
     });
     line(chartLeft,y(0),right,y(0),'var(--muted)');
     if (bars) {
-      var width = Math.min(32,chartStep*.66);
+      var width = Math.min(240,chartStep*.78);
       points.forEach(function (p, i) {
         if (p.value === 0) return;
         el('rect',{x:x(i)-width/2,y:Math.min(y(p.value),y(0)),width:width,height:Math.max(1,Math.abs(y(p.value)-y(0))),
@@ -1296,7 +1300,7 @@ C:\Örnek\Dokunma</div>
       });
     }
     label(points[0].label.slice(0,10),w<360?10:chartLeft,height-10,'start');
-    label(shortDate(0),right,height-10,'end');
+    label(points[points.length-1].label.slice(-10),right,height-10,'end');
     var index = selectedPoint < 0 ? points.length-1 : selectedPoint;
     var item = points[index], caption = item.label+'   '+chartAmount(item.value,true);
     chart.setAttribute('aria-valuenow',String(index+1));

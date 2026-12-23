@@ -13,19 +13,36 @@ static class Program
             Memory memory = Memory.Load(null);
             Environment.Exit(Recompress.Headless(memory, Enum.TryParse(memory.Algorithm, out Algorithm m) ? m : Algorithm.Lzx, IsAdmin()));
         }
-        Native.NameForTaskbar("RomRedux.App");
+        if (args.Length >= 1 && args[0] == Background.Argument)
+        {
+            Memory memory = Memory.Load(null);
+            using FileStream? only = Background.Claim(memory.ProfileFile);
+            if (only == null) return;
+            ApplicationConfiguration.Initialize();
+            L.Use(memory.Language);
+            using var tray = new Tray(new BackgroundCheck(memory));
+            Application.Run(tray);
+            return;
+        }
+        Background.Reviewing = args.Contains(Background.ReviewArgument);
+        Native.NameForTaskbar(TaskbarIcon.Id);
         Memory profile = Memory.Load();
         Engine guard = profile.CreateEngine();
         Updater.SelfWork = Task.Run(() => CompressSelf(guard));
         Updater.Prepare = file =>
         {
-            if (!profile.CreateEngine().IsProtected(file) && !Native.Probe(file, new FileInfo(file).Length).Compressed)
+            if (!Memory.Load().CreateEngine().IsProtected(file) && !Native.Probe(file, new FileInfo(file).Length).Compressed)
                 Native.Compress(file, Algorithm.Lzx);
         };
         ApplicationConfiguration.Initialize();
         Theme.Use(profile.Theme);
-        Application.Run(new MainForm());
+        // Read once: the window goes on with the same memory, unless something was in the way of it just now.
+        Windows.MainForm = profile.CanProcess ? new MainForm(profile) : new MainForm();
+        Application.Run(Windows);
     }
+
+    /// <summary>Names the window the program lives by: another language or theme puts a new one in its place.</summary>
+    public static readonly ApplicationContext Windows = new();
 
     static bool IsAdmin()
     {

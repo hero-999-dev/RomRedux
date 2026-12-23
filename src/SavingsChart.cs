@@ -56,7 +56,7 @@ sealed class SavingsChart : Control
         g.Clear(Theme.Soft);
         float s = DeviceDpi / 96f;
         double width = ClientSize.Width / s, height = ClientSize.Height / s;
-        if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -2, -2));
+        if (Focused && ShowFocusCues) FocusRing.Draw(g, Rectangle.Inflate(ClientRectangle, -2, -2), Theme.Accent, this);
         if (Data.Points.Length == 0 || width < 220 || height < 50) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float X(int i) => (float)Data.X(i, width) * s;
@@ -65,8 +65,8 @@ sealed class SavingsChart : Control
         using var zero = new Pen(Theme.Muted, s);
         using var line = new Pen(Theme.Accent, 2.2f * s) { LineJoin = LineJoin.Round };
         using var fill = new SolidBrush(Color.FromArgb(34, Theme.Accent));
-        using var up = new SolidBrush(Theme.Gain);
-        using var down = new SolidBrush(Theme.Warn);
+        using var up = new SolidBrush(Theme.Accent);
+        using var down = new SolidBrush(Theme.Muted);
         using var dot = new SolidBrush(Theme.Accent);
         float left = (float)Savings.Left * s, right = ClientSize.Width - (float)Savings.Right * s;
         float floor = Y(0);
@@ -75,11 +75,9 @@ sealed class SavingsChart : Control
         {
             float y = Y(level);
             g.DrawLine(rule, left, y, right, y);
-            TextRenderer.DrawText(g, Fmt.Bytes(level), Font, new Rectangle((int)(5*s), (int)(y-10*s), (int)(left-13*s), (int)(20*s)),
-                Theme.Muted, flags | TextFormatFlags.Right);
         }
         g.DrawLine(zero, left, floor, right, floor);
-        float bar = (float)Math.Min(28, Data.Spacing(width) * .64) * s;
+        float bar = (float)Data.BarWidth(width) * s;
         PointF[] positions = Enumerable.Range(0, Data.Points.Length).Select(i => new PointF(X(i), Y(Data.Value(i)))).ToArray();
         if (Data.Bars)
         {
@@ -110,8 +108,21 @@ sealed class SavingsChart : Control
             g.DrawLine(zero, point.X, Y(Data.High), point.X, Y(Data.Low));
             g.FillEllipse(dot, point.X-5*s, point.Y-5*s, 10*s, 10*s);
         }
+        // Inside the plot, above their own line and over the drawing, so the chart keeps its whole width.
+        foreach (long level in Data.Axis)
+        {
+            if (level == 0) continue;
+            string text = Fmt.Bytes(level);
+            var box = new Rectangle((int)left, (int)(Y(level) - 18*s), TextRenderer.MeasureText(g, text, Font, Size.Empty, flags).Width + (int)(4*s), (int)(16*s));
+            TextRenderer.DrawText(g, text, Font, box, Theme.Muted, Theme.Soft, flags | TextFormatFlags.Left);
+        }
         Rectangle axis = new((int)left, (int)(height*s - 23*s), (int)(right-left), (int)(21*s));
-        if (Data.Points.Length == 1)
+        int date = TextRenderer.MeasureText(g, Savings.Day(Data.Points[0].From), Font, Size.Empty, flags).Width;
+        if (Data.DateEach(width, date / s))
+            for (int i = 0; i < positions.Length; i++)
+                TextRenderer.DrawText(g, Savings.Day(Data.Points[i].From), Font,
+                    new Rectangle((int)(positions[i].X - date / 2f), axis.Top, date + 2, axis.Height), Theme.Muted, flags | TextFormatFlags.HorizontalCenter);
+        else if (Data.Points.Length == 1)
             TextRenderer.DrawText(g, Savings.Day(Data.Points[0].From), Font, axis, Theme.Muted, flags | TextFormatFlags.HorizontalCenter);
         else
         {

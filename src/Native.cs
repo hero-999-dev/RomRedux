@@ -147,7 +147,8 @@ static class Native
         if (meta.IsInvalid || !TryStamp(meta, out var stamp) || stamp.Length != length)
             return (length, false, true);
         version = stamp.Version;
-        long onDisk = SizeOnDisk(path, -1);
+        // Through the same handle: asking by name would open the file a second time.
+        long onDisk = GetFileInformationByHandleEx(meta, 8, out FileCompressionInfo stored, Marshal.SizeOf<FileCompressionInfo>()) ? stored.Size : -1;
         reliable = onDisk >= 0;
         if (!reliable) onDisk = length;
         return (onDisk, onDisk < length, stamp.Links != 1 || (stamp.Attributes & FileAttributes.Directory) != 0);
@@ -234,8 +235,53 @@ static class Native
     [StructLayout(LayoutKind.Sequential)]
     struct FileStandardInfo { public long Allocation, Length; public uint Links; public byte DeletePending, Directory; }
     [StructLayout(LayoutKind.Sequential)]
+    struct FileCompressionInfo { public long Size; public ushort Format; public byte Unit, Chunk, Cluster, Reserved1, Reserved2, Reserved3; }
+    [StructLayout(LayoutKind.Sequential)]
     struct FileBasicInfo { public long Created, Accessed, Written, Changed; public FileAttributes Attributes; }
 
+    internal readonly record struct Listed(string Name, FileAttributes Attributes, long Length, long Allocated, ulong Id);
+
+    /// <summary>
+    /// The entries of one folder with the sizes and ids the folder itself holds, so no file has to be opened for them.
+    /// Links and files that are not on this disk are left out. Throws when the folder cannot be read to its end.
+    /// </summary>
+    internal static unsafe List<Listed> List(string dir)
+    {
+        const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+        const int FileIdExtdDirectoryInfo = 19, NoMoreFiles = 18, WofTag = unchecked((int)0x80000017);
+        const FileAttributes Elsewhere = FileAttributes.Offline | (FileAttributes)0x400000;
+        using var folder = CreateFileW(LongPath(dir), ListDirectory, ShareAll, IntPtr.Zero, OpenExisting,
+            BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+        if (folder.IsInvalid) throw new IOException(dir, Marshal.GetLastPInvokeError());
+        var found = new List<Listed>();
+        long[] room = System.Buffers.ArrayPool<long>.Shared.Rent(8192);
+        try
+        {
+            fixed (long* start = room)
+                while (true)
+                {
+                    if (!GetFileInformationByHandleEx(folder, FileIdExtdDirectoryInfo, start, room.Length * sizeof(long)))
+                    {
+                        int error = Marshal.GetLastPInvokeError();
+                        return error == NoMoreFiles ? found : throw new IOException(dir, error);
+                    }
+                    for (byte* at = (byte*)start; ; at += *(int*)at)
+                    {
+                        var attributes = *(FileAttributes*)(at + 56);
+                        var name = new ReadOnlySpan<char>(at + 88, *(int*)(at + 60) / sizeof(char));
+                        bool link = (attributes & FileAttributes.ReparsePoint) != 0 && *(int*)(at + 68) != WofTag;
+                        if (!link && (attributes & Elsewhere) == 0 && name is not "." and not "..")
+                            found.Add(new(name.ToString(), attributes, *(long*)(at + 40), *(long*)(at + 48),
+                                *(ulong*)(at + 72) ^ *(ulong*)(at + 80) * 0x9E3779B97F4A7C15));
+                        if (*(int*)at == 0) break;
+                    }
+                }
+        }
+        finally { System.Buffers.ArrayPool<long>.Shared.Return(room); }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern unsafe bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, void* info, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -244,6 +290,8 @@ static class Native
     static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileStandardInfo info, int size);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileBasicInfo info, int size);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int kind, out FileCompressionInfo info, int size);
 
     static bool TryStamp(SafeFileHandle handle, out FileStamp stamp, bool allowDirectory = false)
     {

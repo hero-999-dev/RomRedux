@@ -1,5 +1,10 @@
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using RomRedux;
 
 static class FeatureChecks
@@ -21,6 +26,52 @@ static class FeatureChecks
         Working = true, Phase = "Sıkıştırılıyor", TotalBytes = 10L << 30, DoneBytes = 6L << 30,
         TotalFiles = 1250, DoneFiles = 750, CurrentFile = Path.Combine("Oyunlar", "Paketler", "data.bin")
     };
+
+    /// <summary>Another language opens a new window over the same work; another theme recolours the open one.</summary>
+    internal static void Swap(string profile)
+    {
+        Environment.SetEnvironmentVariable("ROMREDUX_LANG", null);
+        var opened = new List<MainWindow>();
+        using var watch = Window.WindowOpenedEvent.AddClassHandler<MainWindow>((w, _) => opened.Add(w));
+        static T Field<T>(MainWindow w, string name) =>
+            (T)typeof(MainWindow).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
+        var seed = Memory.Load(profile);
+        seed.Language = "tr";
+        if (!seed.Save()) throw new IOException("Unable to prepare the swap memory.");
+        var window = new MainWindow(profile) { Width = 1000, Height = 640 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        string[] paths = ["/example/1", "/example/2", "/example/3"];
+        Field<Memory>(window, "memory").Targets.AddRange(paths);
+        foreach (string path in paths)
+            typeof(MainWindow).GetMethod("NewRow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(window, [path]);
+        Dispatcher.UIThread.RunJobs();
+        if (Field<Table>(window, "targets").Rows.Count != 3) throw new InvalidOperationException("Swap needs three rows");
+        Field<Table>(window, "targets").Rows[1].Checked = false;
+        Field<TabControl>(window, "tabs").SelectedIndex = 3;
+        opened.Clear();
+
+        Field<ComboBox>(window, "theme").SelectedIndex = 2;
+        Dispatcher.UIThread.RunJobs();
+        if (opened.Count != 0 || window.ActualThemeVariant != ThemeVariant.Dark) throw new InvalidOperationException("Theme did not change in place");
+
+        foreach (int choice in new[] { 0, 2 })
+        {
+            Field<ComboBox>(window, "language").SelectedIndex = choice;
+            Dispatcher.UIThread.RunJobs();
+            if (opened.Count != 1 || window.IsVisible) throw new InvalidOperationException($"Language {choice} opened {opened.Count} windows, code {L.Code}, old one visible {window.IsVisible}");
+            window = opened[0];
+            opened.Clear();
+            var rows = Field<Table>(window, "targets").Rows;
+            if (L.Code != L.Languages[choice].Code || Field<ComboBox>(window, "language").SelectedIndex != choice ||
+                !Equals(Field<Button>(window, "compress").Content, L.T("Sıkıştır")) || window.ActualThemeVariant != ThemeVariant.Dark ||
+                rows.Count != 3 || rows.Count(r => r.Checked) != 2 || rows[1].Checked ||
+                Field<TabControl>(window, "tabs").SelectedIndex != 3 || window.ClientSize != new Size(1000, 640))
+                throw new InvalidOperationException($"Work lost with the language: {rows.Count} rows, {window.ClientSize}");
+        }
+        window.Close();
+        Console.WriteLine("Language and theme change in place passed.");
+    }
 
     internal static void Run(string root)
     {
@@ -158,15 +209,23 @@ static class FeatureChecks
         Require(graph.Hit(graph.X(2, 860), 860) == 2 && graph.Hit(0, 860) == -1 && graph.Move(-1) && graph.Focus == 6 &&
             graph.Move(-1) && graph.Focus == 5 && graph.Caption.Contains(graph.Points[5].Date), "chart pointer and keyboard");
         graph.Update(history, today, 1, true);
-        Require(graph.Focus == -1 && graph.Points.Length == 30 && graph.Value(28) == -(103L << 20) &&
-            graph.Low < 0 && graph.Y(graph.Low, 120) > graph.Y(0, 120), "30-day negative bars and baseline");
+        Require(graph.Focus == -1 && graph.Points.Length == 12 && graph.Value(10) == -(103L << 20) &&
+            graph.Low < 0 && graph.Y(graph.Low, 120) > graph.Y(0, 120), "a bar for each operation and none for an idle day");
         graph.Update(history, today, 2, false);
         Require(graph.Points.Length == 45 && graph.Points[^1].Through == today && graph.Value(44) == history.Sum(h => h.Before - h.After),
             "90-day bounded buckets preserve totals");
         history.Add(new HistoryEntry { When = today, Before = 1234 });
         history.Add(new HistoryEntry { When = today.AddDays(1), Before = 99 });
         graph.Update(history, today, 3, true);
+        Require(graph.Points.Length == 13 && graph.Points[^1].Delta == 398L << 20 && graph.Points[^2].Delta == 1234, "operations of one day stay apart, future ones out");
+        graph.Update(history, today, 3, false);
         Require(graph.Points.Length == 12 && graph.Points[^1].Delta == (398L << 20) + 1234, "all history aggregates by day without future events");
+        HistoryEntry Line(int day, string run, long gain) => new() { When = today.AddDays(-day).AddHours(9), Run = run, Action = "compress", Before = gain };
+        graph.Update([Line(200, "a", 5), Line(200, "a", 7), Line(90, "b", 0), Line(1, "c", 9)], today, 3, true);
+        Require(graph.Points.Select(p => p.Delta).SequenceEqual([12L, 9L]) && graph.Points[^1].Balance == 21 &&
+            graph.Points[0].Date == Fmt.When(today.AddDays(-200).AddHours(9)), "targets of one operation share a bar, one without change has none");
+        graph.Update(Enumerable.Range(0, 100).Select(i => Line(100 - i, "r" + i, 1)), today, 3, true);
+        Require(graph.Points.Length == 34 && graph.Points.Sum(p => p.Delta) == 100, "bounded bars keep the total");
         graph.Update([new HistoryEntry { When = today.AddYears(-1), Before = 512 }], today, 0, false);
         Require(graph.Points.Length == 0 && !graph.Move(1), "empty period");
         graph.Update([new HistoryEntry { When = today, Before = 3, After = 3 }], today, 3, false);

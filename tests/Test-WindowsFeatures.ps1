@@ -64,8 +64,12 @@ if (!$model.Save()) { throw 'Test profile not saved' }
 Open-RomReduxFixture
 try {
     $auto = Get-RomReduxControl 'autoMeasure'
+    (Get-RomReduxControl 'tabs').SelectedIndex = 4
+    [Windows.Forms.Application]::DoEvents()
+    $offered = $auto.Visible
+    (Get-RomReduxControl 'tabs').SelectedIndex = 0
     $null = Invoke-RomReduxMeasure -Startup
-    Confirm-RomReduxFeature ($auto.Visible -and !$auto.Checked -and (Get-RomReduxControl 'totalSize').Text -eq '–') 'No measurement on default startup'
+    Confirm-RomReduxFeature ($offered -and !$auto.Checked -and (Get-RomReduxControl 'totalSize').Text -eq '–') 'No measurement on default startup'
     $fresh = Invoke-RomReduxMeasure
     Confirm-RomReduxFeature ((Get-RomReduxControl 'totalSize').Text -eq [RomRedux.Fmt]::Bytes(16MB) -and !(Get-RomReduxControl 'recentCheck')) 'First preview measures full selection'
     $auto.Checked = $true

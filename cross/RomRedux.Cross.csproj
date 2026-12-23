@@ -13,7 +13,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>RomRedux</AssemblyName>
     <RootNamespace>RomRedux</RootNamespace>
-    <Version>0.6.2</Version>
+    <Version>0.6.3</Version>
     <!-- Release artifacts are built before tagging, including from source ZIPs. -->
     <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Release'">false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -36,6 +36,8 @@
     <InternalsVisibleTo Include="RomRedux.UiTests" />
     <Compile Include="..\src\Engine.cs" Link="Shared\Engine.cs" />
     <Compile Include="..\src\GainEstimates.cs" Link="Shared\GainEstimates.cs" />
+    <Compile Include="..\src\FolderSizes.cs" Link="Shared\FolderSizes.cs" />
+    <Compile Include="..\src\Ram.cs" Link="Shared\Ram.cs" />
     <Compile Include="..\src\Protection.cs" Link="Shared\Protection.cs" />
     <Compile Include="..\src\Profile.cs" Link="Shared\Profile.cs" />
     <Compile Include="..\src\SelectionPreview.cs" Link="Shared\SelectionPreview.cs" />
@@ -45,6 +47,7 @@
     <Compile Include="..\src\SpaceReview.cs" Link="Shared\SpaceReview.cs" />
     <Compile Include="..\src\SessionIdle.cs" Link="Shared\SessionIdle.cs" />
     <Compile Include="..\src\IdleSavings.cs" Link="Shared\IdleSavings.cs" />
+    <Compile Include="..\src\Background.cs" Link="Shared\Background.cs" />
     <Compile Include="..\src\Store.cs" Link="Shared\Store.cs" />
     <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
     <Compile Include="..\src\UpdateReceipt.cs" Link="Shared\UpdateReceipt.cs" />

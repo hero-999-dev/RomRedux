@@ -100,6 +100,8 @@ Check 'the add-folder estimate covers only eligible, unprotected files' ($previe
 $standalone = [RomRedux.Engine]::new($null).Preview([string[]]@($one[0], "$t\data\packed.zip", "$t\data\small.txt", "$t\missing"), $none)
 Check 'individual files also get a preview below the whole-drive threshold' ($standalone[0].EstimatedGain -gt 0 -and $standalone[0].Logical -eq (Get-Item $one[0]).Length)
 Check 'already packed formats and tiny files count for size only' ($standalone[1].EstimatedGain -eq 0 -and $standalone[1].Logical -gt 0 -and $standalone[2].EstimatedGain -eq 0)
+$away = [RomRedux.Engine]::new($null).Compress([string[]]@("$t\missing"), [RomRedux.Algorithm]::Xpress4K, $none)
+Check 'a compression that found no folder leaves no history line' ($away[0].Missed($true) -and -not $away[0].Missed($false) -and -not $standalone[2].Missed($true))
 Check 'a missing target is not a measured zero' ($standalone[3].Unavailable -and $null -eq $standalone[3].EstimatedGain)
 $held = [IO.File]::Open($one[0], 'Open', 'ReadWrite', 'None')
 try {
@@ -155,6 +157,30 @@ $stopped = $false; try { $null = $job2.Wait(20000) } catch { $stopped = $true }
 Check 'stop works while paused' ($stopped -or $job2.IsCompleted)
 Check 'a stopped paused run is no longer paused' (-not $pe2.Paused)
 [RomRedux.Engine]::new($null).Decompress([string[]]@($pd), $none) | Out-Null
+
+'--- pause while measuring'
+$md = "$t\pause-measure"
+1..300 | ForEach-Object { $null = New-Item -ItemType Directory -Force "$md\d$_"; 1..10 | ForEach-Object -Begin { $d = $_ } { Set-Content "$md\d$d\f$_.txt" ('measure line ' * 800) } }
+Add-Type -ReferencedAssemblies "$t\bin\RomRedux.dll", System.Collections, System.Runtime -TypeDefinition 'public static class PauseMeasure { public static System.Threading.Tasks.Task<object> Start(RomRedux.Engine e, string[] t, System.Threading.CancellationToken ct) => System.Threading.Tasks.Task.Run<object>(() => e.Preview(t, ct)); }'
+$plain = [RomRedux.Engine]::new($null).Preview([string[]]@($md), $none)[0]
+$me = [RomRedux.Engine]::new($null)
+$job = [PauseMeasure]::Start($me, [string[]]@($md), $none)
+$sw.Restart(); while (-not $me.CanPause -and $sw.ElapsedMilliseconds -lt 5000) { [Threading.Thread]::Yield() | Out-Null }
+$me.Pause(); Start-Sleep -Milliseconds 300
+$held = $me.ScannedFiles; Start-Sleep -Milliseconds 700
+Check "a paused measurement stops reading ($held of $($plain.Files) read while paused)" ($me.Paused -and $me.ScannedFiles -eq $held -and $held -lt $plain.Files -and -not $job.IsCompleted)
+$clock = [RomRedux.Engine].Assembly.GetType('RomRedux.Activity'); $anyway = [Reflection.BindingFlags]'Public,NonPublic,Instance'
+$shown = $clock.GetMethod('Read', $anyway).Invoke([Activator]::CreateInstance($clock, $true), @($me))
+Check 'the window says that the measurement is paused' ($shown.Summary.StartsWith('Duraklatıldı') -and $shown.Detail.StartsWith('Kaldığı dosyadan'))
+$me.Resume(); $null = $job.Wait(60000); $mr = $job.Result[0]
+Check 'a resumed measurement counts everything once' ($mr.Files -eq $plain.Files -and $mr.Logical -eq $plain.Logical -and $mr.DiskBefore -eq $plain.DiskBefore -and $mr.Loose -eq $plain.Loose)
+Check 'the pause of a measurement is counted apart' ($me.PausedTime.TotalMilliseconds -ge 900 -and -not $me.Paused -and -not $me.CanPause)
+$pc = [Threading.CancellationTokenSource]::new(); $me2 = [RomRedux.Engine]::new($null)
+$job2 = [PauseMeasure]::Start($me2, [string[]]@($md), $pc.Token)
+$sw.Restart(); while (-not $me2.CanPause -and $sw.ElapsedMilliseconds -lt 5000) { [Threading.Thread]::Yield() | Out-Null }
+$me2.Pause(); Start-Sleep -Milliseconds 200; $pc.Cancel()
+$stopped = $false; try { $null = $job2.Wait(20000) } catch { $stopped = $_.Exception.InnerException.InnerException -is [OperationCanceledException] }
+Check 'a paused measurement can be stopped' ($stopped -and -not $me2.Paused)
 
 '--- stopped before the start'
 $c = [Threading.CancellationTokenSource]::new(); $c.Cancel()
@@ -249,11 +275,11 @@ Check 'a run without a report file has none' ($null -eq $fresh.LoadReport('yok')
 $f = [RomRedux.MainForm]::new("$t\memory.json")
 $f.StartPosition = 'Manual'; $f.Location = [Drawing.Point]::new(-3000, 50); $f.Show(); [Windows.Forms.Application]::DoEvents()
 $tabs = $f.Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
-foreach ($i in 0, 1, 2, 3) {
+foreach ($i in 0..4) {
     $tabs.SelectedIndex = $i; [Windows.Forms.Application]::DoEvents()
     $b = [Drawing.Bitmap]::new($f.Width, $f.Height); $f.DrawToBitmap($b, [Drawing.Rectangle]::new(0, 0, $f.Width, $f.Height)); $b.Save("$t\window-$i.png"); $b.Dispose()
 }
-Check "window opened and drawn ($t\window-0..3.png)" (Test-Path "$t\window-3.png")
+Check "window opened and drawn ($t\window-0..4.png)" ($tabs.TabCount -eq 5 -and (Test-Path "$t\window-4.png"))
 
 # The suggestions: Program Files (changed too much) and the Public folder (suitable). The scratch data folder
 # is in the compress list, so it is not shown as a suggestion. The window's own methods are called, since nothing here can click.
@@ -280,6 +306,7 @@ $b = [Drawing.Bitmap]::new($f.Width, $f.Height); $f.DrawToBitmap($b, [Drawing.Re
 $picked = $tabs.TabPages[1].Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.Label] -and $_.Text -like 'İşaretli*' }
 Check 'the ticked rows are added up under the list' ($picked.Text -eq 'İşaretli: 1 klasör · 3,00 GB · tahmini kazanç ≈ 1,00 GB')
 $picker=$f.GetType().GetField('algorithm', [Reflection.BindingFlags]'NonPublic, Instance').GetValue($f)
+Check 'no method is marked until one is picked' ($picker.SelectedIndex -eq -1)
 $picker.SelectedIndex=0
 Check 'scan rows and checked gains follow LZX without losing the selection' ($picked.Text -eq 'İşaretli: 1 klasör · 3,00 GB · tahmini kazanç ≈ 2,00 GB' -and $list.CheckedItems.Count -eq 1)
 $picker.SelectedIndex=2
@@ -313,8 +340,35 @@ Check 'taken out of the compress list it is a suggestion again' ((Paths) -eq "$e
 $list.Items | Where-Object { $_.Text -eq $env:PUBLIC } | ForEach-Object { $_.Checked = $true }
 Call 'ProtectSuggested' @()
 $kept = [RomRedux.Memory]::Load("$t\memory.json")
-$box = $tabs.TabPages[3].Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.ListBox] }
-Check 'ticked suggestions move to Korunanlar' ($kept.Excluded -contains $env:PUBLIC -and $box.Items -contains $env:PUBLIC)
+$box = $tabs.TabPages[3].Controls[0].Controls | Where-Object { $_ -is [Windows.Forms.ListView] }
+$shielded = $box.Items | Where-Object { $_.Text -eq $env:PUBLIC }
+Check 'ticked suggestions move to Korunanlar' ($kept.Excluded -contains $env:PUBLIC -and $shielded)
+Check 'a size is not read while the page is out of view' ($shielded.SubItems[1].Text -eq '…')
+$null = $f.Handle
+$tabs.SelectedIndex = 3
+Call 'ReadProtectedSizes' @()
+$until = [DateTime]::UtcNow.AddSeconds(60)
+while ($shielded.SubItems[1].Text -eq '…' -and [DateTime]::UtcNow -lt $until) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+Check 'the page shows what a protected folder takes' ($shielded.SubItems[1].Text -match '\d')
+$sized = [IO.Directory]::CreateDirectory("$t\sized\inner").Parent.FullName
+$noise = [byte[]]::new(1MB); [Random]::new(7).NextBytes($noise)
+[IO.File]::WriteAllBytes("$sized\one.bin", $noise); [IO.File]::WriteAllBytes("$sized\inner\two.bin", $noise)
+$null = New-Item -ItemType HardLink -Path "$sized\inner\again.bin" -Target "$sized\one.bin"
+$null = New-Item -ItemType Junction -Path "$sized\alias" -Target "$sized\inner"
+$measure = [RomRedux.Memory].Assembly.GetType('RomRedux.FolderSizes').GetMethod('Measure', [Reflection.BindingFlags]'NonPublic,Static')
+$answer = $measure.Invoke($null, @($sized, [Threading.CancellationToken]::None, $null))
+Check 'a file with two names counts once and links are not followed' ($answer.Item1 -eq 2MB -and -not $answer.Item2)
+Check 'a folder that is gone has no size' ($null -eq $measure.Invoke($null, @("$t\gone", [Threading.CancellationToken]::None, $null)).Item1)
+$sizesType = $measure.DeclaringType; $static = [Reflection.BindingFlags]'NonPublic,Public,Static'
+$known = $sizesType.GetField('known', $static).GetValue($null)
+$null = [IO.Directory]::CreateDirectory("$t\beside"); $beside = [RomRedux.Memory]::Load("$t\beside\memory.json"); $null = $beside.Save()
+$known[$sized] = [ValueTuple[Nullable[long], bool, datetime]]::new(2MB, $false, [datetime]::UtcNow)
+$sizesType.GetMethod('KeepBeside', $static).Invoke($null, @($beside)); $sizesType.GetMethod('Save', $static).Invoke($null, @())
+$known.Clear(); $sizesType.GetMethod('KeepBeside', $static).Invoke($null, @($beside))
+Check 'the sizes read once are there for the next window' ($known.Count -ge 1 -and $known[$sized].Item1 -eq 2MB)
+$known.Clear(); [IO.File]::WriteAllText("$t\beside\sizes.json", '{broken'); $sizesType.GetMethod('KeepBeside', $static).Invoke($null, @($beside))
+Check 'a broken size file only means reading again' ($known.Count -eq 0)
+$sizesType.GetField('keeper', $static).SetValue($null, $null)
 Check 'and leave the suggestions and the compress list' ((Paths) -eq $env:ProgramFiles -and $kept.Suggestions.Count -eq 2 -and $kept.Targets -notcontains $env:PUBLIC)
 $tabs.SelectedIndex = 1; [Windows.Forms.Application]::DoEvents()
 $b = [Drawing.Bitmap]::new($f.Width, $f.Height); $f.DrawToBitmap($b, [Drawing.Rectangle]::new(0, 0, $f.Width, $f.Height)); $b.Save("$t\window-1.png"); $b.Dispose()
@@ -348,7 +402,7 @@ $report = $kept.LoadReport($run)
 Check "the run wrote a report file ($run)" ($run -like '*-compress' -and (Test-Path "$t\reports\$run.txt"))
 Check 'the report holds the free space and the failed file with its reason' ($report.Free.Count -eq 1 -and $report.Failed.Count -eq 1 -and $report.Failed[0].Item1 -eq "$t\data" -and $report.Failed[0].Item2[0].Path -eq $held.Name -and $report.Failed[0].Item2[0].Reason -eq 'kullanımda')
 Check 'the new run is the first line, closed' ($tree.Nodes.Count -eq 2 -and -not $tree.Nodes[0].IsExpanded -and $tree.Nodes[0].Text -like '* · Sıkıştırma · XPRESS8K · 1 hedef · kazanç * · 1 başarısız')
-Check 'the summary names the last compression' ($summary.Text -like "* · 2 işlem · son sıkıştırma: $($kept.History[-1].When.ToString('dd.MM.yyyy HH:mm'))")
+Check 'the summary names the last compression' ($summary.Text -like "2 işlem · son sıkıştırma: $($kept.History[-1].When.ToString('dd.MM.yyyy HH:mm'))")
 $tree.Nodes[0].Expand()
 $shown = Lines $tree.Nodes[0]
 "  $($shown -replace "`n", "`n  ")"
@@ -390,6 +444,7 @@ try {
     $items = Get-FirstUseControl 'targets'
     $size = Get-FirstUseControl 'totalSize'
     $estimate = Get-FirstUseControl 'estimatedGain'
+    (Get-FirstUseControl 'algorithm').SelectedIndex = 0
     Check 'an empty list opens directly on the drop area' ($welcome.Visible -and $welcome.AllowDrop -and -not $items.Visible)
     [void][IO.Directory]::CreateDirectory("$t\Games")
     [void][IO.Directory]::CreateDirectory("$t\Games2")

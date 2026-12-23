@@ -38,6 +38,9 @@ function Confirm-Space([bool]$ok,[string]$message) {
 function Get-SpaceValue($obj,[string]$property) {
     return $obj.GetType().GetProperty($property,$flags).GetValue($obj)
 }
+function Get-SpaceStatic([string]$property) {
+    return $space.GetProperty($property,[Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+}
 function Open-SpaceFixture {
     $script:window=[RomRedux.MainForm]::new($profile)
     $window.StartPosition='Manual'
@@ -119,27 +122,64 @@ foreach ($lang in [RomRedux.L]::Languages) {
             $dlg.Location=[Drawing.Point]::new(-6000,0)
             $dlg.Show()
             [Windows.Forms.Application]::DoEvents()
-            $tabs=@($dlg.Controls[0].Controls|Where-Object {$_ -is [Windows.Forms.TabControl]})[0]
-            $head=@(Get-Fields $tabs.TabPages[0])[0]
-            Confirm-Space ($head.ReadOnly -and $head.Text -eq (Get-SpaceValue $review Overview) -and
-                !$head.Text.Contains($Folder) -and $head.Height -gt 90) 'private details excluded from overview'
+            $fields=@(Get-Fields $dlg)
+            $list=@($fields|Where-Object AccessibleName -eq (Get-SpaceStatic Growing))[0]
+            $detail=@($fields|Where-Object AccessibleName -eq (Get-SpaceStatic More))[0]
+            $filter=@($fields|Where-Object {!$_.ReadOnly})[0]
+            Confirm-Space ($fields[0].Text -eq (Get-SpaceValue $review Headline) -and $list.Visible -and !$detail.Visible -and
+                $list.Text -eq (Get-SpaceValue $review Grown) -and $list.Text.Contains($target) -and
+                !$list.Text.Contains($secret)) 'the answer first, then what grew'
+            # Paths in the list are local; the picture gets invented ones.
+            $list.Text="+2,1 GB   D:\Oyunlar\Örnek`r`n+640,0 MB   D:\Belgeler"
             Save-View $dlg 'summary'
             $dlg.ClientSize=[Drawing.Size]::new(420,310)
             [Windows.Forms.Application]::DoEvents()
-            Confirm-Space ($head.Text -eq (Get-SpaceValue $review Summary) -and $head.Height -gt 85) 'small summary includes metrics'
-            $tabs.SelectedIndex=1
+            $buttons=@($dlg.Controls[0].Controls|Where-Object {$_ -is [Windows.Forms.TableLayoutPanel]}|ForEach-Object {$_.Controls}|Where-Object {$_ -is [Windows.Forms.Button]})
+            Confirm-Space ($buttons.Count -eq 3 -and !@($buttons|Where-Object {!$_.Visible -or $_.Right -gt $_.Parent.Width}) -and
+                $list.Height -gt 60) 'every button fits the narrow window'
+            Save-View $dlg 'narrow'
+            @($buttons|Where-Object Text -eq (Get-SpaceStatic More))[0].PerformClick()
             [Windows.Forms.Application]::DoEvents()
-            $fields=@(Get-Fields $tabs.TabPages[1])
-            $filter=@($fields|Where-Object {!$_.ReadOnly})[0]
-            $detail=@($fields|Where-Object ReadOnly)[0]
-            Confirm-Space ($detail.Text.Contains($target) -and !$detail.Text.Contains($secret) -and
-                $detail.Visible -and $filter.Visible -and $detail.Height -gt 80) 'narrow review targets'
+            Confirm-Space ($detail.Text -eq $review.GetType().GetMethod('Full',$flags).Invoke($review,@($null)) -and
+                $detail.Text.Contains($target) -and !$detail.Text.Contains($secret) -and
+                $detail.Visible -and $filter.Visible -and !$list.Visible -and $detail.Height -gt 50) 'details on request'
             $filter.Text='unknown group'
             Confirm-Space (!$detail.Text.Contains($target)) 'filter existing rows'
             $filter.Text='exAmPle'
             Confirm-Space ($detail.Text.Contains($target)) 'case insensitive filter'
             $dlg.Close()
         } finally { $dlg.Dispose() }
+        # The button's own path: progress, the way to stop and the answer all stay in the history tab.
+        $form=$window.GetType()
+        $pages=$form.GetField('tabs',$flags).GetValue($window)
+        $line=$form.GetField('historySummary',$flags).GetValue($window)
+        $halt=$form.GetField('stopReview',$flags).GetValue($window)
+        $open=$form.GetField('spaceReview',$flags).GetValue($window)
+        $pages.SelectedIndex=2
+        [Windows.Forms.Application]::DoEvents()
+        $standing=$line.Text
+        $seen=@{}
+        $timer=[Windows.Forms.Timer]@{Interval=100}
+        $timer.add_Tick({
+            $box=@($window.OwnedForms)[0]
+            if ($box) { $timer.Stop(); $seen.Title=$box.Text; $seen.Tab=$pages.SelectedIndex; $seen.Line=$line.Text; $box.Close() }
+        })
+        try {
+            [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+            $timer.Start()
+            $task=$form.GetMethod('RecompressLoose',$flags).Invoke($window,@($true))
+            Confirm-Space ($pages.SelectedIndex -eq 2 -and $halt.Visible -and $halt.Enabled -and !$open.Visible -and
+                $line.Text -eq [RomRedux.L]::T('Taranıyor')) 'review progress in the history tab'
+            $limit=[DateTime]::UtcNow.AddSeconds(30)
+            while (!$task.IsCompleted) {
+                if ([DateTime]::UtcNow -gt $limit) { throw 'space review timeout' }
+                [Windows.Forms.Application]::DoEvents()
+                [Threading.Thread]::Sleep(2)
+            }
+            $null=$task.GetAwaiter().GetResult()
+        } finally { $timer.Dispose() }
+        Confirm-Space ($seen.Title -eq (Get-SpaceStatic Title) -and $seen.Tab -eq 2 -and $seen.Line -eq $standing -and
+            $pages.SelectedIndex -eq 2 -and !$halt.Visible -and $open.Visible) 'review opens over the history tab'
         $window.Close()
     } finally { $window.Dispose() }
 }

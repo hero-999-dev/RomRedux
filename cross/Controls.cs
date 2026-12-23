@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -25,12 +26,13 @@ sealed class Table : Grid
         this.widths = widths;
         this.right = right;
         this.checks = checks;
-        // The rows and the head scroll sideways together when the window is narrower than the columns;
-        // the path column takes whatever room is left and shortens its text first.
+        // The path column takes whatever room is left and shortens its text first. Below that the other columns
+        // narrow down to MinScale, wrapping their text, and only then do rows and head scroll sideways together.
+        Grid header = Line();
         var inner = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"),
-            MinWidth = (checks ? CheckWidth : 0) + PathMinWidth + widths.Skip(1).Sum() + 2 * RowInset,
+            MinWidth = Fixed + MinScale * Flexible,
         };
         var scroller = new ScrollViewer
         {
@@ -40,10 +42,17 @@ sealed class Table : Grid
         };
         // Inside a sideways scroller the columns would get endless room: give them the visible width instead.
         inner.HorizontalAlignment = HorizontalAlignment.Left;
-        scroller.SizeChanged += (_, e) => inner.Width = Math.Max(inner.MinWidth, e.NewSize.Width);
+        scroller.SizeChanged += (_, e) =>
+        {
+            inner.Width = Math.Max(inner.MinWidth, e.NewSize.Width);
+            double fit = Math.Clamp((inner.Width - Fixed) / Flexible, MinScale, 1);
+            if (Math.Abs(fit - scale) < 0.001) return;
+            scale = fit;
+            Rescale(header);
+            foreach (TableRow row in rows) Rescale(row.View);
+        };
         Children.Add(scroller);
         ScrollViewer.SetHorizontalScrollBarVisibility(List, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
-        Grid header = Line();
         // Match the list's border and the compact Fluent item insets on both sides.
         header.Margin = new Thickness(RowInset, 0, RowInset, 0);
         heads = new TextBlock[titles.Length];
@@ -68,6 +77,7 @@ sealed class Table : Grid
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
                     Padding = new Thickness(0),
+                    MinHeight = 26,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 };
@@ -92,7 +102,19 @@ sealed class Table : Grid
         inner.Children.Add(List);
     }
 
-    const double RowInset = 5, CheckWidth = 28, PathMinWidth = 148;
+    const double RowInset = 5, CheckWidth = 28, PathMinWidth = 148, MinScale = 0.72;
+    double scale = 1;
+
+    double Fixed => (checks ? CheckWidth : 0) + 2 * RowInset;
+    double Flexible => PathMinWidth + widths.Skip(1).Sum();
+
+    void Rescale(Grid line)
+    {
+        int first = checks ? 1 : 0;
+        line.ColumnDefinitions[first].MinWidth = PathMinWidth * scale;
+        for (int i = 1; i < widths.Length; i++)
+            line.ColumnDefinitions[first + i].Width = new GridLength(widths[i] * scale, GridUnitType.Pixel);
+    }
 
     Grid Line()
     {
@@ -100,8 +122,8 @@ sealed class Table : Grid
         if (checks) grid.ColumnDefinitions.Add(new ColumnDefinition(CheckWidth, GridUnitType.Pixel));
         for (int i = 0; i < widths.Length; i++)
             grid.ColumnDefinitions.Add(i == 0
-                ? new ColumnDefinition(new GridLength(1, GridUnitType.Star)) { MinWidth = PathMinWidth }
-                : new ColumnDefinition(widths[i], GridUnitType.Pixel));
+                ? new ColumnDefinition(new GridLength(1, GridUnitType.Star)) { MinWidth = PathMinWidth * scale }
+                : new ColumnDefinition(widths[i] * scale, GridUnitType.Pixel));
         return grid;
     }
 
@@ -175,6 +197,15 @@ sealed class TableRow(object tag, Grid view, TextBlock[] cells, CheckBox? check)
         }
     }
 
+    public bool Dimmed
+    {
+        set
+        {
+            foreach (TextBlock cell in cells)
+                if (value) cell.Foreground = Look.Gray; else cell.ClearValue(TextBlock.ForegroundProperty);
+        }
+    }
+
     public bool CheckEnabled
     {
         set { if (check != null) check.IsEnabled = value; }
@@ -186,6 +217,100 @@ sealed class TableRow(object tag, Grid view, TextBlock[] cells, CheckBox? check)
         set
         {
             if (check != null) check.IsChecked = value;
+        }
+    }
+}
+
+/// <summary>Every compression method side by side, each with the size and saving it is estimated to give the checked rows.</summary>
+sealed class MethodList : ListBox
+{
+    sealed record Choice(string Label, ListBoxItem Item, TextBlock About, TextBlock Size, TextBlock Saving, TextBlock Beside);
+
+    readonly List<Choice> choices = [];
+
+    protected override Type StyleKeyOverride => typeof(ListBox);
+
+    public MethodList()
+    {
+        SelectionMode = SelectionMode.Single;
+        VerticalAlignment = VerticalAlignment.Top;
+        Background = Look.Surface;
+        BorderBrush = Look.Line;
+        BorderThickness = new Thickness(1);
+        ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
+        ItemsPanel = new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new UniformGrid { Rows = 1 });
+    }
+
+    // Nothing is marked until a method is chosen; from then on a click with Ctrl held may not take the mark away.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == SelectedIndexProperty && SelectedIndex >= 0) SelectionMode = SelectionMode.Single | SelectionMode.AlwaysSelected;
+    }
+
+    // An even row has no arrow keys of its own.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        int step = e.Key is Key.Right or Key.Down ? 1 : e.Key is Key.Left or Key.Up ? -1 : 0;
+        if (step == 0) { base.OnKeyDown(e); return; }
+        SelectedIndex = Math.Clamp(SelectedIndex + step, 0, choices.Count - 1);
+        choices[SelectedIndex].Item.Focus();
+        e.Handled = true;
+    }
+
+    public void Add(string label)
+    {
+        string[] parts = label.Split(" — ");
+        var about = new TextBlock { Text = parts[^1], Foreground = Look.Gray, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(6, 0, 0, 0) };
+        // In a low window the size stands beside the name instead of on its own line.
+        var beside = new TextBlock { Text = "–", IsVisible = false };
+        Grid.SetColumn(about, 1);
+        Grid.SetColumn(beside, 2);
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        top.Children.Add(new TextBlock { Text = parts[0], FontWeight = FontWeight.SemiBold });
+        top.Children.Add(about);
+        top.Children.Add(beside);
+        var body = new StackPanel { Spacing = 1, Children = { top } };
+        TextBlock Value(string title)
+        {
+            var value = new TextBlock { Text = "–", FontWeight = FontWeight.SemiBold };
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            line.Children.Add(new TextBlock { Text = title, Foreground = Look.Gray, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 4, 0) });
+            Grid.SetColumn(value, 1);
+            line.Children.Add(value);
+            body.Children.Add(line);
+            return value;
+        }
+        var size = Value(L.T("Tahmini boyut"));
+        var saving = Value(L.T("Kazanç"));
+        var item = new ListBoxItem { Content = body, MinHeight = 0, Padding = new Thickness(8, 5), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(item, label + "\n" + SelectionPreview.GainHint);
+        choices.Add(new Choice(label, item, about, size, saving, beside));
+        Items.Add(item);
+        Announce(choices[^1]);
+    }
+
+    static void Announce(Choice c) => Avalonia.Automation.AutomationProperties.SetName(c.Item,
+        $"{c.Label}. {L.T("Tahmini boyut")} {c.Size.Text}. {L.T("Kazanç")} {c.Saving.Text}");
+
+    public void Show(Func<int, (string Size, string Saving)> estimate)
+    {
+        for (int i = 0; i < choices.Count; i++)
+        {
+            (choices[i].Size.Text, choices[i].Saving.Text) = estimate(i);
+            choices[i].Beside.Text = choices[i].Size.Text;
+            Announce(choices[i]);
+        }
+    }
+
+    /// <summary>On a low page the size takes the description's place beside the name.</summary>
+    public void Fit(double page)
+    {
+        foreach (var choice in choices)
+        {
+            choice.Beside.IsVisible = page < 350;
+            choice.About.IsVisible = !choice.Beside.IsVisible;
+            ((Control)choice.Size.Parent!).IsVisible = !choice.Beside.IsVisible;
         }
     }
 }
@@ -291,7 +416,7 @@ static class Dialog
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var yes = new Button { Content = ask ? L.T("Evet") : L.T("Tamam"), IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var yes = new Button { Content = ask ? L.T("Evet") : L.T("Kapat"), IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         yes.Click += (_, _) => box.Close(true);
         buttons.Children.Add(yes);
         if (ask)

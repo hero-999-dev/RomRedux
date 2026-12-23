@@ -3,7 +3,7 @@ namespace RomRedux;
 public sealed partial class MainForm
 {
     readonly IdleSavings idle = new();
-    readonly CheckBox idleOption = new() { AutoSize = true, Margin = new Padding(6, 3, 0, 3) };
+    readonly CheckBox idleOption = new ThemedCheck { AutoSize = true, Margin = new Padding(6, 3, 0, 3) };
     readonly ToolTip idleTip = new();
     readonly FlowLayoutPanel idleStrip = Bar();
     readonly Label idleMessage = new() { AutoSize = true, Margin = new Padding(0, 7, 10, 4), UseMnemonic = false };
@@ -18,7 +18,7 @@ public sealed partial class MainForm
         {
             bool enabled = idleOption.Checked;
             if (enabled == memory.SuggestWhenIdle) return;
-            if (busy || !memory.CanProcess) { idleOption.Checked = memory.SuggestWhenIdle; return; }
+            if (Locked || !memory.CanProcess) { idleOption.Checked = memory.SuggestWhenIdle; return; }
             memory.SuggestWhenIdle = enabled;
             if (!SaveProfile()) idleOption.Checked = memory.SuggestWhenIdle = !enabled;
         };
@@ -38,7 +38,7 @@ public sealed partial class MainForm
 
     void UpdateIdleStrip()
     {
-        idleOption.Enabled = memory.CanProcess && !busy;
+        idleOption.Enabled = stayOpen.Enabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         idleTip.SetToolTip(idleOption, hint);
         idleOption.AccessibleDescription = hint;
@@ -83,7 +83,7 @@ public sealed partial class MainForm
             MinimumSize = LogicalToDeviceUnits(new Size(400, 245)), Padding = new Padding(12),
         };
         var layout = Grid(Auto, Fill, Auto);
-        var note = new Label { Text = IdleSavings.Explanation, AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
+        var note = new Words { Text = IdleSavings.Explanation, Margin = new Padding(0, 0, 0, 10) };
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Surface };
         var list = new TableLayoutPanel { ColumnCount = 1, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         list.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -102,7 +102,7 @@ public sealed partial class MainForm
         actions.Controls.Add(cancel);
         foreach (var offer in offers)
         {
-            var check = new CheckBox
+            var check = new ThemedCheck
             {
                 AutoSize = true, UseMnemonic = false, Margin = new Padding(4, 6, 4, 8),
                 Text = offer.DisplayPath + Environment.NewLine + offer.Reason,

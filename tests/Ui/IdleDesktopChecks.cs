@@ -91,15 +91,15 @@ static class IdleDesktopChecks
             bus.AddMethodHandler(new Handler("/ScreenSaver", ctx => Method(ctx, saver, "GetSessionIdleTime", "u", seconds)));
             await bus.RequestNameAsync(saver);
             Check(await SessionIdle.ReadAsync() == TimeSpan.Zero, "recent desktop activity overrides an earlier login hint");
-            seconds = 300;
+            seconds = 1800;
             Check(await SessionIdle.ReadAsync() == IdleSavings.Quiet, "screen saver reports seconds");
-            ulong ms = 299999;
+            ulong ms = 1799999;
             const string gnome = "org.gnome.Mutter.IdleMonitor";
             bus.AddMethodHandler(new Handler("/org/gnome/Mutter/IdleMonitor/Core",
                 ctx => Method(ctx, gnome, "GetIdletime", "t", ms)));
             await bus.RequestNameAsync(gnome);
-            Check(await SessionIdle.ReadAsync() == TimeSpan.FromMilliseconds(299999), "Mutter reports milliseconds");
-            ms = 300000;
+            Check(await SessionIdle.ReadAsync() == TimeSpan.FromMilliseconds(1799999), "Mutter reports milliseconds");
+            ms = 1800000;
             Check(await SessionIdle.ReadAsync() == IdleSavings.Quiet, "Mutter threshold");
             ms = ulong.MaxValue;
             Check(await SessionIdle.ReadAsync() == null, "invalid idle duration");

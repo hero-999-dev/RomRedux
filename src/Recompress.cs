@@ -57,12 +57,21 @@ public static class Recompress
     public static int Headless(Memory memory, Algorithm method, bool elevated)
     {
         string self = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "RomRedux");
-        if (Process.GetProcessesByName(self).Length > 1)
+        // The copy without a window only looks, and stops looking as soon as it sees this one.
+        bool background = Background.Running(memory.ProfileFile);
+        if (Process.GetProcessesByName(self).Length > (background ? 2 : 1))
         {
             Console.WriteLine("RomRedux is open; the window keeps the memory, nothing was done.");
             return 0;
         }
-        using var lease = memory.BeginOperation();
+        var taken = memory.BeginOperation();
+        for (int wait = 0; background && taken == null && wait < 20; wait++)
+        {
+            Thread.Sleep(500);
+            memory = Memory.Load(memory.ProfileFile);
+            taken = memory.BeginOperation();
+        }
+        using var lease = taken;
         if (lease == null)
         {
             Console.Error.WriteLine("The protection list could not be verified. No files were processed.");
@@ -104,8 +113,10 @@ public static class Recompress
             if (!r.Failures.IsEmpty)
                 report.Failed.Add((r.Path, r.Failures.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList()));
         }
+        var kept = results.Where(r => !r.Missed(compress: true)).ToList();
+        if (kept.Count == 0) return;
         string run = memory.SaveReport(now, "compress", report);
-        foreach (TargetResult r in results)
+        foreach (TargetResult r in kept)
         {
             memory.History.Add(new HistoryEntry
             {
@@ -134,12 +145,18 @@ public static class Recompress
 }
 
 /// <summary>
-/// The weekly "--recompress" run, kept by the system's own scheduler: Task Scheduler on Windows (with the highest
+/// The weekly or daily "--recompress" run, kept by the system's own scheduler: Task Scheduler on Windows (with the highest
 /// rights when the window runs as administrator), a LaunchAgent on a Mac, the user's crontab on Linux.
-/// Sunday 12:00; a computer that is off then simply waits for the next week.
+/// 12:00, on Sundays or every day; a computer that is off then simply waits for the next time.
 /// </summary>
 public static class Schedule
 {
+    public enum Repeat { Off, Weekly, Daily }
+
+    /// <summary>What the windows offer, in the order of <see cref="Repeat"/>.</summary>
+    public static string[] Choices =>
+        [L.T("Kendiliğinden tekrar kapalı"), L.T("Haftada bir kendiliğinden"), L.T("Her gün kendiliğinden")];
+
     const string TaskName = "RomRedux Recompress";
     const string Marker = "# RomRedux recompress";
     const string Label = "io.github.hero-999-dev.romredux.recompress";
@@ -148,30 +165,62 @@ public static class Schedule
 
     static string Agent => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents", Label + ".plist");
 
-    public static bool IsOn()
+    public static Repeat Current()
     {
         try
         {
-            if (OperatingSystem.IsWindows()) return Run("schtasks", ["/Query", "/TN", TaskName], out _) == 0;
-            if (OperatingSystem.IsMacOS()) return File.Exists(Agent);
-            return CronLine(Exe) is { } line && ReadTable(Cron(null)) is { } table &&
-                table.Split('\n').Any(s => s.TrimEnd('\r') == line);
+            if (OperatingSystem.IsWindows())
+                return Run("schtasks", ["/Query", "/TN", TaskName, "/XML"], out string task) == 0 ? InTask(task) : Repeat.Off;
+            if (OperatingSystem.IsMacOS()) return File.Exists(Agent) ? InPlist(File.ReadAllText(Agent)) : Repeat.Off;
+            return ReadTable(Cron(null)) is { } table ? InCron(table, Exe) : Repeat.Off;
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or
-            UnauthorizedAccessException or DecoderFallbackException) { return false; }
+            UnauthorizedAccessException or DecoderFallbackException) { return Repeat.Off; }
     }
 
-    /// <summary>Turns the weekly run on or off; null when it worked, otherwise why not.</summary>
-    public static string? Set(bool on, bool elevated)
+    internal static Repeat InTask(string xml) =>
+        xml.Contains("<ScheduleByDay>", StringComparison.Ordinal) ? Repeat.Daily : Repeat.Weekly;
+
+    internal static Repeat InPlist(string plist) =>
+        plist.Contains("<key>Weekday</key>", StringComparison.Ordinal) ? Repeat.Weekly : Repeat.Daily;
+
+    internal static Repeat InCron(string table, string exe)
     {
+        var lines = table.Split('\n').Select(s => s.TrimEnd('\r')).ToHashSet();
+        foreach (var repeat in new[] { Repeat.Daily, Repeat.Weekly })
+            if (CronLine(exe, repeat) is { } line && lines.Contains(line)) return repeat;
+        return Repeat.Off;
+    }
+
+    internal static string[] TaskArguments(Repeat repeat, string exe, bool elevated) =>
+    [
+        "/Create", "/TN", TaskName, "/TR", $"\"{exe}\" --recompress",
+        .. repeat == Repeat.Daily ? new[] { "/SC", "DAILY" } : ["/SC", "WEEKLY", "/D", "SUN"],
+        "/ST", "12:00", "/F", .. elevated ? new[] { "/RL", "HIGHEST" } : [],
+    ];
+
+    internal static string Plist(Repeat repeat, string exe) => $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>Label</key><string>{Label}</string>
+          <key>ProgramArguments</key><array><string>{System.Security.SecurityElement.Escape(exe)}</string><string>--recompress</string></array>
+          <key>StartCalendarInterval</key><dict>{(repeat == Repeat.Daily ? "" : "<key>Weekday</key><integer>0</integer>")}<key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+        </dict>
+        </plist>
+        """;
+
+    /// <summary>Chooses how often the run repeats, replacing the earlier choice; null when it worked, otherwise why not.</summary>
+    public static string? Set(Repeat repeat, bool elevated)
+    {
+        bool on = repeat != Repeat.Off;
         try
         {
             if (OperatingSystem.IsWindows())
             {
                 if (!on) return Run("schtasks", ["/Delete", "/TN", TaskName, "/F"], out string gone) == 0 ? null : gone.Trim();
-                var args = new List<string> { "/Create", "/TN", TaskName, "/TR", $"\"{Exe}\" --recompress", "/SC", "WEEKLY", "/D", "SUN", "/ST", "12:00", "/F" };
-                if (elevated) args.AddRange(["/RL", "HIGHEST"]);
-                return Run("schtasks", args, out string made) == 0 ? null : made.Trim();
+                return Run("schtasks", TaskArguments(repeat, Exe, elevated), out string made) == 0 ? null : made.Trim();
             }
             if (OperatingSystem.IsMacOS())
             {
@@ -183,20 +232,16 @@ public static class Schedule
                     return null;
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(Agent)!);
-                File.WriteAllText(Agent, $"""
-                    <?xml version="1.0" encoding="UTF-8"?>
-                    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-                    <plist version="1.0">
-                    <dict>
-                      <key>Label</key><string>{Label}</string>
-                      <key>ProgramArguments</key><array><string>{System.Security.SecurityElement.Escape(Exe)}</string><string>--recompress</string></array>
-                      <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
-                    </dict>
-                    </plist>
-                    """);
-                return Run("launchctl", ["bootstrap", $"gui/{uid}", Agent], out string loaded) == 0 ? null : loaded.Trim();
+                File.WriteAllText(Agent, Plist(repeat, Exe));
+                // The removal above ends in the background; changing between weekly and daily may have to wait for it.
+                for (int attempt = 0; ; attempt++)
+                {
+                    if (Run("launchctl", ["bootstrap", $"gui/{uid}", Agent], out string loaded) == 0) return null;
+                    if (attempt == 5) return loaded.Trim();
+                    Thread.Sleep(300);
+                }
             }
-            return SetCron(on, Exe, Cron);
+            return SetCron(repeat, Exe, Cron);
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException
             or DecoderFallbackException or EncoderFallbackException)
@@ -206,9 +251,9 @@ public static class Schedule
     }
 
     internal readonly record struct CronResult(int Code, string Output, string Error);
-    static string? CronLine(string exe) =>
+    static string? CronLine(string exe, Repeat repeat) =>
         !exe.StartsWith('/') || exe.Contains('%') || exe.Any(char.IsControl) ? null :
-            $"0 12 * * 0 '{exe.Replace("'", "'\\''")}' --recompress {Marker}";
+            $"0 12 * * {(repeat == Repeat.Daily ? "*" : "0")} '{exe.Replace("'", "'\\''")}' --recompress {Marker}";
 
     // Unknown diagnostics, partial reads, warnings and malformed input are
     // never a blank table. Only the C locale's exact "no table" reply qualifies.
@@ -223,9 +268,12 @@ public static class Schedule
 
     // A null input lists the table. Preserve every unrelated byte, including
     // blank lines, comments and other installations with the same marker.
-    internal static string? SetCron(bool on, string exe, Func<string?, CronResult> execute)
+    internal static string? SetCron(Repeat repeat, string exe, Func<string?, CronResult> execute)
     {
-        if (CronLine(exe) is not { } line) return "crontab: invalid executable path";
+        if (CronLine(exe, Repeat.Weekly) is not { } weekly || CronLine(exe, Repeat.Daily) is not { } daily)
+            return "crontab: invalid executable path";
+        bool on = repeat != Repeat.Off;
+        string line = repeat == Repeat.Daily ? daily : weekly, other = repeat == Repeat.Daily ? weekly : daily;
         var first = execute(null);
         if (ReadTable(first) is not { } table)
             return first.Error.Length == 0 ? "crontab -l: incomplete result" : first.Error.Trim();
@@ -234,8 +282,9 @@ public static class Schedule
         for (int at = 0; at < table.Length;)
         {
             int end = table.IndexOf('\n', at);
-            bool own = table.AsSpan(at, end - at).TrimEnd('\r').SequenceEqual(line);
-            if (!own || (on && !kept)) output.Append(table, at, end - at + 1);
+            var row = table.AsSpan(at, end - at).TrimEnd('\r');
+            bool own = row.SequenceEqual(line);
+            if ((!own && !row.SequenceEqual(other)) || (own && on && !kept)) output.Append(table, at, end - at + 1);
             kept |= own;
             at = end + 1;
         }

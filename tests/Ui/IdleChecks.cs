@@ -367,7 +367,7 @@ static class IdleChecks
             "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", "Mac CoreGraphics import");
         var converter = typeof(SessionIdle).GetMethod("FromQuartz", members)!;
         TimeSpan? Seconds(double value) => (TimeSpan?)converter.Invoke(null, [value]);
-        Require(Seconds(300) == IdleSavings.Quiet && Seconds(299.9) < IdleSavings.Quiet && Seconds(0) == TimeSpan.Zero,
+        Require(Seconds(1800) == IdleSavings.Quiet && Seconds(1799.9) < IdleSavings.Quiet && Seconds(0) == TimeSpan.Zero,
             "Mac idle threshold in seconds");
         foreach (var value in new[] { -1d, double.NaN, double.PositiveInfinity, double.MaxValue })
             Require(Seconds(value) == null, "invalid Mac timing fails closed");
@@ -421,7 +421,7 @@ static class IdleChecks
                 main.Show();
                 var option = (CheckBox)typeof(MainWindow).GetField("idleOption", members)!.GetValue(main)!;
                 var tabs = (TabControl)typeof(MainWindow).GetField("tabs", members)!.GetValue(main)!;
-                tabs.SelectedIndex = 2;
+                tabs.SelectedIndex = 4;
                 Dispatcher.UIThread.RunJobs();
                 main.UpdateLayout();
                 Require(option.IsChecked == true && option.IsEffectivelyVisible && option.Bounds.Width > 50, "history option " + language);

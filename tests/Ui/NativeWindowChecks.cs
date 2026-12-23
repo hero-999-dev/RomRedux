@@ -91,8 +91,10 @@ static class NativeWindowChecks
         window.Show();
         await View("01-start");
         Check(window.ActualThemeVariant == (theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light), "theme");
-        Check(Updater.CurrentText == "0.6.2", "version");
-        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is TextBlock { Text: "Lisanslar" })
+        Check(Updater.CurrentText == "0.6.3", "version");
+        Field<TabControl>("tabs").SelectedIndex = 4;
+        await View("01-settings");
+        window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "Lisanslar")
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         while (!window.OwnedWindows.Any()) await Task.Delay(50);
         var notices = window.OwnedWindows.Single();
@@ -104,6 +106,8 @@ static class NativeWindowChecks
         notices.Close();
         await Task.Delay(100);
         Check(!window.OwnedWindows.Any(), "licence window closed");
+        Field<TabControl>("tabs").SelectedIndex = 0;
+        await Task.Delay(100);
         Check(Field<Control>("welcome").IsEffectivelyVisible && !Field<Control>("selectionBar").IsVisible, "empty state");
         Check(window.GetVisualDescendants().OfType<Button>().Count(b => b.IsEffectivelyVisible && b.IsEnabled &&
             (b.Content as string is "Klasör ekle" or "Dosya ekle")) == 2, "two add actions");
@@ -116,10 +120,12 @@ static class NativeWindowChecks
         rows.Rows[2].Checked = false;
         rows.List.SelectedIndex = 2;
         await View("02-selected");
+        var picker = Field<MethodList>("algorithm");
+        Check(picker.SelectedIndex == -1 && Metric("estimatedGain") == L.T("Yöntem seç"), "no method marked at the start");
+        picker.SelectedIndex = 0;
         string estimate = Metric("estimatedGain");
         Check(Metric("selectedCount") == "2 / 3" && Metric("totalSize") == Fmt.Bytes(10L << 20) &&
             estimate.StartsWith("≈ ") && estimate != "≈ 0 B", "only checked folders counted");
-        var picker = Field<ComboBox>("algorithm");
         Check(picker.ItemCount == GainEstimates.Methods.Length, "native algorithm list");
         if (OperatingSystem.IsLinux())
         {
@@ -149,7 +155,7 @@ static class NativeWindowChecks
         await (Task)Call("Start", "measure")!;
         Check(Metric("totalSize") == Fmt.Bytes(10L << 20), "measure selected");
         var auto = Field<CheckBox>("autoMeasure");
-        Check(auto.IsEffectivelyVisible && auto.IsChecked == false && Memory.Load(profile).LastReadings().Count() == 3,
+        Check(auto.IsChecked == false && Memory.Load(profile).LastReadings().Count() == 3,
             "default manual with saved measurements");
         Check(Field<string>("recentCheck").Length > 0 && Metric("readingNote") == Field<string>("recentCheck"),
             "verified cache visible");
@@ -162,6 +168,11 @@ static class NativeWindowChecks
         var delay = TimeSpan.FromSeconds(2.1) - demonstration.Work.Elapsed;
         if (delay > TimeSpan.Zero) await Task.Delay(delay);
         var engineField = typeof(MainWindow).GetField("engine", Members)!;
+        var measuringField = typeof(MainWindow).GetField("measuring", Members)!;
+        measuringField.SetValue(window, true);
+        Call("SetBusy", true);
+        Check(auto.IsEnabled && picker.IsEnabled && Field<CheckBox>("idleOption").IsEnabled, "settings stay open during a measurement");
+        Call("SetBusy", false);
         engineField.SetValue(window, demonstration);
         Call("SetBusy", true);
         Call("OnTick", window, EventArgs.Empty);
@@ -173,7 +184,10 @@ static class NativeWindowChecks
         Call("SetBusy", false);
         window.Width = 1040;
         window.Height = 690;
-        await (Task)Call("Start", "compress")!;
+        var started = (Task)Call("Start", "compress")!;
+        Check(!started.IsCompleted && window.OwnedWindows.Count == 1, "two targets are confirmed first");
+        window.OwnedWindows[0].Close(true);
+        await started;
         await View("04-compressed");
         Check(Packed(0) && Packed(1) && !Packed(2), "only checked files compressed");
         Check(Facts().SequenceEqual(before), "compressed content and times");
@@ -182,20 +196,24 @@ static class NativeWindowChecks
         Check(Memory.Load(profile).History.All(h => h.TargetKey != null && h.TargetKey == Native.TargetKey(h.Path)),
             "history bound to both real targets");
         byte[] historyBeforeReview = File.ReadAllBytes(profile);
+        Field<TabControl>("tabs").SelectedIndex = 2;
+        string standing = Metric("historySummary");
         var inspect = (Task)Call("RecompressLoose", true)!;
+        Check(inspect.IsCompleted || Field<Button>("stopReview").IsVisible, "a review can be stopped where it was started");
         while (!inspect.IsCompleted && !window.OwnedWindows.Any()) await Task.Delay(50);
         if (inspect.IsCompleted) await inspect;
         var dialog = window.OwnedWindows.Single();
         Check(dialog.Title == SpaceReview.Title, "space review opens without a write confirmation");
         await View("12-space", dialog);
-        var summary = dialog.GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible && t.IsReadOnly);
-        Check(summary.Text!.Contains(L.F("Dosya sayısı  {0:N0} → {1:N0}", 2, 2)) &&
-            !summary.Text.Contains(paths[0]) &&
-            Field<TextBox>("result").Text!.Contains(L.T("Diskteki değişim")) == Native.PerFileSizes,
-            "aggregates match storage capabilities");
-        dialog.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex = 1;
+        string headline = dialog.GetVisualDescendants().OfType<SelectableTextBlock>().First(t => t.IsEffectivelyVisible).Text!;
+        Check(headline.Length > 0 && Field<TextBox>("result").Text!.StartsWith(headline), "the answer comes first and stays in the result");
+        dialog.GetVisualDescendants().OfType<Button>().Single(b => SpaceReview.More.Equals(b.Content))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         await Task.Delay(100);
         var fields = dialog.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible).ToArray();
+        var full = fields.Single(t => t.IsReadOnly).Text!;
+        Check(full.Contains(L.F("Dosya sayısı  {0:N0} → {1:N0}", 2, 2)) &&
+            full.Contains(L.T("Disk tasarrufundaki değişim")) == Native.PerFileSizes, "aggregates match storage capabilities");
         fields.Single(t => !t.IsReadOnly).Text = "Belgeler";
         await View("13-filter", dialog);
         var found = fields.Single(t => t.IsReadOnly).Text!;
@@ -203,6 +221,9 @@ static class NativeWindowChecks
             "filter only shows the matching target");
         dialog.Close();
         await inspect;
+        Check(Field<TabControl>("tabs").SelectedIndex == 2 && Metric("historySummary") == standing &&
+            !Field<Button>("stopReview").IsVisible, "the review stays in the history tab");
+        Field<TabControl>("tabs").SelectedIndex = 0;
         Check(Facts().SequenceEqual(before) && Packed(0) && Packed(1) && !Packed(2) &&
             File.ReadAllBytes(profile).SequenceEqual(historyBeforeReview), "read-only review leaves files, compression and history intact");
         async Task Answer(bool confirm)
@@ -226,6 +247,16 @@ static class NativeWindowChecks
         Call("FillHistory");
         Field<TabControl>("tabs").SelectedIndex = 2;
         Field<ComboBox>("chartPeriod").SelectedIndex = 0;
+        var records = Field<TreeView>("history");
+        var menu = records.ContextMenu!;
+        records.SelectedItem = null;
+        menu.Open(records);
+        Check(!menu.IsOpen, "no history menu without a record");
+        records.SelectedItem = records.Items[0];
+        menu.Open(records);
+        Check(menu.IsOpen && menu.Items.Count == 1 && menu.Items[0] is MenuItem { IsEnabled: true } undo &&
+            Equals(undo.Header, L.T("Seçileni geri aç")), "history menu decompresses the record");
+        menu.Close();
         var chart = Field<SavingsChart>("chart");
         await View("09-savings");
         Check(chart.IsEffectivelyVisible && chart.Data.Points.Length == 7 && chart.Data.Value(6) == (1528L << 20) &&
@@ -352,7 +383,7 @@ static class NativeWindowChecks
         var unchanged = File.ReadAllBytes(idleProfile);
         if (liveIdle)
         {
-            Check(await SessionIdle.ReadAsync() >= IdleSavings.Quiet, "OS counter above five minutes");
+            Check(await SessionIdle.ReadAsync() >= IdleSavings.Quiet, "OS counter above thirty minutes");
             typeof(MainWindow).GetField("idleReady", Members)!.SetValue(window, true);
             for (int attempt = 0; attempt < 300 && quiet.Offers.Count == 0; attempt++) await Task.Delay(100);
             Check(quiet.Offers.Count == 2, "ordinary timer and live OS counter trigger suggestions");

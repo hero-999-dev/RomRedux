@@ -64,17 +64,18 @@ internal sealed class Activity
         int completed = Math.Clamp(Volatile.Read(ref e.FinishedTargets), 0, targets);
         long bytes = Interlocked.Read(ref e.ScannedBytes), prior = Interlocked.Read(ref e.PriorFiles);
         TimeSpan elapsed = e.ReadingTime.Elapsed;
+        bool held = e.Paused;
         bool estimates = e.EstimatingBatch;
         long count = estimates ? completed : files;
         double pace = Speed(estimates ? 1 : 0, count, elapsed.TotalSeconds);
-        var eta = Remaining(estimates ? targets : prior, count, pace, elapsed.TotalSeconds, false);
-        string info = L.T(e.Phase) + " · " + Tail(elapsed, eta);
+        var eta = Remaining(estimates ? targets : prior, count, pace, elapsed.TotalSeconds, held);
+        string info = (held ? L.T("Duraklatıldı") : L.T(e.Phase)) + " · " + Tail(elapsed, eta);
         if (targets > 0) info += " · " + L.F("{0:N0} / {1:N0} hedef", Math.Min(targets, completed + 1), targets);
         info += " · " + L.F("{0:N0} dosya · {1}", files, Fmt.Bytes(bytes));
-        if (!estimates && pace >= 1) info += " · " + L.F("{0:N0} dosya/sn", pace);
+        if (!held && !estimates && pace >= 1) info += " · " + L.F("{0:N0} dosya/sn", pace);
         // Unknown inventories stay indeterminate. A past file count can guide the
         // time estimate, never a claim that the current scan is complete.
         int? fraction = targets > 1 ? Fill(completed, targets) : null;
-        return new(fraction, info, e.CurrentFile);
+        return new(fraction, info, held ? L.T("Kaldığı dosyadan devam etmek için Devam et'e bas.") : e.CurrentFile);
     }
 }

@@ -55,13 +55,22 @@ internal sealed class SpaceReview
 
     internal IReadOnlyList<Row> Rows { get; }
     internal string Summary { get; }
-    internal string Overview { get; }
-    internal readonly record struct Metric(string Label, string Value);
-    internal Metric[] Metrics { get; } = [];
+
+    /// <summary>What came back, in one sentence.</summary>
+    internal string Headline { get; }
+    /// <summary>One line per target that takes more room than after its last compression, the largest first.</summary>
+    internal string Grown { get; } = "";
+    /// <summary>What there is to do about it, and what the answer leaves out.</summary>
+    internal string Note { get; } = "";
+    internal string Brief => string.Join(Environment.NewLine, new[] { Headline, Note }.Where(s => s.Length > 0));
+    internal bool CanRecompress => Rows.Any(r => r.Current.LooseFiles > 0);
     internal static string Filter => L.T("Hedeflerde ara");
-    internal static string Order => L.T("Hedefler · en çok büyüyenler önce");
-    internal static string Title => L.T("Alan değişimi");
-    internal static string Hint => L.T("Listedeki hedefleri son sıkıştırmalarıyla karşılaştır. Dosya içerikleri okunmaz.");
+    internal static string Growing => L.T("Büyüyen klasörler");
+    internal static string More => L.T("Ayrıntılar");
+    internal static string Less => L.T("Ayrıntıları gizle");
+    internal static string Again => L.T("Yeniden sıkıştır");
+    internal static string Title => L.T("Ne geri doldu?");
+    internal static string Hint => L.T("Sıkıştırarak kazandığın yer duruyor mu, hangi klasör büyüdü? Yalnızca bakar, dosyaları değiştirmez.");
     static string Signed(long n) => (n > 0 ? "+" : "") + Fmt.Bytes(n);
     static string Name(string path) => new(path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
@@ -129,26 +138,35 @@ internal sealed class SpaceReview
         var same = rows.Where(r => r.Comparable).ToList();
         if (same.Count == 0)
         {
-            Overview = Summary = L.T("Karşılaştırılabilir kayıt yok. Hedef veya koruma kapsamı değişmiş olabilir.");
+            Headline = Summary = L.T("Karşılaştırılabilir kayıt yok. Hedef veya koruma kapsamı değişmiş olabilir.");
             return;
         }
+        // Without the room each file takes, only the growth of the files themselves is known.
+        static long Growth(Row r) => r.DiskChange ?? (Native.PerFileSizes ? 0 : r.LogicalChange ?? 0);
+        var grown = same.Where(r => Growth(r) > 0).OrderByDescending(Growth).ToList();
+        string sum = Fmt.Bytes(Savings.Clamp(grown.Sum(r => (decimal)Growth(r))));
+        Headline = grown.Count == 0 ? L.T("Son sıkıştırmadan beri büyüyen klasör yok.")
+            : Native.PerFileSizes ? L.F("Son sıkıştırmadan beri {0} geri doldu.", sum)
+            : L.F("Son sıkıştırmadan beri klasörler {0} büyüdü.", sum);
+        Grown = string.Join(Environment.NewLine, grown.Select(r => Signed(Growth(r)) + "   " + Name(r.Current.Path)));
+        int apart = omitted + rows.Count - same.Count;
+        string aside = apart > 0
+            ? L.F("Ayrı karşılaştırılamayan hedefler  {0:N0} (iç içe, erişilemiyor veya kapsam değişti)", apart) : "";
+        long loose = rows.Sum(r => (long)r.Current.LooseFiles);
+        string todo = loose == 0 ? L.T("Yeniden sıkıştırılacak dosya yok.")
+            : L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", loose,
+                Fmt.Bytes(Savings.Clamp(rows.Sum(r => (decimal)r.Current.Loose))));
+        Note = aside.Length == 0 ? todo : todo + Environment.NewLine + aside;
         long Total(Func<Row, long> field) => Savings.Clamp(same.Sum(row => (decimal)field(row)));
         string first = Fmt.When(same.Min(r => r.Previous.When)), last = Fmt.When(same.Max(r => r.Previous.When));
         body.AppendLine(L.F("Son sıkıştırmaya göre  ·  {0:N0} hedef  ·  {1}", same.Count,
             first == last ? first : first + " – " + last));
         bool known = same.All(r => r.LogicalChange.HasValue);
-        var count = new Metric(L.T("Dosya sayısı"), Total(r => r.Current.Files).ToString("N0", Fmt.Culture));
-        var packed = new Metric(L.T("Sıkıştırılmış görünen dosyalar"),
-            Total(r => r.Current.AlreadyCompressed).ToString("N0", Fmt.Culture));
-        var logical = known
-            ? new Metric(L.T("Dosya boyutlarındaki değişim"), Signed(Total(r => r.LogicalChange!.Value)))
-            : new Metric(L.T("Toplam boyut"), Fmt.Bytes(Total(r => r.Current.Logical)));
-        Metrics = Native.PerFileSizes ?
-        [
-            new Metric(L.T("Diskteki değişim"), Signed(Total(r => r.DiskChange!.Value))),
-            logical,
-            known ? new Metric(L.T("Disk tasarrufundaki değişim"), Signed(Total(r => r.SavingsChange!.Value))) : packed,
-        ] : [logical, count, packed];
+        if (Native.PerFileSizes) body.AppendLine(L.F("Diskteki değişim  {0}", Signed(Total(r => r.DiskChange!.Value))));
+        if (known) body.AppendLine(L.F("Dosya boyutlarındaki değişim  {0}", Signed(Total(r => r.LogicalChange!.Value))));
+        else body.Append(L.T("Toplam boyut")).Append("  ").AppendLine(Fmt.Bytes(Total(r => r.Current.Logical)));
+        if (known && Native.PerFileSizes)
+            body.Append(L.T("Disk tasarrufundaki değişim")).Append("  ").AppendLine(Signed(Total(r => r.SavingsChange!.Value)));
         if (!known) body.AppendLine(L.T("Eski kayıtlarda dosyaların toplam boyutu bilinmiyor."));
         body.AppendLine(L.F("Dosya sayısı  {0:N0} → {1:N0}", Total(r => r.Previous.Files), Total(r => r.Current.Files)));
         body.AppendLine(same.All(r => r.PackedChange.HasValue)
@@ -176,12 +194,13 @@ internal sealed class SpaceReview
             body.AppendLine(L.T("Bazı dosyaların tarihleri okunamadı."));
         if (same.Any(r => r.Previous.Scope is null))
             body.AppendLine(L.T("Eski kayıtlar için karşılaştırma yalnızca klasör yoluna dayanır."));
-        if (omitted + rows.Count - same.Count > 0)
-            body.AppendLine(L.F("Ayrı karşılaştırılamayan hedefler  {0:N0} (iç içe, erişilemiyor veya kapsam değişti)", omitted + rows.Count - same.Count));
-        Overview = body.ToString().TrimEnd();
-        Summary = string.Join(Environment.NewLine, Metrics.Select(metric => metric.Label + "   " + metric.Value)) +
-            Environment.NewLine + Environment.NewLine + Overview;
+        if (aside.Length > 0) body.AppendLine(aside);
+        Summary = body.ToString().TrimEnd();
     }
+
+    /// <summary>The text behind Details: everything, or only the targets that match the search.</summary>
+    internal string Full(string? filter = null) => string.IsNullOrWhiteSpace(filter)
+        ? Summary + Environment.NewLine + Environment.NewLine + Details() : Details(filter);
 
     // Searching here only filters the already collected folder summaries.
     internal string Details(string? filter = null)

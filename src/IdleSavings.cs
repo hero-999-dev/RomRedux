@@ -152,7 +152,7 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
 // thread. The desktop probe and the protected inventory run off that thread.
 internal sealed class IdleSavings
 {
-    internal static readonly TimeSpan Quiet = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Quiet = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan Interval = TimeSpan.FromHours(6);
     static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
     readonly TimeProvider clock;
@@ -166,7 +166,7 @@ internal sealed class IdleSavings
     internal bool Checking => active != null;
     internal bool SignalMissing { get; private set; }
     internal static string Option => L.T("Boştayken öner");
-    internal static string Hint => L.T("RomRedux açıkken bilgisayar 5 dakika boşta kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmak için onayını ister.");
+    internal static string Hint => L.T("RomRedux açıkken bilgisayar 30 dakika boşta kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmak için onayını ister.");
     internal static string NoSignal => L.T("Oturumun boşta kalma süresi okunamadı. Otomatik kontrol bekliyor.");
     internal static string Scanning => L.T("Sıkıştırma durumu kontrol ediliyor…");
     internal static string Title => L.T("Yeniden sıkıştırma önerisi");

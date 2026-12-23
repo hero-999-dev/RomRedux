@@ -9,7 +9,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Threading.Tasks;
 public static class IdleSignalFixture {
-    public static Func<Task<TimeSpan?>> Quiet => () => Task.FromResult<TimeSpan?>(TimeSpan.FromMinutes(6));
+    public static Func<Task<TimeSpan?>> Quiet => () => Task.FromResult<TimeSpan?>(TimeSpan.FromMinutes(31));
 }
 '@
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -110,15 +110,16 @@ foreach ($code in $languages) {
         if ($LiveIdle) {
             $idle = Get-IdleField idle
             $probe = $assembly.GetType('RomRedux.SessionIdle').GetMethod('ReadAsync',[Reflection.BindingFlags]'Static,NonPublic')
-            Confirm-IdleTest ($probe.Invoke($null,@()).GetAwaiter().GetResult() -ge [TimeSpan]::FromMinutes(5)) 'live session must already be idle'
+            Confirm-IdleTest ($probe.Invoke($null,@()).GetAwaiter().GetResult() -ge [TimeSpan]::FromMinutes(30)) 'live session must already be idle'
         } else {
             $idle = [Activator]::CreateInstance($assembly.GetType('RomRedux.IdleSavings'),$flags,$null,
                 [object[]]@($null,[IdleSignalFixture]::Quiet),$null)
             $window.GetType().GetField('idle',$flags).SetValue($window,$idle)
         }
         $tabs = Get-IdleField tabs
-        $tabs.SelectedIndex = 2
+        $tabs.SelectedIndex = 4
         Confirm-IdleTest ((Get-IdleField idleOption).Checked -and (Get-IdleField idleOption).Visible) 'opt-out available'
+        $tabs.SelectedIndex = 2
         $window.GetType().GetField('idleReady',$flags).SetValue($window,$true)
         if ($LiveIdle -or $code -eq 'tr') {
             $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -127,7 +128,7 @@ foreach ($code in $languages) {
                 [Threading.Thread]::Sleep(15)
             }
             if ($LiveIdle -and !(Get-IdleField idleStrip).Visible) {
-                Confirm-IdleTest ($probe.Invoke($null,@()).GetAwaiter().GetResult() -ge [TimeSpan]::FromMinutes(5)) 'live session became active during test'
+                Confirm-IdleTest ($probe.Invoke($null,@()).GetAwaiter().GetResult() -ge [TimeSpan]::FromMinutes(30)) 'live session became active during test'
             }
             Confirm-IdleTest ((Get-IdleField idleStrip).Visible) ('automatic timer, ticks ' + (Get-IdleField ticks))
         } else {
@@ -137,11 +138,11 @@ foreach ($code in $languages) {
         $strip = Get-IdleField idleStrip
         $review = Get-IdleField reviewIdle
         Confirm-IdleTest ($offers.Count -eq 2 -and $strip.Visible -and $review.Visible -and
-            $review.Enabled -and $tabs.SelectedIndex -eq 2 -and !$window.OwnedForms.Count) 'non-modal suggestions'
+            $review.Enabled -and $tabs.SelectedIndex -eq 2 -and !$window.OwnedForms.Count) "non-modal suggestions ($code, offers $($offers.Count), strip $($strip.Visible), review $($review.Visible)/$($review.Enabled), tab $($tabs.SelectedIndex), owned $($window.OwnedForms.Count))"
         Confirm-IdleTest ($alias.LinkType -eq 'Junction' -and $offers[0].Stamp.Files -eq 1 -and $offers[1].Stamp.Files -eq 1) 'junction cannot add the protected file'
         Confirm-IdleTest (!(Test-IdlePacked $files[0]) -and !(Test-IdlePacked $files[1]) -and
             (Get-FileHash -LiteralPath $profile).Hash -eq $profileHash) 'no automatic work'
-        Confirm-IdleTest ($review.Right -le $strip.ClientSize.Width -and (Get-IdleField laterIdle).Right -le $strip.ClientSize.Width) 'notice fits'
+        Confirm-IdleTest ($review.Right -le $strip.ClientSize.Width -and (Get-IdleField laterIdle).Right -le $strip.ClientSize.Width) "notice fits ($code, review $($review.Right), later $((Get-IdleField laterIdle).Right), strip $($strip.ClientSize.Width))"
         # Never capture local paths. Only the two synthetic standalone rows are rendered.
         $dialogMethod = $window.GetType().GetMethod('IdleDialog',$flags)
         $chosen = [Activator]::CreateInstance($dialogMethod.GetParameters()[1].ParameterType)

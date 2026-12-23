@@ -23,7 +23,7 @@ sealed partial class MainWindow
         {
             bool enabled = idleOption.IsChecked == true;
             if (enabled == memory.SuggestWhenIdle) return;
-            if (busy || !memory.CanProcess) { idleOption.IsChecked = memory.SuggestWhenIdle; return; }
+            if (Locked || !memory.CanProcess) { idleOption.IsChecked = memory.SuggestWhenIdle; return; }
             memory.SuggestWhenIdle = enabled;
             if (!SaveProfile()) idleOption.IsChecked = memory.SuggestWhenIdle = !enabled;
         };
@@ -42,7 +42,7 @@ sealed partial class MainWindow
 
     void UpdateIdleStrip()
     {
-        idleOption.IsEnabled = memory.CanProcess && !busy;
+        idleOption.IsEnabled = stayOpen.IsEnabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         ToolTip.SetTip(idleOption, hint);
         AutomationProperties.SetHelpText(idleOption, hint);

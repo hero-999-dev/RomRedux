@@ -14,7 +14,7 @@ public static class L
 {
     public static readonly (string Code, string Name)[] Languages =
     [
-        ("tr", "Türkçe"), ("en", "English"), ("de", "Deutsch"), ("fr", "Français"),
+        ("en", "English"), ("tr", "Türkçe"), ("de", "Deutsch"), ("fr", "Français"),
         ("it", "Italiano"), ("es", "Español"), ("pl", "Polski"), ("pt", "Português"),
     ];
 

@@ -184,8 +184,8 @@ MAC_README = """RomRedux {ver} · macOS ({chip})
    Paketi yalnızca resmî GitHub sayfasından indir ve SHA256SUMS.txt ile karşılaştır.
    macOS dosyanın hasarlı veya zararlı olduğunu bildirirse açma. Apple'ın açıklaması
    https://support.apple.com/tr-tr/102445
-   Sürüm numarasına tıklayarak https://github.com/hero-999-dev/RomRedux/releases/latest
-   sayfasını açabilirsin. Güncellemeye bak düğmesi aynı depodaki yeni sürümleri denetler.
+   Sürümler https://github.com/hero-999-dev/RomRedux/releases/latest sayfasında.
+   Güncellemeye bak düğmesi aynı depodaki yeni sürümleri denetler.
 3. Önce denemeyi çalıştır; yalnızca kendi yazdığı dosyalara dokunur (ana klasörde romredux-selftest):
 
        /Applications/RomRedux.app/Contents/MacOS/RomRedux --selftest
@@ -212,7 +212,7 @@ MAC_README_EN = """RomRedux {ver} · macOS ({chip})
    Download only from the official GitHub release and check the archive against SHA256SUMS.txt.
    If macOS reports damage or malware, do not open it. See Apple's guidance at
    https://support.apple.com/en-us/102445
-   Click the version number for https://github.com/hero-999-dev/RomRedux/releases/latest
+   Open https://github.com/hero-999-dev/RomRedux/releases/latest
    or use Check for updates to check the same repository from the app.
 3. Run the self-test first; it touches only files it writes itself (romredux-selftest in your home folder):
 
@@ -249,7 +249,7 @@ real folders, and keep the output.
 To add it to the menu, copy romredux.desktop to ~/.local/share/applications/ first.
 Change the two paths in that copy only. Keep personal files outside the installation folder.
 
-Check for updates looks for a newer version in the official GitHub repository. The version link opens
+Check for updates looks for a newer version in the official GitHub repository. The releases are at
 https://github.com/hero-999-dev/RomRedux/releases/latest
 For a manual download, compare the archive with SHA256SUMS.txt on the release page.
 
@@ -276,8 +276,8 @@ Sonunda "SONUÇ: hepsi tuttu." yazmalı. Yazmazsa gerçek klasörlerde kullanma,
 Menüye eklemek için önce romredux.desktop dosyasını ~/.local/share/applications/ içine kopyala.
 Yalnızca bu kopyadaki iki yolu değiştir. Kişisel dosyalarını uygulama klasörünün dışında tut.
 
-Güncellemeye bak düğmesi resmî GitHub deposunu denetler. Sürüm numarasına tıklayarak
-https://github.com/hero-999-dev/RomRedux/releases/latest sayfasını açabilirsin.
+Güncellemeye bak düğmesi resmî GitHub deposunu denetler. Sürümler:
+https://github.com/hero-999-dev/RomRedux/releases/latest
 Paketi elle indirirsen arşivi sürüm sayfasındaki SHA256SUMS.txt ile karşılaştır.
 
 /usr ve /opt gibi sisteme ait klasörler için: sudo -E ./RomRedux
