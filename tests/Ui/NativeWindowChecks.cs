@@ -251,10 +251,10 @@ static class NativeWindowChecks
         var menu = records.ContextMenu!;
         records.SelectedItem = null;
         // Asked for as a right click does; Open alone would skip the menu's own refusal.
-        records.RaiseEvent(new ContextRequestedEventArgs());
+        records.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
         Check(!menu.IsOpen, "no history menu without a record");
         records.SelectedItem = records.Items[0];
-        records.RaiseEvent(new ContextRequestedEventArgs());
+        records.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
         Check(menu.IsOpen && menu.Items.Count == 1 && menu.Items[0] is MenuItem { IsEnabled: true } undo &&
             Equals(undo.Header, L.T("Seçileni geri aç")), "history menu decompresses the record");
         menu.Close();
