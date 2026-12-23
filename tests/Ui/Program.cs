@@ -133,7 +133,9 @@ try
 {
     var m = Memory.Load();
     SafetyChecks.Space();
-    m.Targets = Enumerable.Range(1, 24).Select(n => $"/example/Games & Tools/{new string('a', 100)}/{n}.bin").ToList();
+    // Not a full path on any system, so none of them is looked for and found missing.
+    string example = OperatingSystem.IsWindows() ? "/example" : "example";
+    m.Targets = Enumerable.Range(1, 24).Select(n => $"{example}/Games & Tools/{new string('a', 100)}/{n}.bin").ToList();
     m.Excluded.Add(m.Targets[0]);
     m.Suggestions.Add(new Suggestion
     {

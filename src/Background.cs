@@ -246,7 +246,8 @@ internal sealed class BackgroundCheck
     static (DateTime, long) Stamp(string file)
     {
         try { var f = new FileInfo(file); return f.Exists ? (f.LastWriteTimeUtc, f.Length) : default; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return default; }
+        // A memory that could not be read has no file.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return default; }
     }
 
     internal bool Looking => idle.Checking;

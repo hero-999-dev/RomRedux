@@ -16,9 +16,9 @@ static class ReleaseChecks
     }
 
     // Never the real entries: a folder and a registry key made for this check alone, and removed after it.
-    static void BackgroundStart()
+    static void BackgroundStart(string area)
     {
-        string root = Path.Combine(Path.GetTempPath(), "romredux-background-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(area, "background");
         Directory.CreateDirectory(root);
         try
         {
@@ -317,7 +317,7 @@ static class ReleaseChecks
         string Make(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
         string folder = Make("weekly"), child = Make("weekly/member");
         Cron();
-        BackgroundStart();
+        BackgroundStart(root);
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");
         History(folder);
