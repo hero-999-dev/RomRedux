@@ -28,11 +28,12 @@
 
 It depends on what is in your folders. These are real results from one Windows computer; yours will differ:
 
-| What was compressed | Space freed | Time |
-|---|---|---|
-| 85 folders | **41.62 GB** | 1 h 8 min |
-| The same folders again, as administrator | **12.18 GB** more | not recorded |
-| 7 folders in a separate run (estimate: 15.4 GB) | **16.12 GB** | 27 min |
+| What was compressed | Space freed |
+|---|---|
+| 85 folders, with a second run as administrator | **53.8 GB** |
+| 7 folders in a separate run (estimate: 15.4 GB) | **16.12 GB** |
+
+The first run over the 85 folders freed 41.62 GB in 1 h 8 min. The 7 folders took 27 minutes.
 
 Programs, many games and project files usually shrink well. Videos, pictures and archives are compressed
 already, so RomRedux skips them.

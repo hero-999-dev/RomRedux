@@ -28,11 +28,12 @@
 
 Klasörlerinde ne olduğuna bağlı. Aşağıdakiler tek bir Windows bilgisayardan gerçek sonuçlar; sende farklı çıkar:
 
-| Ne sıkıştırıldı | Açılan yer | Süre |
-|---|---|---|
-| 85 klasör | **41,62 GB** | 1 sa 8 dk |
-| Aynı klasörler, yönetici olarak yeniden | **12,18 GB** daha | kaydedilmedi |
-| Ayrı bir işlemde 7 klasör (tahmin: 15,4 GB) | **16,12 GB** | 27 dk |
+| Ne sıkıştırıldı | Açılan yer |
+|---|---|
+| 85 klasör, ikinci tur yönetici olarak | **53,8 GB** |
+| Ayrı bir işlemde 7 klasör (tahmin: 15,4 GB) | **16,12 GB** |
+
+85 klasördeki ilk tur 1 saat 8 dakikada 41,62 GB açtı. 7 klasör 27 dakika sürdü.
 
 Programlar, birçok oyun ve proje dosyaları genellikle iyi küçülür. Videolar, resimler ve arşivler zaten
 sıkıştırılmış olduğu için RomRedux onları atlar.
