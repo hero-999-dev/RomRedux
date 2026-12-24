@@ -1282,7 +1282,8 @@ public sealed partial class MainForm : Form
         string? why = await Task.Run(() => Uninstall.CloseOthers(place));
         if (why == null && await Task.Run(() => Uninstall.NeedsAdmin(place, elevated)))
         {
-            if (RestartAsAdmin(Uninstall.Argument, Uninstall.ConfirmedArgument))
+            // Asked once already: where Windows opens the window again without the rights, asking on would never end.
+            if (!Uninstall.Confirmed && RestartAsAdmin(Uninstall.Argument, Uninstall.ConfirmedArgument))
             {
                 Autostart.Forget(); // an administrator may be another user
                 Environment.Exit(0);
