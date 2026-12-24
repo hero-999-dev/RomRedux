@@ -49,6 +49,29 @@ Step 3 reached files in `Program Files` that Windows only lets an administrator 
 Your result depends on what is in your folders and will differ. Programs, many games and project files usually shrink well. Videos, pictures and archives are compressed
 already, so RomRedux skips them.
 
+## Which files does it compress, and which not?
+
+RomRedux works only in the folders you pick, not on the whole drive. Inside them, files that would not shrink stay as they are.
+
+| ✓ Compresses | Examples |
+|---|---|
+| Programs | `.exe` `.dll` `.so` |
+| Text, log and code files | `.txt` `.log` `.json` `.xml` `.js` `.cs` |
+| Uncompressed game and picture files | `.bmp` `.tga` `.dds` `.tif` |
+
+Every other type that is not in the next table is compressed too. Some, such as documents, shrink only a little.
+
+| ✕ Does not compress | Examples |
+|---|---|
+| Videos | `.mp4` `.mkv` `.avi` `.mov` `.webm` |
+| Music and sound | `.mp3` `.flac` `.wav` `.ogg` `.m4a` |
+| Photos | `.jpg` `.png` `.gif` `.webp` `.heic` |
+| Archives | `.zip` `.rar` `.7z` `.gz` `.zst` |
+
+Also left alone: files of 4 KiB or less, files that are only in the cloud, system folders and everything in Protected.
+
+That is why 139.4 GB of the 400 GB in the example above was processed. The rest was free space, system files, skipped types and folders that were not picked.
+
 ## How does it work?
 
 It uses the compression built into your operating system. The files take up less room on the drive, and the
@@ -331,8 +354,8 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - Files that only live in the cloud (OneDrive files not downloaded, for example) are skipped; reading them would
   download them. Shortcut folders (links) are not entered. Hidden or read-only Windows files can
   still be compressed. Add their folder to Protected to exclude it from processing.
-- The scan does not suggest `Windows`, `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` and `Microsoft`
-  folders; you can add them by hand.
+- The `Windows` folder is never processed, even when you add it by hand. The scan does not suggest `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` and `Microsoft`
+  folders; you can add those by hand.
 - On Windows, Linux and macOS, if RomRedux detects a busy file during compression or decompression,
   it checks again after successive delays of 100, 200, 400 and 800 ms. The delays add up to at most
   1.5 seconds per file. RomRedux proceeds only if the file is free, unchanged and still the same file.

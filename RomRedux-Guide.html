@@ -81,6 +81,13 @@ h1 b{font-weight:inherit}h1 span{display:block;color:var(--blue)}
 .results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin:32px 0 20px}
 .results strong{display:block;font-size:clamp(2rem,5vw,3rem);line-height:1.15;letter-spacing:-.035em;color:var(--green)}
 .results p{margin:8px 0 0}
+#files [data-k="filesLead"]{margin-top:16px}
+.types h3{font-size:1.38rem}.types h3:before{margin-right:.45em}
+.yes h3:before{content:"✓";color:var(--green)}.no h3:before{content:"✕";color:var(--dim)}
+.types ul{list-style:none;margin:14px 0 0;padding:0}
+.types li{padding:12px 0;border-top:1px solid var(--line)}
+.ext{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.ext code{padding:2px 8px;border-radius:7px;background:var(--soft);color:var(--blue);font:600 .82rem/1.55 ui-monospace,Consolas,monospace}
 .share{height:15px;border-radius:5px;background:var(--soft);overflow:hidden;margin-top:18px}
 .share i{display:block;height:100%;background:var(--green)}
 .share .drive{width:17.4%}.share .half{width:50%}
@@ -133,7 +140,7 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <div class="wrap">
 <header>
 <a class="brand" href="#top"><img alt="" width="34" height="34" src="data:image/png;base64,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">RomRedux</a>
-<nav class="nav"><a href="#start" data-k="nav1">İlk adımlar</a><a href="#space" data-k="nav2">Ne geri doldu?</a><a href="#install" data-k="nav3">Kurulum</a><a href="#faq" data-k="nav4">Sık sorulanlar</a></nav>
+<nav class="nav"><a href="#start" data-k="nav1">İlk adımlar</a><a href="#files" data-k="nav5">Hangi dosyalar?</a><a href="#space" data-k="nav2">Ne geri doldu?</a><a href="#install" data-k="nav3">Kurulum</a><a href="#faq" data-k="nav4">Sık sorulanlar</a></nav>
 <select id="lang" aria-label="Dil / Language"><option value="tr">Türkçe</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="it">Italiano</option><option value="pl">Polski</option><option value="pt">Português</option></select>
 </header>
 <main>
@@ -179,6 +186,27 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 </div>
 <p data-k="realHow">Üç adımda, toplam 2 saat 4 dakikada: ilk 7 klasör 16,1 GB, 85 klasörün hepsi 41,6 GB, yönetici olarak yeniden 12,2 GB.</p>
 <p class="small muted" data-k="realNote">Tek bir Windows bilgisayarında ölçüldü. Sende farklı çıkar. Videolar, fotoğraflar ve arşivler zaten sıkıştırılmış olduğu için pek küçülmez.</p>
+</section>
+<section class="section" id="files">
+<div class="eyebrow" data-k="nav5">Hangi dosyalar?</div>
+<h2 data-k="filesTitle">Hangi dosyaları sıkıştırır, hangilerini sıkıştırmaz?</h2>
+<p class="muted" data-k="filesLead">RomRedux bütün diski değil, yalnızca seçtiğin klasörleri işler. O klasörlerde de küçülmeyecek dosyaları olduğu gibi bırakır.</p>
+<div class="results">
+<div class="paper types yes"><h3 data-k="yesTitle">Sıkıştırır</h3><ul>
+<li><span data-k="yes1">Programlar</span><span class="ext"><code>.exe</code> <code>.dll</code> <code>.so</code></span></li>
+<li><span data-k="yes2">Yazı, kayıt ve kod dosyaları</span><span class="ext"><code>.txt</code> <code>.log</code> <code>.json</code> <code>.xml</code> <code>.js</code> <code>.cs</code></span></li>
+<li><span data-k="yes3">Sıkıştırılmamış oyun ve resim dosyaları</span><span class="ext"><code>.bmp</code> <code>.tga</code> <code>.dds</code> <code>.tif</code></span></li>
+<li><span data-k="yes4">Öbür listede olmayan diğer türler. Belgeler gibi bazıları az küçülür.</span></li>
+</ul></div>
+<div class="paper types no"><h3 data-k="noTitle">Sıkıştırmaz</h3><ul>
+<li><span data-k="no1">Videolar</span><span class="ext"><code>.mp4</code> <code>.mkv</code> <code>.avi</code> <code>.mov</code> <code>.webm</code></span></li>
+<li><span data-k="no2">Müzik ve ses</span><span class="ext"><code>.mp3</code> <code>.flac</code> <code>.wav</code> <code>.ogg</code> <code>.m4a</code></span></li>
+<li><span data-k="no3">Fotoğraflar</span><span class="ext"><code>.jpg</code> <code>.png</code> <code>.gif</code> <code>.webp</code> <code>.heic</code></span></li>
+<li><span data-k="no4">Arşivler</span><span class="ext"><code>.zip</code> <code>.rar</code> <code>.7z</code> <code>.gz</code> <code>.zst</code></span></li>
+<li><span data-k="no5">4 KiB veya daha küçük dosyalar, yalnızca bulutta duran dosyalar, sistem klasörleri ve Korunanlar listesindekiler</span></li>
+</ul></div>
+</div>
+<p class="small muted" data-k="filesNote">Yukarıdaki örnekte 400 GB’ın 139,4 GB’ı bu yüzden işlendi. Kalanı boş alan, sistem dosyaları, atlanan türler ve seçilmeyen klasörlerdi.</p>
 </section>
 <section class="section usage" id="space">
 <div class="guide">
@@ -247,6 +275,21 @@ const texts = {
     "nav2": "Ne geri doldu?",
     "nav3": "Kurulum",
     "nav4": "Sık sorulanlar",
+    "nav5": "Hangi dosyalar?",
+    "filesTitle": "Hangi dosyaları sıkıştırır, hangilerini sıkıştırmaz?",
+    "filesLead": "RomRedux bütün diski değil, yalnızca seçtiğin klasörleri işler. O klasörlerde de küçülmeyecek dosyaları olduğu gibi bırakır.",
+    "yesTitle": "Sıkıştırır",
+    "yes1": "Programlar",
+    "yes2": "Yazı, kayıt ve kod dosyaları",
+    "yes3": "Sıkıştırılmamış oyun ve resim dosyaları",
+    "yes4": "Öbür listede olmayan diğer türler. Belgeler gibi bazıları az küçülür.",
+    "noTitle": "Sıkıştırmaz",
+    "no1": "Videolar",
+    "no2": "Müzik ve ses",
+    "no3": "Fotoğraflar",
+    "no4": "Arşivler",
+    "no5": "4 KiB veya daha küçük dosyalar, yalnızca bulutta duran dosyalar, sistem klasörleri ve Korunanlar listesindekiler",
+    "filesNote": "Yukarıdaki örnekte 400 GB’ın 139,4 GB’ı bu yüzden işlendi. Kalanı boş alan, sistem dosyaları, atlanan türler ve seçilmeyen klasörlerdi.",
     "title1": "Daha az yer.",
     "title2": "Aynı dosyalar.",
     "subtitle": "RomRedux klasörlerini oldukları yerde sıkıştırır. Oyunlarını ve programlarını aynı konumdan açmaya devam edersin.",
@@ -325,6 +368,21 @@ const texts = {
     "nav2": "What filled up again?",
     "nav3": "Install",
     "nav4": "Common questions",
+    "nav5": "Which files?",
+    "filesTitle": "Which files does it compress, and which not?",
+    "filesLead": "RomRedux works only in the folders you pick, not on the whole drive. Inside them, files that would not shrink stay as they are.",
+    "yesTitle": "Compresses",
+    "yes1": "Programs",
+    "yes2": "Text, log and code files",
+    "yes3": "Uncompressed game and picture files",
+    "yes4": "Every other type that is not on the second list. Some, such as documents, shrink only a little.",
+    "noTitle": "Does not compress",
+    "no1": "Videos",
+    "no2": "Music and sound",
+    "no3": "Photos",
+    "no4": "Archives",
+    "no5": "Files of 4 KiB or less, files that are only in the cloud, system folders and everything in Protected",
+    "filesNote": "That is why 139.4 GB of the 400 GB in the example above was processed. The rest was free space, system files, skipped types and folders that were not picked.",
     "title1": "Less space.",
     "title2": "Same files.",
     "subtitle": "RomRedux compresses folders in place. You can keep opening games and apps from their usual locations.",
@@ -403,6 +461,21 @@ const texts = {
     "nav2": "Was ist wieder belegt?",
     "nav3": "Installation",
     "nav4": "Häufige Fragen",
+    "nav5": "Welche Dateien?",
+    "filesTitle": "Welche Dateien werden komprimiert und welche nicht?",
+    "filesLead": "RomRedux bearbeitet nur die ausgewählten Ordner, nicht das ganze Laufwerk. Dateien darin, die nicht kleiner würden, bleiben unverändert.",
+    "yesTitle": "Wird komprimiert",
+    "yes1": "Programme",
+    "yes2": "Text-, Protokoll- und Codedateien",
+    "yes3": "Unkomprimierte Spiel- und Bilddateien",
+    "yes4": "Alle anderen Typen, die nicht in der zweiten Liste stehen. Manche, etwa Dokumente, schrumpfen nur wenig.",
+    "noTitle": "Wird nicht komprimiert",
+    "no1": "Videos",
+    "no2": "Musik und Ton",
+    "no3": "Fotos",
+    "no4": "Archive",
+    "no5": "Dateien bis 4 KiB, Dateien, die nur in der Cloud liegen, Systemordner und alles unter „Geschützt“",
+    "filesNote": "Darum wurden im Beispiel oben 139,4 GB von 400 GB bearbeitet. Der Rest war freier Platz, Systemdateien, übersprungene Typen und nicht ausgewählte Ordner.",
     "title1": "Weniger Platz.",
     "title2": "Gleiche Dateien.",
     "subtitle": "RomRedux komprimiert Ordner an Ort und Stelle. Spiele und Programme lassen sich wie gewohnt öffnen.",
@@ -481,6 +554,21 @@ const texts = {
     "nav2": "Qu’est-ce qui s’est rempli ?",
     "nav3": "Installation",
     "nav4": "Questions fréquentes",
+    "nav5": "Quels fichiers ?",
+    "filesTitle": "Quels fichiers sont compressés, et lesquels ne le sont pas ?",
+    "filesLead": "RomRedux traite seulement les dossiers choisis, pas tout le disque. Dans ces dossiers, les fichiers qui ne diminueraient pas restent tels quels.",
+    "yesTitle": "Compressés",
+    "yes1": "Programmes",
+    "yes2": "Fichiers texte, journaux et code",
+    "yes3": "Fichiers de jeu et images non compressés",
+    "yes4": "Tous les autres types absents de la seconde liste. Certains, comme les documents, diminuent peu.",
+    "noTitle": "Non compressés",
+    "no1": "Vidéos",
+    "no2": "Musique et son",
+    "no3": "Photos",
+    "no4": "Archives",
+    "no5": "Fichiers de 4 Kio ou moins, fichiers présents uniquement dans le cloud, dossiers système et tout ce qui figure dans « Protégés »",
+    "filesNote": "C’est pourquoi 139,4 Go sur 400 Go ont été traités dans l’exemple ci-dessus. Le reste était de l’espace libre, des fichiers système, des types ignorés et des dossiers non choisis.",
     "title1": "Moins de place.",
     "title2": "Mêmes fichiers.",
     "subtitle": "RomRedux compresse les dossiers sur place. Jeux et applications restent accessibles à leur emplacement habituel.",
@@ -559,6 +647,21 @@ const texts = {
     "nav2": "¿Qué se ha vuelto a llenar?",
     "nav3": "Instalación",
     "nav4": "Preguntas frecuentes",
+    "nav5": "¿Qué archivos?",
+    "filesTitle": "¿Qué archivos comprime y cuáles no?",
+    "filesLead": "RomRedux trabaja solo en las carpetas elegidas, no en toda la unidad. Dentro de ellas, los archivos que no se reducirían quedan como están.",
+    "yesTitle": "Comprime",
+    "yes1": "Programas",
+    "yes2": "Archivos de texto, registros y código",
+    "yes3": "Archivos de juegos e imágenes sin comprimir",
+    "yes4": "Todos los demás tipos que no están en la segunda lista. Algunos, como los documentos, se reducen poco.",
+    "noTitle": "No comprime",
+    "no1": "Vídeos",
+    "no2": "Música y sonido",
+    "no3": "Fotos",
+    "no4": "Archivos empaquetados",
+    "no5": "Archivos de 4 KiB o menos, archivos que solo están en la nube, carpetas del sistema y todo lo que haya en «Protegidos»",
+    "filesNote": "Por eso en el ejemplo anterior se procesaron 139,4 GB de los 400 GB. El resto era espacio libre, archivos del sistema, tipos omitidos y carpetas no elegidas.",
     "title1": "Menos espacio.",
     "title2": "Mismos archivos.",
     "subtitle": "RomRedux comprime tus carpetas en su sitio. Sigue abriendo juegos y aplicaciones desde su ubicación habitual.",
@@ -637,6 +740,21 @@ const texts = {
     "nav2": "Cosa si è riempito?",
     "nav3": "Installazione",
     "nav4": "Domande frequenti",
+    "nav5": "Quali file?",
+    "filesTitle": "Quali file comprime e quali no?",
+    "filesLead": "RomRedux lavora solo nelle cartelle scelte, non sull’intera unità. Al loro interno, i file che non si ridurrebbero restano come sono.",
+    "yesTitle": "Comprime",
+    "yes1": "Programmi",
+    "yes2": "File di testo, log e codice",
+    "yes3": "File di gioco e immagini non compressi",
+    "yes4": "Tutti gli altri tipi che non sono nel secondo elenco. Alcuni, come i documenti, si riducono poco.",
+    "noTitle": "Non comprime",
+    "no1": "Video",
+    "no2": "Musica e audio",
+    "no3": "Foto",
+    "no4": "Archivi",
+    "no5": "File di 4 KiB o meno, file presenti solo nel cloud, cartelle di sistema e tutto ciò che si trova in «Protetti»",
+    "filesNote": "Per questo nell’esempio sopra sono stati elaborati 139,4 GB su 400 GB. Il resto era spazio libero, file di sistema, tipi ignorati e cartelle non scelte.",
     "title1": "Meno spazio.",
     "title2": "Stessi file.",
     "subtitle": "RomRedux comprime le cartelle sul posto. Puoi continuare ad aprire giochi e programmi dalla posizione abituale.",
@@ -715,6 +833,21 @@ const texts = {
     "nav2": "Co się zapełniło?",
     "nav3": "Instalacja",
     "nav4": "Częste pytania",
+    "nav5": "Jakie pliki?",
+    "filesTitle": "Które pliki kompresuje, a których nie?",
+    "filesLead": "RomRedux działa tylko w wybranych folderach, nie na całym dysku. Pliki, które by się nie zmniejszyły, pozostają w nich bez zmian.",
+    "yesTitle": "Kompresuje",
+    "yes1": "Programy",
+    "yes2": "Pliki tekstowe, dzienniki i kod",
+    "yes3": "Nieskompresowane pliki gier i obrazy",
+    "yes4": "Wszystkie inne typy spoza drugiej listy. Niektóre, na przykład dokumenty, zmniejszają się niewiele.",
+    "noTitle": "Nie kompresuje",
+    "no1": "Filmy",
+    "no2": "Muzyka i dźwięk",
+    "no3": "Zdjęcia",
+    "no4": "Archiwa",
+    "no5": "Pliki do 4 KiB, pliki dostępne tylko w chmurze, foldery systemowe i wszystko z listy „Chronione”",
+    "filesNote": "Dlatego w powyższym przykładzie przetworzono 139,4 GB z 400 GB. Resztę stanowiły wolne miejsce, pliki systemowe, pomijane typy i niewybrane foldery.",
     "title1": "Mniej miejsca.",
     "title2": "Te same pliki.",
     "subtitle": "RomRedux kompresuje foldery na miejscu. Gry i programy nadal otwierasz z tych samych lokalizacji.",
@@ -793,6 +926,21 @@ const texts = {
     "nav2": "O que voltou a encher?",
     "nav3": "Instalação",
     "nav4": "Perguntas frequentes",
+    "nav5": "Que ficheiros?",
+    "filesTitle": "Que ficheiros comprime e quais não?",
+    "filesLead": "O RomRedux trabalha apenas nas pastas escolhidas, não em toda a unidade. Dentro delas, os ficheiros que não diminuiriam ficam como estão.",
+    "yesTitle": "Comprime",
+    "yes1": "Programas",
+    "yes2": "Ficheiros de texto, registos e código",
+    "yes3": "Ficheiros de jogos e imagens sem compressão",
+    "yes4": "Todos os outros tipos que não estão na segunda lista. Alguns, como os documentos, diminuem pouco.",
+    "noTitle": "Não comprime",
+    "no1": "Vídeos",
+    "no2": "Música e som",
+    "no3": "Fotografias",
+    "no4": "Arquivos comprimidos",
+    "no5": "Ficheiros de 4 KiB ou menos, ficheiros que estão só na nuvem, pastas do sistema e tudo o que estiver em «Protegidas»",
+    "filesNote": "Por isso, no exemplo acima foram processados 139,4 GB dos 400 GB. O resto era espaço livre, ficheiros do sistema, tipos ignorados e pastas não escolhidas.",
     "title1": "Menos espaço.",
     "title2": "Os mesmos ficheiros.",
     "subtitle": "O RomRedux comprime as pastas no próprio local. Pode continuar a abrir jogos e programas no local habitual.",

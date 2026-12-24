@@ -49,6 +49,29 @@
 Sonuç klasörlerinde ne olduğuna bağlıdır, sende farklı çıkar. Programlar, birçok oyun ve proje dosyaları genellikle iyi küçülür. Videolar, resimler ve arşivler zaten
 sıkıştırılmış olduğu için RomRedux onları atlar.
 
+## Hangi dosyaları sıkıştırır, hangilerini sıkıştırmaz?
+
+RomRedux bütün diski değil, yalnızca seçtiğin klasörleri işler. O klasörlerde de küçülmeyecek dosyaları olduğu gibi bırakır.
+
+| ✓ Sıkıştırır | Örnekler |
+|---|---|
+| Programlar | `.exe` `.dll` `.so` |
+| Yazı, kayıt ve kod dosyaları | `.txt` `.log` `.json` `.xml` `.js` `.cs` |
+| Sıkıştırılmamış oyun ve resim dosyaları | `.bmp` `.tga` `.dds` `.tif` |
+
+Aşağıdaki tabloda olmayan diğer türler de sıkıştırılır. Belgeler gibi bazıları az küçülür.
+
+| ✕ Sıkıştırmaz | Örnekler |
+|---|---|
+| Videolar | `.mp4` `.mkv` `.avi` `.mov` `.webm` |
+| Müzik ve ses | `.mp3` `.flac` `.wav` `.ogg` `.m4a` |
+| Fotoğraflar | `.jpg` `.png` `.gif` `.webp` `.heic` |
+| Arşivler | `.zip` `.rar` `.7z` `.gz` `.zst` |
+
+Bunlara da dokunmaz: 4 KiB veya daha küçük dosyalar, yalnızca bulutta duran dosyalar, sistem klasörleri ve Korunanlar listesindekiler.
+
+Yukarıdaki örnekte 400 GB’ın 139,4 GB’ı bu yüzden işlendi. Kalanı boş alan, sistem dosyaları, atlanan türler ve seçilmeyen klasörlerdi.
+
 ## Nasıl çalışır?
 
 İşletim sisteminin kendi sıkıştırmasını kullanır. Dosyalar diskte daha az yer kaplar; bir program okuduğunda
@@ -333,8 +356,8 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - Yalnızca bulutta duran dosyalar (indirilmemiş OneDrive dosyaları gibi) atlanır; okumak onları indirirdi.
   Kısayol klasörlerinin (bağlantıların) içine girilmez. Gizli veya salt okunur işaretli Windows dosyaları
   sıkışabilir. Bir klasörün tamamen işlem dışı kalması için Korunanlar'a ekle.
-- Tarama `Windows`, `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` ve `Microsoft`
-  klasörlerini önermez; istenirse elle eklenebilir.
+- `Windows` klasörü elle eklense bile hiç işlenmez. Tarama `ProgramData\Microsoft`, `AppData\Local\Temp`, `Packages` ve `Microsoft`
+  klasörlerini önermez; bunlar istenirse elle eklenebilir.
 - Windows, Linux ve macOS'ta RomRedux sıkıştırma veya geri açma sırasında kullanımda olduğunu
   algıladığı dosyayı 100, 200, 400 ve 800 ms arayla yeniden kontrol eder. Dosya başına toplam
   bekleme en fazla 1,5 saniyedir. Dosya serbest kalırsa yalnızca aynı ve değişmemiş dosyayla
