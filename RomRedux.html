@@ -220,7 +220,6 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 .facts strong { display: block; font-size: 28px; letter-spacing: -.04em; color: var(--fg); line-height: 1.25; }
 .release-data { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; margin: 16px 0; }
 .release-data a { text-underline-offset: 4px; font-weight: 600; }
-#local-test-links:not([hidden]) { display: contents; }
 #yedi-duzeltme, #mac-gecis { margin: 26px 0 14px; scroll-margin-top: 85px; }
 #sonuclar .mac-install { padding-left: 1.4em; margin: 12px 0 18px; }
 #sonuclar .mac-install li { padding: 3px 0 3px 5px; }
@@ -446,21 +445,40 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </section>
 
 <section id="sonuclar" aria-labelledby="test-heading">
-  <h2 id="test-heading">Test sonuçları</h2>
-  <p class="lead">0.6.3’ün yayımlanan paketleri 24 Aralık 2026’da iki Mac türünde ve iki Linux mimarisinde öz testten geçti, Windows testlerinin tamamı tamamlandı. Aşağıdaki ayrıntılar 0.6.2’ye ait. 20 Aralık 2026’da kimlik denetimi ve yönteme göre tahmin içeren beş paket hazırlandı. Windows’ta ve iki Linux mimarisinde uygulama çalıştırıldı. Mac paketleri çevrimdışı incelendi. 21 Aralık’ta kod iki Mac türünde ve Linux ARM64’te çalıştırıldı.</p>
+  <h2 id="test-heading">0.6.3 test sonuçları</h2>
+  <p class="lead">Beş paket 24 Aralık 2026’da son koddan yeniden derlendi ve yayımlandı. Windows testlerinin tamamı yayın ZIP’iyle geçti. Mac ve Linux paketleri GitHub’dan indirilip dört makinede denendi.</p>
+  <div class="facts">
+    <div><strong>5</strong>yayımlanan paket</div>
+    <div><strong>4 / 4</strong>Mac ve Linux makinesi geçti</div>
+    <div><strong>3</strong>denenen Mac yöntemi</div>
+    <div><strong>8</strong>dil</div>
+  </div>
+  <div class="release-data"><a href="#yedi-duzeltme">Koruma düzeltmeleri</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a></div>
+  <div class="tbl release-table"><table aria-label="0.6.3 paketleri ve test kapsamı">
+    <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Windows 11 x64</th><td>Yayın ZIP’i · NTFS</td><td>Tam tur geçti: iki tema, koruma, kullanımdaki dosyalar, haftalık işlem ve paket güncelleme.</td></tr>
+      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>GitHub’dan indirilen paket · APFS</td><td>Özetler eşleşti. Öz test üç yöntemle, Apple’ın <code>codesign</code> denetimi ve uygulamanın açılışı geçti.</td></tr>
+      <tr><th scope="row">Linux x64 ve ARM64</th><td>GitHub’dan indirilen paket · Btrfs</td><td>Özetler eşleşti. Öz test Zstd (seviye 15 dahil), Zlib ve LZO ile geçti.</td></tr>
+      <tr><th scope="row">Arka planda çalışma</th><td>Mac ve Linux’ta kaynaktan</td><td>Arka plan kopyasının başlaması, beklemesi ve tek kalması dört makinede geçti.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note"><b>Gatekeeper</b> Noter onayı olmadığı için iki Mac’te de indirilen kopyanın ilk açılışına elle izin vermen gerekir.</p>
+  <p class="note"><b>Denenmedi</b> Mac’te uygulama içi güncelleme ve gerçek oturum açılışında arka planda başlama.</p>
+  <details>
+  <summary>Önceki sürüm: 0.6.2’nin ayrıntılı sonuçları</summary>
   <div class="facts">
     <div><strong>192</strong>Windows görünümü</div>
     <div><strong>264</strong>Linux pencere denetimi</div>
     <div><strong>88</strong>reddedilen hatalı Mac örneği</div>
     <div><strong>5 / 5</strong>aynı özeti veren arşiv</div>
   </div>
-  <div class="release-data"><a href="#yedi-duzeltme">Önceki yedi düzeltme</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a><span id="local-test-links" hidden></span></div>
-  <div class="tbl release-table"><table aria-label="Paketler ve test kapsamı">
+  <div class="tbl release-table"><table aria-label="0.6.2 paketleri ve test kapsamı">
     <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
     <tbody>
       <tr><th scope="row">Windows 11 x64</th><td>Yerel pencere ve NTFS</td><td>114 motor ve 105 sürüm denetimi, 50 koruma, 7 haftalık işlem, 16 kullanımda dosya ve 20 güncelleme testi geçti. İki temada 224 öneri denetimi ve gerçek oturum sayacıyla 29 ek kontrol geçti.</td></tr>
       <tr><th scope="row">Linux x64 ve ARM64</th><td>Debian 13 · QEMU · Btrfs</td><td>Her mimaride 66 öz test, 108 sürüm denetimi, 132 pencere, 55 koruma, 31 kullanımda dosya ve 24 güncelleme denetimi geçti. 25 görev listesi denemesi yalnızca yalıtılmış örnekleri kullandı.</td></tr>
-      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>Windows’ta arşiv, Linux’ta .NET kodu</td><td>Her pakette 202 gömülü dosya ve 7 mimari dilimi denetlendi. Her mimaride 22 sürüm, 17 öneri ve 48 arayüz kontrolü Linux’ta geçti. Paket başına 44 hatalı örnek reddedildi. Gerçek Mac sonuçları bekliyor.</td></tr>
+      <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>Windows’ta arşiv, Linux’ta .NET kodu</td><td>Her pakette 202 gömülü dosya ve 7 mimari dilimi denetlendi. Her mimaride 22 sürüm, 17 öneri ve 48 arayüz kontrolü Linux’ta geçti. Paket başına 44 hatalı örnek reddedildi. Kod 21 Aralık’ta iki Mac türünde de çalıştırıldı.</td></tr>
       <tr><th scope="row">Mac · Önceki paketler</th><td>19 Aralık · macOS 26.7.3 ve 15.8.3 · APFS</td><td>Her Mac’te 52 koruma, 18 açık dosya ve 23 güncelleme testi geçti. Bu sonuçlar eski dosya düzenine ait.</td></tr>
       <tr><th scope="row">Beş arşiv</th><td>Bağımsız temiz derleme</td><td>Windows x64, Linux x64 ve ARM64, Intel Mac ve Apple Silicon paketlerinin SHA-256 değerleri eşleşti. Toplam 473 dosya kontrol edildi.</td></tr>
     </tbody>
@@ -470,7 +488,8 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <p class="note"><b>0.6.1’den geçiş</b> Resmî güncelleyiciyle hazırlanan geçici kurulumlar Windows’ta ve iki Linux mimarisinde 0.6.2’ye geçti. Mac için bir kez temiz kurulum gerekiyor. Her iki Mac arşiviyle 69’ar çevrimdışı güncelleme kontrolü geçti.</p>
   <p class="note"><b>Kısa adlar ve taşınan dosyalar</b> Yeni NTFS deneme klasörü için 8.3 kısa adı doğrulandı. Geri açılan dosya ve klasör, başka bir hedefin altına taşınıp geçmiş satırı silindikten sonra da korundu.</p>
   <p><b>Önceki pencere testleri · 19 Aralık</b> Windows’ta <b>Son sıkıştırma</b> ve <b>Öneri</b> başlıklarının sağ dış kenarı sabit kaldı. İç ayraçları sürükleyebilirsin. Linux ve macOS için dört sanal makinede 56 tablo ölçümü yaptık. 40 hedef ve 40 öneriyle en dar pencerede bile gereksiz yatay kaydırma oluşmadı.</p>
-  <h3 id="mac-gecis">Mac’te 0.6.1’den 0.6.2’ye tek seferlik geçiş</h3>
+  </details>
+  <h3 id="mac-gecis">Mac’te 0.6.1’den yeni sürüme tek seferlik geçiş</h3>
   <p>Eski güncelleyici dosyaları tek tek kopyaladığı için eski ve yeni sürümün içeriği karışabilir. İki Mac arşivinin adını bu nedenle değiştirdik. Şu adımları bir kez uygula.</p>
   <ol class="mac-install">
     <li><b>Güncellemeye bak</b> düğmesini kullan. Sorulduğunda resmî GitHub sürüm sayfasını aç. Apple Silicon için <code>RomRedux-macOS-AppleSilicon-App.tar.gz</code>, Intel için <code>RomRedux-macOS-Intel-App.tar.gz</code> dosyasını seç. İndirdiğin arşivin özetini <code>SHA256SUMS.txt</code> ile karşılaştır.</li>
@@ -478,7 +497,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <li>Yeni <code>RomRedux.app</code> dosyasını Uygulamalar’a tek parça olarak sürükle. Paketleri birleştirme. Yeni kopyayı doğrulayana kadar eskisini sakla. Sonraki GitHub güncellemelerini uygulamadan alabilirsin.</li>
   </ol>
   <p><b>İlk açılış</b> Önceki Apple Silicon paketi “hasarlı” uyarısı verdi. Yeni paketlerde <code>CodeResources</code> kaydı ve ücretsiz ad hoc imza var. Apple’ın <code>codesign</code> denetimi ve açılış iki Mac türünde geçti. Noter onayı olmadığından Gatekeeper ilk açılışta senden izin ister. macOS hasar veya zararlı yazılım bildirirse uygulamayı açma.</p>
-  <p><b>CMS incelemesi</b> <code>rcodesign verify</code> hem özgün .NET başlatıcısında hem de yeni uygulamada boş CMS alanında hata verdi. <a href="https://developer.apple.com/documentation/lightweightcoderequirements/processcodesigningflags/valueset/isadhocsigned">Apple’ın ad hoc imza açıklamasına</a> göre bu imza türünde CMS bulunmaz. HarfBuzzSharp ve SkiaSharp kitaplıklarının CMS imzaları içerikleriyle eşleşti. <a href="TEST.md">Denetim ayrıntıları</a></p>
+  <p><b>CMS incelemesi</b> <code>rcodesign verify</code> hem özgün .NET başlatıcısında hem de yeni uygulamada boş CMS alanında hata verdi. <a href="https://developer.apple.com/documentation/lightweightcoderequirements/processcodesigningflags/valueset/isadhocsigned">Apple’ın ad hoc imza açıklamasına</a> göre bu imza türünde CMS bulunmaz. HarfBuzzSharp ve SkiaSharp kitaplıklarının CMS imzaları içerikleriyle eşleşti.</p>
   <p class="note"><b>Mac deneme aracı</b> 12 yerel kontrol geçti. Pencere, Apple imza kontrolü, Gatekeeper ve APFS sonucu ayrı kaydedilir. APFS denemesi için olumlu açılış ve güvenlik sonuçları ile yazılabilir APFS gerekir. Kopyanın kimliği değişirse deneme durur.</p>
 
   <h3 id="yedi-duzeltme">Dosya korumasında neler değişti?</h3>
@@ -537,7 +556,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
       <li>Sistemler<ul>
         <li>Windows · NTFS · WOF</li><li>macOS · APFS · LZFSE</li><li>Linux · Btrfs · Zstd</li></ul></li>
       <li>Belgeler<ul>
-        <li>README · PROMPT · HANDOVER</li><li>TEST · LOG · MAC</li></ul></li>
+        <li>Web kılavuzu</li><li>README</li></ul></li>
     </ul>
     <figcaption>Zihin haritası 1 — RomRedux'un bütünü.</figcaption>
   </figure>
@@ -930,7 +949,7 @@ C:\Örnek\Dokunma</div>
     <li><h3>Yeniden sıkıştırma</h3><p>Yeni veya güncellenen dosyalar ile daha önce atlananların uygun olanlarını elle ya da haftalık olarak tekrar işleyebilirsin.</p></li>
     <li class="day"><time datetime="2026-12-19">19 Aralık 2026</time></li>
     <li><h3>Ölçüm ve kazanç grafikleri</h3><p>Değişmeyen hedefler için tahmin yeniden kullanılabiliyor. Açılış ölçümü isteğe bağlı. İki tema, ilerleme bilgisi ve Hafıza grafikleri beş ortamda sınandı.</p></li>
-    <li><h3>0.6.2 hazırlandı</h3><p>Toplam boyut ve tahmini kazanç işlem düğmelerine taşındı. Hafıza sekmesine alan değişimi, hedef filtresi ve <a href="#bosta-oner">Boştayken öner</a> eklendi. <a href="#yedi-duzeltme">Yedi koruma sorunu</a> düzeltildi. İki Mac arşivi ad hoc imzalı. <a href="#mac-gecis">0.6.1’den geçiş</a> bir kez elle yapılacak. İlk Mac açılışı bekliyor. <a href="#sonuclar">Sonuçları incele</a>.</p></li>
+    <li><h3>0.6.2 hazırlandı</h3><p>Toplam boyut ve tahmini kazanç işlem düğmelerine taşındı. Hafıza sekmesine alan değişimi, hedef filtresi ve <a href="#bosta-oner">Boştayken öner</a> eklendi. <a href="#yedi-duzeltme">Yedi koruma sorunu</a> düzeltildi. İki Mac arşivi ad hoc imzalı. <a href="#mac-gecis">0.6.1’den geçiş</a> bir kez elle yapılacak. <a href="#sonuclar">Sonuçları incele</a>.</p></li>
     <li class="day"><time datetime="2026-12-20">20 Aralık 2026</time></li>
     <li><h3>0.6.2 · Son denetimler</h3><p>Yeniden sıkıştırma artık hedef kimliğini ve geri açma geçmişini kontrol ediyor. Linux zamanlayıcısı güvenilir okuma gerektiriyor. Kazanç tahmini seçili yönteme göre değişiyor. Beş paketin yerel testi ve Mac’te kalan adımlar <a href="#sonuclar">test sonuçlarında</a>.</p></li>
     <li class="day"><time datetime="2026-12-24">24 Aralık 2026</time></li>
@@ -1360,30 +1379,6 @@ C:\Örnek\Dokunma</div>
   refreshGraph();
   osButtons.forEach(function (button) { button.addEventListener('click', function () { showDemo(); refreshGraph(); }); });
   showDemo();
-
-  // The checked-in guide and the public site also work without any local test artifacts.
-  if (location.protocol === 'file:') {
-    var folder = 'cross/bin/Release/RomRedux-0.6.2';
-    var proof = folder + '-Testler/';
-    var preview = new Image();
-    preview.onload = function () {
-      var links = document.getElementById('local-test-links');
-      [
-        [folder + '-Koruma/KorumaDenetimi.html', 'Koruma denetimi'],
-        [proof + 'Sonuclar.html', 'Yerel paketler ve ekranlar'],
-        [folder + '-Alan/AlanAnalizi.html', 'Yerel alan analizi ve karşılaştırma'],
-        [proof + 'mac-imza.json', 'Mac imza ve CMS kaydı'],
-        [folder + '/SHA256SUMS.txt', 'Paket özetleri']
-      ].forEach(function (item) {
-        var link = document.createElement('a');
-        link.href = item[0];
-        link.textContent = item[1];
-        links.appendChild(link);
-      });
-      links.hidden = false;
-    };
-    preview.src = proof + 'win-x64/light/01-start.png';
-  }
 
   // Mind maps: each nested list is drawn as a two-sided tree; the list stays below as text.
   var ctx = document.createElement('canvas').getContext('2d');
