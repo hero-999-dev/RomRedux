@@ -26,16 +26,27 @@
 
 ## Ne kadar yer açar?
 
-Klasörlerinde ne olduğuna bağlı. Aşağıdakiler tek bir Windows bilgisayardan gerçek sonuçlar; sende farklı çıkar:
+**RomRedux 400 GB’lık bir diskte 69,9 GB yer açtı.** Bu, bütün diskin %17’si. Hiçbir dosya silinmedi.
 
-| Ne sıkıştırıldı | Açılan yer |
+| Tek bir Windows bilgisayarda ölçüldü | |
 |---|---|
-| 85 klasör, ikinci tur yönetici olarak | **53,8 GB** |
-| Ayrı bir işlemde 7 klasör (tahmin: 15,4 GB) | **16,12 GB** |
+| Diskin boyutu | 400,7 GB |
+| Sıkıştırılan | 85 klasör, toplam 139,4 GB |
+| **Açılan yer** | **69,9 GB**, bu klasörlerin kapladığı yerin yaklaşık yarısı |
+| Süre | Toplam 2 saat 4 dakika |
 
-85 klasördeki ilk tur 1 saat 8 dakikada 41,62 GB açtı. 7 klasör 27 dakika sürdü.
+Üç adımda yapıldı:
 
-Programlar, birçok oyun ve proje dosyaları genellikle iyi küçülür. Videolar, resimler ve arşivler zaten
+| Adım | Açılan yer |
+|---|---|
+| 1. İlk 7 klasör | 16,1 GB |
+| 2. Bu 7’si dahil 85 klasörün hepsi | 41,6 GB |
+| 3. Aynı klasörler, bu kez yönetici olarak | 12,2 GB |
+| **Toplam** | **69,9 GB** |
+
+3. adım, `Program Files` içinde Windows’un yalnızca yöneticiye değiştirttiği dosyalara da ulaştı.
+
+Sonuç klasörlerinde ne olduğuna bağlıdır, sende farklı çıkar. Programlar, birçok oyun ve proje dosyaları genellikle iyi küçülür. Videolar, resimler ve arşivler zaten
 sıkıştırılmış olduğu için RomRedux onları atlar.
 
 ## Nasıl çalışır?

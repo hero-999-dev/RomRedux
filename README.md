@@ -26,16 +26,27 @@
 
 ## How much space does it free?
 
-It depends on what is in your folders. These are real results from one Windows computer; yours will differ:
+**On a 400 GB drive, RomRedux freed 69.9 GB.** That is 17% of the whole drive, and nothing was deleted.
 
-| What was compressed | Space freed |
+| Measured on one Windows computer | |
 |---|---|
-| 85 folders, with a second run as administrator | **53.8 GB** |
-| 7 folders in a separate run (estimate: 15.4 GB) | **16.12 GB** |
+| Size of the drive | 400.7 GB |
+| Compressed | 85 folders, 139.4 GB in total |
+| **Space freed** | **69.9 GB**, about half of what those folders used |
+| Time | 2 h 4 min in total |
 
-The first run over the 85 folders freed 41.62 GB in 1 h 8 min. The 7 folders took 27 minutes.
+It was done in three steps:
 
-Programs, many games and project files usually shrink well. Videos, pictures and archives are compressed
+| Step | Space freed |
+|---|---|
+| 1. The first 7 folders | 16.1 GB |
+| 2. All 85 folders, including those 7 | 41.6 GB |
+| 3. The same folders again, this time as administrator | 12.2 GB |
+| **Total** | **69.9 GB** |
+
+Step 3 reached files in `Program Files` that Windows only lets an administrator change.
+
+Your result depends on what is in your folders and will differ. Programs, many games and project files usually shrink well. Videos, pictures and archives are compressed
 already, so RomRedux skips them.
 
 ## How does it work?

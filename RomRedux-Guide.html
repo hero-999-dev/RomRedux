@@ -81,6 +81,10 @@ h1 b{font-weight:inherit}h1 span{display:block;color:var(--blue)}
 .results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin:32px 0 20px}
 .results strong{display:block;font-size:clamp(2rem,5vw,3rem);line-height:1.15;letter-spacing:-.035em;color:var(--green)}
 .results p{margin:8px 0 0}
+.share{height:15px;border-radius:5px;background:var(--soft);overflow:hidden;margin-top:18px}
+.share i{display:block;height:100%;background:var(--green)}
+.share .drive{width:17.4%}.share .half{width:50%}
+#results [data-k="realHow"]{margin-bottom:12px}
 .usage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,66px);align-items:center}
 .guide p{max-width:60ch;margin-top:18px}
 .guide p:last-child{padding-left:16px;border-left:3px solid var(--blue);color:var(--ink);font-size:.94rem}
@@ -170,9 +174,10 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <div class="eyebrow" data-k="realTag">Gerçek sonuçlar</div>
 <h2 data-k="realTitle">Ne kadar yer açar?</h2>
 <div class="results">
-<div class="paper"><strong data-k="realGb1">53,8 GB</strong><p data-k="real1">85 klasör, ikinci tur yönetici olarak</p></div>
-<div class="paper"><strong data-k="realGb2">16,12 GB</strong><p data-k="real2">7 klasör, ayrı bir işlem (tahmin: 15,4 GB)</p></div>
+<div class="paper"><strong data-k="realGb1">69,9 GB</strong><p data-k="real1">400 GB’lık bir diskte açılan yer: bütün diskin %17’si</p><div class="share" aria-hidden="true"><i class="drive"></i></div></div>
+<div class="paper"><strong data-k="realGb2">%50</strong><p data-k="real2">85 klasörün kapladığı 139,4 GB’ın yaklaşık yarısı geri kazanıldı</p><div class="share" aria-hidden="true"><i class="half"></i></div></div>
 </div>
+<p data-k="realHow">Üç adımda, toplam 2 saat 4 dakikada: ilk 7 klasör 16,1 GB, 85 klasörün hepsi 41,6 GB, yönetici olarak yeniden 12,2 GB.</p>
 <p class="small muted" data-k="realNote">Tek bir Windows bilgisayarında ölçüldü. Sende farklı çıkar. Videolar, fotoğraflar ve arşivler zaten sıkıştırılmış olduğu için pek küçülmez.</p>
 </section>
 <section class="section usage" id="space">
@@ -231,11 +236,12 @@ const texts = {
   "tr": {
     "realTag": "Gerçek sonuçlar",
     "realTitle": "Ne kadar yer açar?",
-    "real1": "85 klasör, ikinci tur yönetici olarak",
-    "real2": "7 klasör, ayrı bir işlem (tahmin: 15,4 GB)",
+    "real1": "400 GB’lık bir diskte açılan yer: bütün diskin %17’si",
+    "real2": "85 klasörün kapladığı 139,4 GB’ın yaklaşık yarısı geri kazanıldı",
+    "realHow": "Üç adımda, toplam 2 saat 4 dakikada: ilk 7 klasör 16,1 GB, 85 klasörün hepsi 41,6 GB, yönetici olarak yeniden 12,2 GB.",
     "realNote": "Tek bir Windows bilgisayarında ölçüldü. Sende farklı çıkar. Videolar, fotoğraflar ve arşivler zaten sıkıştırılmış olduğu için pek küçülmez.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "%50",
     "skip": "İçeriğe geç",
     "nav1": "İlk adımlar",
     "nav2": "Ne geri doldu?",
@@ -308,11 +314,12 @@ const texts = {
   "en": {
     "realTag": "Real results",
     "realTitle": "How much space does it free?",
-    "real1": "85 folders, second pass as administrator",
-    "real2": "7 folders in a separate run (estimate: 15.4 GB)",
+    "real1": "freed on a 400 GB drive: 17% of the whole drive",
+    "real2": "About half of the 139.4 GB used by 85 folders was won back",
+    "realHow": "In three steps, 2 h 4 min in total: the first 7 folders 16.1 GB, all 85 folders 41.6 GB, again as administrator 12.2 GB.",
     "realNote": "Measured on one Windows computer. Yours will differ. Videos, photos and archives are already compressed, so they barely shrink.",
-    "realGb1": "53.8 GB",
-    "realGb2": "16.12 GB",
+    "realGb1": "69.9 GB",
+    "realGb2": "50%",
     "skip": "Skip to content",
     "nav1": "Get started",
     "nav2": "What filled up again?",
@@ -385,11 +392,12 @@ const texts = {
   "de": {
     "realTag": "Echte Ergebnisse",
     "realTitle": "Wie viel Platz wird frei?",
-    "real1": "85 Ordner, zweiter Durchgang als Administrator",
-    "real2": "7 Ordner in einem eigenen Durchgang (Schätzung: 15,4 GB)",
+    "real1": "frei geworden auf einem Laufwerk mit 400 GB: 17 % des ganzen Laufwerks",
+    "real2": "Etwa die Hälfte der 139,4 GB, die 85 Ordner belegten, wurde zurückgewonnen",
+    "realHow": "In drei Schritten, insgesamt 2 Std. 4 Min.: die ersten 7 Ordner 16,1 GB, alle 85 Ordner 41,6 GB, noch einmal als Administrator 12,2 GB.",
     "realNote": "Auf einem einzelnen Windows-Computer gemessen. Bei dir fällt es anders aus. Videos, Fotos und Archive sind bereits komprimiert und schrumpfen kaum.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "50 %",
     "skip": "Zum Inhalt",
     "nav1": "Erste Schritte",
     "nav2": "Was ist wieder belegt?",
@@ -462,11 +470,12 @@ const texts = {
   "fr": {
     "realTag": "Résultats réels",
     "realTitle": "Combien d’espace est libéré ?",
-    "real1": "85 dossiers, second passage en administrateur",
-    "real2": "7 dossiers lors d’une autre exécution (estimation : 15,4 Go)",
+    "real1": "libérés sur un disque de 400 Go : 17 % du disque entier",
+    "real2": "Environ la moitié des 139,4 Go occupés par 85 dossiers a été récupérée",
+    "realHow": "En trois étapes, 2 h 4 min au total : les 7 premiers dossiers 16,1 Go, les 85 dossiers 41,6 Go, puis à nouveau en administrateur 12,2 Go.",
     "realNote": "Mesuré sur un seul ordinateur Windows. Vos résultats seront différents. Les vidéos, photos et archives sont déjà compressées et diminuent très peu.",
-    "realGb1": "53,8 Go",
-    "realGb2": "16,12 Go",
+    "realGb1": "69,9 Go",
+    "realGb2": "50 %",
     "skip": "Aller au contenu",
     "nav1": "Premiers pas",
     "nav2": "Qu’est-ce qui s’est rempli ?",
@@ -539,11 +548,12 @@ const texts = {
   "es": {
     "realTag": "Resultados reales",
     "realTitle": "¿Cuánto espacio libera?",
-    "real1": "85 carpetas, segunda pasada como administrador",
-    "real2": "7 carpetas en otra ejecución (estimación: 15,4 GB)",
+    "real1": "liberados en una unidad de 400 GB: el 17 % de toda la unidad",
+    "real2": "Se recuperó cerca de la mitad de los 139,4 GB que ocupaban 85 carpetas",
+    "realHow": "En tres pasos, 2 h 4 min en total: las primeras 7 carpetas 16,1 GB, las 85 carpetas 41,6 GB y otra vez como administrador 12,2 GB.",
     "realNote": "Medido en un solo equipo Windows. Tus resultados serán distintos. Los vídeos, fotos y archivos comprimidos apenas se reducen.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "50 %",
     "skip": "Ir al contenido",
     "nav1": "Primeros pasos",
     "nav2": "¿Qué se ha vuelto a llenar?",
@@ -616,11 +626,12 @@ const texts = {
   "it": {
     "realTag": "Risultati reali",
     "realTitle": "Quanto spazio libera?",
-    "real1": "85 cartelle, secondo passaggio come amministratore",
-    "real2": "7 cartelle in un’esecuzione separata (stima: 15,4 GB)",
+    "real1": "liberati su un’unità da 400 GB: il 17% dell’intera unità",
+    "real2": "Recuperata circa la metà dei 139,4 GB occupati da 85 cartelle",
+    "realHow": "In tre passaggi, 2 h 4 min in totale: le prime 7 cartelle 16,1 GB, tutte le 85 cartelle 41,6 GB, di nuovo come amministratore 12,2 GB.",
     "realNote": "Misurato su un solo computer Windows. I tuoi risultati saranno diversi. Video, foto e archivi sono già compressi e si riducono pochissimo.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "50%",
     "skip": "Vai al contenuto",
     "nav1": "Primi passi",
     "nav2": "Cosa si è riempito?",
@@ -693,11 +704,12 @@ const texts = {
   "pl": {
     "realTag": "Rzeczywiste wyniki",
     "realTitle": "Ile miejsca zwalnia?",
-    "real1": "85 folderów, drugi przebieg jako administrator",
-    "real2": "7 folderów w osobnym przebiegu (szacunek: 15,4 GB)",
+    "real1": "zwolnione na dysku 400 GB: 17% całego dysku",
+    "real2": "Odzyskano około połowy ze 139,4 GB zajmowanych przez 85 folderów",
+    "realHow": "W trzech krokach, łącznie 2 godz. 4 min: pierwsze 7 folderów 16,1 GB, wszystkie 85 folderów 41,6 GB, ponownie jako administrator 12,2 GB.",
     "realNote": "Zmierzono na jednym komputerze z Windows. U ciebie wynik będzie inny. Filmy, zdjęcia i archiwa są już skompresowane, więc prawie się nie zmniejszają.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "50%",
     "skip": "Przejdź do treści",
     "nav1": "Pierwsze kroki",
     "nav2": "Co się zapełniło?",
@@ -770,11 +782,12 @@ const texts = {
   "pt": {
     "realTag": "Resultados reais",
     "realTitle": "Quanto espaço liberta?",
-    "real1": "85 pastas, segunda passagem como administrador",
-    "real2": "7 pastas numa execução separada (estimativa: 15,4 GB)",
+    "real1": "libertados numa unidade de 400 GB: 17% de toda a unidade",
+    "real2": "Foi recuperada cerca de metade dos 139,4 GB ocupados por 85 pastas",
+    "realHow": "Em três passos, 2 h 4 min no total: as primeiras 7 pastas 16,1 GB, todas as 85 pastas 41,6 GB, novamente como administrador 12,2 GB.",
     "realNote": "Medido num único computador Windows. Os teus resultados serão diferentes. Vídeos, fotografias e arquivos já estão comprimidos e quase não diminuem.",
-    "realGb1": "53,8 GB",
-    "realGb2": "16,12 GB",
+    "realGb1": "69,9 GB",
+    "realGb2": "50%",
     "skip": "Ir para o conteúdo",
     "nav1": "Primeiros passos",
     "nav2": "O que voltou a encher?",
