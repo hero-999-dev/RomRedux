@@ -6,6 +6,9 @@
 *.ico binary
 *.png binary
 
+# cmd.exe reads its files reliably only with Windows line ends.
+*.cmd text eol=crlf
+
 # These match the embedded catalog and the JSON emitted by the Windows SDK.
 lang/*.json text eol=crlf
 app/*.json text eol=crlf

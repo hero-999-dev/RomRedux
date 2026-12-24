@@ -87,11 +87,11 @@ static class Platform
     /// <summary>Only Windows can ask for the administrator's approval and start again; elsewhere the note says how.</summary>
     public static bool CanRestartAsAdmin => OperatingSystem.IsWindows();
 
-    public static bool RestartAsAdmin()
+    public static bool RestartAsAdmin(params string[] args)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = true, Verb = "runas" });
             return true;
         }
         catch (global::System.ComponentModel.Win32Exception)

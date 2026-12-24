@@ -165,6 +165,27 @@ internal static class Autostart
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return e.Message; }
     }
 
+    /// <summary>Removes the entry if it starts this very program; another copy's stays. Null when nothing of it is left.</summary>
+    internal static string? Forget()
+    {
+        try
+        {
+            string exe = Environment.ProcessPath!;
+            if (OperatingSystem.IsWindows()) ForgetRegistry(Registry.CurrentUser, exe);
+            else if (System.IO.File.Exists(File) && System.IO.File.ReadAllText(File) == Entry(exe)) System.IO.File.Delete(File);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return e.Message; }
+    }
+
+    // Also an entry turned off in Windows' own list, which counts as off elsewhere.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static void ForgetRegistry(RegistryKey user, string exe)
+    {
+        using RegistryKey? run = user.OpenSubKey(RunKey);
+        if (Command(exe).Equals(run?.GetValue(ValueName) as string, StringComparison.OrdinalIgnoreCase)) SetRegistry(user, exe, on: false);
+    }
+
     static string Entry(string exe) => OperatingSystem.IsMacOS() ? Plist(exe) : Desktop(exe);
 
     internal static void SetFile(string file, string exe, bool on)
@@ -253,10 +274,10 @@ internal sealed class BackgroundCheck
     internal bool Looking => idle.Checking;
     internal void Stop() => idle.Reset();
 
-    /// <summary>False when this copy has to end: both settings that keep it were turned off, or an update put another program in its place.</summary>
+    /// <summary>False when this copy has to end: both settings that keep it were turned off, an update put another program in its place, or RomRedux is being removed.</summary>
     internal bool Beat()
     {
-        if (!wanted() && !memory.StayOpen || Stamp(Environment.ProcessPath!) != image)
+        if (!wanted() && !memory.StayOpen || Stamp(Environment.ProcessPath!) != image || Uninstall.Leaving(profile))
         {
             idle.Reset();
             return false;

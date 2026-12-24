@@ -164,10 +164,13 @@ sealed partial class MainWindow : Window
                             result.Text = L.T("Kurtarma sonuçları\n") + string.Join("\n", recovered);
                     }
                 }
+                if (Uninstall.Asked) { Dispatcher.UIThread.Post(() => _ = RemoveSelf()); return; }
+                Uninstall.Stay(memory.ProfileFile);
                 idleReady = true;
                 if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
                 if (Updater.JustUpdated && !elevated && Autostart.Current()) RomRedux.Background.Start(RomRedux.Background.Argument);
                 _ = RomRedux.Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
+                if (!RomRedux.Background.Reviewing) Dispatcher.UIThread.Post(ShowFirstGuide);
             }
         };
         Closed += (_, _) => { if (memoryFile == null && staysOpen) RomRedux.Background.Start(RomRedux.Background.Argument); idleReady = false; idle.Reset(); tick.Stop(); if (heir == null) sizing.Cancel(); };
@@ -417,7 +420,7 @@ sealed partial class MainWindow : Window
         return updateStrip;
     }
 
-    /// <summary>The language and the theme, side by side: they name themselves.</summary>
+    /// <summary>The language and the theme, side by side: they name themselves. The guide is beside them, in sight without scrolling.</summary>
     Control BuildLook()
     {
         var bar = new StackPanel { Orientation = Orientation.Horizontal };
@@ -437,10 +440,13 @@ sealed partial class MainWindow : Window
         Chosen(theme, ChangeTheme);
         Put(L.T("Dil:"), language);
         Put(L.T("Tema:"), theme);
+        Button guide = StyledButton(Guide.Title, () => _ = GuideDialog().ShowDialog(this));
+        guide.Margin = new Thickness(8, 0, 6, 6);
+        bar.Children.Add(guide);
         return bar;
     }
 
-    /// <summary>The update check, the support page and the licences.</summary>
+    /// <summary>The update check, the support page, the licences and the way out.</summary>
     Control BuildAbout()
     {
         Button check = Btn(L.T("Güncellemeye bak"), () => _ = CheckUpdate(manual: true), idleOnly: false);
@@ -448,7 +454,8 @@ sealed partial class MainWindow : Window
         Button support = StyledButton(L.T("Geliştiriciyi destekle"), () => Updater.Open(Updater.SupportPage));
         ToolTip.SetTip(support, Updater.SupportPage);
         var bar = new WrapPanel { Orientation = Orientation.Horizontal };
-        bar.Children.AddRange([check, support, StyledButton(L.T("Lisanslar"), () => _ = ShowNotices())]);
+        bar.Children.AddRange([check, support,
+            StyledButton(L.T("Lisanslar"), () => _ = ShowNotices()), Btn(Uninstall.Option, () => _ = RemoveSelf())]);
         return bar;
     }
 
@@ -1078,6 +1085,52 @@ sealed partial class MainWindow : Window
         if (Platform.RestartAsAdmin()) HandOver();
     }
 
+    /// <summary>
+    /// Removes RomRedux from this computer after one question. Until the other copies have ended and the rights are there
+    /// nothing is deleted; after that the program ends without another word to its memory.
+    /// </summary>
+    async Task RemoveSelf()
+    {
+        if (busy) return;
+        if (!Uninstall.Confirmed && !await Ask(Uninstall.Question(memory.ProfileFile)))
+        {
+            if (Uninstall.Asked) HandOver();
+            return;
+        }
+        if (busy) return;
+        var place = Uninstall.Here(memory.ProfileFile);
+        engine = null;
+        idle.Reset();
+        updating = true; // the window cannot be closed half way
+        SetBusy(true);
+        stop.IsEnabled = stopScan.IsEnabled = stopReview.IsEnabled = false;
+        progressText.Text = Uninstall.Working;
+        string? why = await Task.Run(() => Uninstall.CloseOthers(place));
+        if (why == null && await Task.Run(() => Uninstall.NeedsAdmin(place, elevated)))
+        {
+            if (Platform.RestartAsAdmin(Uninstall.Argument, Uninstall.ConfirmedArgument))
+            {
+                Autostart.Forget(); // an administrator may be another user
+                Environment.Exit(0);
+            }
+            why = Uninstall.Refused;
+        }
+        if (why != null)
+        {
+            Uninstall.Stay(memory.ProfileFile);
+            updating = false;
+            SetBusy(false);
+            progressText.Text = L.T("Hazır");
+            await Tell(why);
+            if (Uninstall.Asked) HandOver();
+            return;
+        }
+        List<string> left = await Task.Run(() => Uninstall.Remove(place));
+        await Tell(Uninstall.Finished(left));
+        if (!Uninstall.Finish(place)) await Tell(Uninstall.ByHand(place));
+        Environment.Exit(0);
+    }
+
     Algorithm Method => preview.Method;
 
     void OnTick(object? sender, EventArgs e)
@@ -1510,6 +1563,54 @@ sealed partial class MainWindow : Window
     {
         try { return new DriveInfo(root).AvailableFreeSpace; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return 0; }
+    }
+
+    /// <summary>The guide by itself, once: at the first start of a new copy, or of the first version that has it.</summary>
+    void ShowFirstGuide()
+    {
+        if (!IsVisible || memory.GuideShown || !memory.CanProcess) return;
+        memory.GuideShown = true;
+        SaveProfile();
+        _ = GuideDialog().ShowDialog(this);
+    }
+
+    Window GuideDialog()
+    {
+        var sections = Guide.Sections(memory.ProfileFile);
+        var box = new Window
+        {
+            Title = Guide.Title, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = Math.Clamp(ClientSize.Width, 480, 780), Height = Math.Clamp(ClientSize.Height, 290, 560),
+            MinWidth = 480, MinHeight = 290, Background = Look.Surface,
+        };
+        var list = new ListBox { ItemsSource = sections.Select(s => s.Title).ToList(), Margin = new Thickness(0, 0, 12, 0), Background = Look.Surface };
+        Avalonia.Automation.AutomationProperties.SetName(list, Guide.Contents);
+        var title = new SelectableTextBlock { FontWeight = FontWeight.Bold, FontSize = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        var text = new TextBox { TextWrapping = TextWrapping.Wrap, IsReadOnly = true, AcceptsReturn = true,
+            BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Stretch };
+        ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list.SelectedIndex < 0) return;
+            title.Text = sections[list.SelectedIndex].Title;
+            text.Text = sections[list.SelectedIndex].Text;
+            text.CaretIndex = 0;
+            Avalonia.Automation.AutomationProperties.SetName(text, title.Text);
+        };
+        list.SelectedIndex = 0;
+        var close = StyledButton(L.T("Kapat"), () => box.Close());
+        close.IsCancel = true;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.Margin = new Thickness(0, 10, 0, 0);
+        var halves = new Grid { ColumnDefinitions = new ColumnDefinitions("210,*") };
+        Grid page = Grid("Auto,*", title, text);
+        Avalonia.Controls.Grid.SetColumn(page, 1);
+        halves.Children.Add(list);
+        halves.Children.Add(page);
+        var layout = Grid("*,Auto", halves, close);
+        layout.Margin = new Thickness(12);
+        box.Content = layout;
+        return box;
     }
 
     Task ShowNotices()

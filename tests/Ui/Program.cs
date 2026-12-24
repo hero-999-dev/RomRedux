@@ -430,6 +430,32 @@ try
         notices.Close();
         Dispatcher.UIThread.RunJobs();
         if (window.OwnedWindows.Any()) throw new InvalidOperationException("Licence window stayed open");
+        // The guide: every topic opens, in this language and inside its parent.
+        sections.SelectedIndex = 4;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Button Setting(string text) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is string t && t == text);
+        if (!Setting(Uninstall.Option).IsEffectivelyVisible) throw new InvalidOperationException($"{language}: no uninstall button");
+        Setting(Guide.Title).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        sections.SelectedIndex = shown;
+        Dispatcher.UIThread.RunJobs();
+        var guide = window.OwnedWindows.Single();
+        guide.UpdateLayout();
+        var topics = guide.GetVisualDescendants().OfType<ListBox>().Single();
+        var reading = guide.GetVisualDescendants().OfType<TextBox>().Single();
+        var expected = Guide.Sections(Field<Memory>("memory").ProfileFile);
+        for (int i = 0; i < expected.Count; i++)
+        {
+            topics.SelectedIndex = i;
+            Dispatcher.UIThread.RunJobs();
+            if (topics.ItemCount != expected.Count || reading.Text != expected[i].Text || !reading.IsReadOnly || !reading.IsEffectivelyVisible)
+                throw new InvalidOperationException($"{language}: guide topic {i}");
+        }
+        if (guide.Title != Guide.Title || guide.ClientSize.Width > window.ClientSize.Width || guide.ClientSize.Height > window.ClientSize.Height)
+            throw new InvalidOperationException($"{language}: guide window {guide.ClientSize}");
+        guide.Close();
+        Dispatcher.UIThread.RunJobs();
+        if (window.OwnedWindows.Any()) throw new InvalidOperationException("Guide stayed open");
         tabs.SelectedIndex = 0;
         Dispatcher.UIThread.RunJobs();
         targets.List.SelectedIndex = 0;

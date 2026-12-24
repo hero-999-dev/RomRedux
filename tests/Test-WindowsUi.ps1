@@ -284,6 +284,58 @@ function Test-RomReduxNotices {
     $tabs.SelectedIndex = 0
 }
 
+# The guide: every topic opens in this language, inside the parent window.
+function Test-RomReduxGuide {
+    $type = [RomRedux.MainForm].Assembly
+    $memory = Get-UiField $form 'memory'
+    $profile = $memory.GetType().GetProperty('ProfileFile', [Reflection.BindingFlags]'Instance,Public,NonPublic').GetValue($memory)
+    $topics = $type.GetType('RomRedux.Guide', $true).GetMethod('Sections', [Reflection.BindingFlags]'Static,NonPublic').Invoke($null, @($profile))
+    $tabs.SelectedIndex = 4
+    [Windows.Forms.Application]::DoEvents()
+    foreach ($text in [RomRedux.L]::T('Rehber'), [RomRedux.L]::T("RomRedux`u{2019}u kaldır")) {
+        $found = @(Get-UiLinks $form | Where-Object Text -eq $text)
+        if ($found.Count -ne 1 -or -not $found[0].Visible) { throw "$language $Theme - button missing: $text" }
+    }
+    $seen = @{ Good = 0 }
+    $timer = [Windows.Forms.Timer]::new()
+    $timer.Interval = 200
+    $timer.add_Tick({
+        $timer.Stop()
+        $box = @($form.OwnedForms)[0]
+        try {
+            $list = $box.Controls[0].Controls[0].Controls[0]
+            $page = $box.Controls[0].Controls[0].Controls[1]
+            $seen.Title = $box.Text
+            $seen.Inside = $box.ClientSize.Width -le $form.ClientSize.Width -and $box.ClientSize.Height -le $form.ClientSize.Height
+            $seen.Names = $list.PreferredSize.Width -le 0 -or @($list.Items | Where-Object { [Windows.Forms.TextRenderer]::MeasureText($_, $list.Font).Width -gt $list.ClientSize.Width })
+            for ($i = 0; $i -lt $list.Items.Count; $i++) {
+                $list.SelectedIndex = $i
+                [Windows.Forms.Application]::DoEvents()
+                if ($page.Controls[0].Text -ceq $topics[$i].Item1 -and $page.Controls[1].ReadOnly -and
+                    $page.Controls[1].Text -ceq $topics[$i].Item2.Replace("`n", "`r`n")) { $seen.Good++ } else { $seen.Bad = "$i '$($page.Controls[0].Text)' '$($page.Controls[1].Text)'" }
+                if ($Pictures -and $language -eq 'tr' -and $i -in 0, 16) {
+                    $image = [Drawing.Bitmap]::new($box.Width, $box.Height)
+                    try {
+                        $box.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $image.Width, $image.Height))
+                        $image.Save((Join-Path (Get-Item -LiteralPath $Pictures).FullName "13-guide-$i.png"), [Drawing.Imaging.ImageFormat]::Png)
+                    } finally { $image.Dispose() }
+                }
+            }
+        } finally { $box.Close() }
+    })
+    try {
+        $timer.Start()
+        Invoke-UiMethod 'ShowGuide' @()
+    } finally { $timer.Dispose() }
+    if ($seen.Title -ne [RomRedux.L]::T('Rehber') -or -not $seen.Inside -or $topics.Count -ne 17 -or $seen.Good -ne 17) {
+        throw "$language $Theme - guide: '$($seen.Title)' $($seen.Good) topics, not $($seen.Bad)"
+    }
+    if ($seen.Names) { throw "$language $Theme - guide topic cut off: $($seen.Names -join ' | ')" }
+    if (@($form.OwnedForms).Count -ne 0) { throw 'Guide stayed open' }
+    Save-RomReduxExample '13-settings'
+    $tabs.SelectedIndex = 0
+}
+
 # A question: the application's own font and buttons, inside the screen, and Esc answers no.
 function Test-RomReduxMessage([string]$text, [string]$shot, [switch]$Compress) {
     $seen = @{}
@@ -684,6 +736,7 @@ foreach ($item in [RomRedux.L]::Languages) {
         Test-RomReduxCharts
         Test-RomReduxProgress
         Test-RomReduxNotices
+        Test-RomReduxGuide
         Test-RomReduxMessage ([RomRedux.L]::T('Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır.')) '13-question.png'
         Test-RomReduxMessage -Compress '' '15-compress.png'
         Test-RomReduxChoice

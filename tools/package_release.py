@@ -25,14 +25,20 @@ def windows(dest):
                         "-p:IncludeNativeLibrariesForSelfExtract=true", "--nologo", "-v", "q",
                         "-o", work], check=True)
         path = dest / "RomRedux-Windows.zip"
-        entry = "RomRedux/RomRedux.exe"
+        entry, remover = "RomRedux/RomRedux.exe", "RomRedux/Uninstall RomRedux.cmd"
+        # The same bytes the program carries for copies that came without the file.
+        text = (ROOT / "src/uninstall.cmd").read_bytes()
+        if b"\n" in text.replace(b"\r\n", b""):
+            raise RuntimeError("uninstall.cmd needs Windows line ends.")
         with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             # Do not let the temporary executable's local clock time change the digest.
             z.writestr(zipfile.ZipInfo(entry), (Path(work) / "RomRedux.exe").read_bytes(),
                        compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            z.writestr(zipfile.ZipInfo(remover), text, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         with zipfile.ZipFile(path) as z:
-            if z.namelist() != [entry] or z.testzip() is not None:
-                raise RuntimeError("The ZIP must be readable by the 0.6.1 updater.")
+            # Every updater since 0.6.1 takes the one RomRedux.exe and leaves other files alone.
+            if z.namelist() != [entry, remover] or z.testzip() is not None:
+                raise RuntimeError("Unexpected contents of the Windows ZIP.")
         print(f"   {path.name} · {path.stat().st_size / 1e6:.1f} MB")
 
 

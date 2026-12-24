@@ -130,8 +130,11 @@ Good to know:
 - On every launch the app quietly applies LZX to its own exe and dlls, once (a file unpacked from a zip
   arrives uncompressed; compression does not travel in an archive). The release exe goes from 107 MB to 42 MB
   on disk this way. On a non-NTFS drive, or if Windows refuses, it stays as it is and the app works the same.
-- The app needs no installation; it runs wherever you put the folder. To remove it, delete the folder
-  (compressed files stay compressed; `Decompress` them first if you want).
+- The app needs no installation; it runs wherever you put the folder. The guide opens by itself on the first launch.
+- To remove it, use `Remove RomRedux` in `Settings`, or `Uninstall RomRedux.cmd` beside the exe on Windows and
+  `./uninstall.sh` on Linux. It asks first, then deletes the program, settings, history, reports, automatic repeat,
+  background start and shortcuts. Your own files in the folder are left alone. Compressed files stay compressed and open
+  without RomRedux; `Decompress` them first if you want them back as they were.
 - Every computer gets its own memory: a `RomRedux-Data\<computer name>\` folder next to the exe is created on
   first launch and never goes into the repository. If the same copy (on a USB stick, say) is opened on several
   computers, each uses its own folder; lists, histories and reports don't mix.
@@ -366,6 +369,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - For protected folders like Program Files the app has a `Open as administrator: for protected folders` button next to `Remove from list`.
 - `Stop` is safe: every file is either finished or not touched at all.
 - `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
+- `Guide` in `Settings` explains the whole app, topic by topic.
 - In `Settings`, `Theme:` picks System, Light or Dark, `Language:` one of eight languages. Both apply at once; the app does not restart.
 - Selected drives appear first. Scroll the drive list for the others. Hover over a shortened
   path or status to see its full text.

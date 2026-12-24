@@ -130,8 +130,11 @@ Bilinmesi gerekenler:
 - Uygulama her açılışta kendi exe'sine ve dll'lerine bir kez, sessizce LZX uygular (zip'ten çıkan dosya
   düz gelir, sıkıştırma arşivde taşınmaz). Sürümdeki exe böylece 107 MB'tan diskte 42 MB'a iner.
   NTFS değilse ya da Windows izin vermezse olduğu gibi kalır, uygulama aynı çalışır.
-- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. Kaldırmak için klasörü silmek yeter
-  (sıkıştırılmış dosyalar sıkıştırılmış kalır; önce `Geri aç` istenirse yapılır).
+- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. İlk açılışta rehber kendiliğinden gelir.
+- Kaldırmak için `Ayarlar`daki `RomRedux’u kaldır` düğmesini kullan; Windows'ta exe'nin yanındaki
+  `Uninstall RomRedux.cmd`, Linux'ta `./uninstall.sh` aynı işi yapar. Önce sorar; sonra programı, ayarları, geçmişi,
+  raporları, otomatik tekrarı, arka plan başlatmasını ve kısayolları siler. Klasördeki kendi dosyalarına dokunmaz.
+  Sıkıştırılmış dosyalar öyle kalır ve RomRedux olmadan da açılır; eski hallerine dönsünler istersen önce `Geri aç`.
 - Her bilgisayarın kendi hafızası olur: exe'nin yanında `RomRedux-Data\<bilgisayar adı>\` klasörü ilk
   açılışta oluşur ve depoya girmez. Aynı kopya (örneğin bir flash bellekte) birkaç bilgisayarda
   açılırsa her biri kendi klasörünü kullanır; listeler, geçmişler ve raporlar karışmaz.
@@ -368,6 +371,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - Program Files gibi korumalı klasörler için `Listeden kaldır`ın yanında `Yönetici olarak aç: korumalı klasörler için` düğmesi var.
 - `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
 - `Duraklat` işi, ölçümü de, elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
+- `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır.
 - `Ayarlar`daki `Tema:` Sistem, Açık ya da Koyu, `Dil:` sekiz dilden birini seçer. İkisi de hemen uygulanır; uygulama yeniden başlamaz.
 - Seçilen klasörlerin diskleri üstte görünür. Diğer diskler için listeyi kaydır. Kısaltılmış klasör
   yollarını ve durum açıklamalarını tam okumak için imleci satırın üzerinde beklet.

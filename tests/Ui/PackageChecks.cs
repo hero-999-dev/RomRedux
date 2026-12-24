@@ -264,7 +264,8 @@ static class PackageChecks
         using (var zip = ZipFile.OpenRead(archive))
         {
             var entry = zip.GetEntry("RomRedux/RomRedux.exe");
-            Check(entry != null && zip.Entries.Count == 1, "0.6.1 Windows ZIP path");
+            Check(entry != null && zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal)
+                .SequenceEqual(["RomRedux/RomRedux.exe", "RomRedux/" + Uninstall.WindowsFile]), "Windows ZIP contents");
             entry!.ExtractToFile(exe);
         }
         void Apply(Action open) => Updater.SwapWindows(archive, exe, prefix, Updater.Current, open);

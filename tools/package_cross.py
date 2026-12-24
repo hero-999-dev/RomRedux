@@ -29,6 +29,7 @@ from mac_check import check_archive
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(ROOT, "cross", "RomRedux.Cross.csproj")
 PNG = os.path.join(ROOT, "cross", "RomRedux.png")
+REMOVER = os.path.join(ROOT, "cross", "uninstall.sh")
 
 TARGETS = [
     ("osx-arm64", "RomRedux-macOS-AppleSilicon-App"),
@@ -193,6 +194,8 @@ MAC_README = """RomRedux {ver} · macOS ({chip})
    Sonunda "SONUÇ: hepsi tuttu." yazmalı. Yazmazsa gerçek klasörlerde kullanma, çıktıyı sakla.
 4. Uygulamalar klasöründeki programlar için: Sistem Ayarları > Gizlilik ve Güvenlik >
    Uygulama Yönetimi ve Tam Disk Erişimi'nde RomRedux'a izin ver.
+5. Kaldırmak için Ayarlar sekmesindeki RomRedux'u kaldır düğmesini kullan. Uygulamayı yalnızca Çöp
+   Sepeti'ne taşımak ayarları, geçmişi ve otomatik tekrarı silmez.
 
 Yalnızca APFS disklerde çalışır. iCloud'daki, kilitli, klonlanmış ve 2 GB'tan büyük dosyalara dokunmaz.
 Paketin teknik alt sınırı macOS {minos}. .NET 10 için desteklenen sürümleri Microsoft'tan kontrol et.
@@ -222,6 +225,8 @@ MAC_README_EN = """RomRedux {ver} · macOS ({chip})
    real folders, and keep the output.
 4. For programs in the Applications folder: in System Settings > Privacy & Security, allow RomRedux under
    App Management and Full Disk Access.
+5. To remove it, use Remove RomRedux on the Settings tab. Moving the app to the Trash alone leaves the
+   settings, history and automatic repeat behind.
 
 Works only on APFS disks. Skips files in iCloud, locked and cloned files, and files over 2 GB.
 The binary minimum is macOS {minos}. Check Microsoft's current list of versions supported by .NET 10.
@@ -254,6 +259,12 @@ https://github.com/hero-999-dev/RomRedux/releases/latest
 For a manual download, compare the archive with SHA256SUMS.txt on the release page.
 
 For system folders such as /usr and /opt: sudo -E ./RomRedux
+
+To remove RomRedux with its settings, history, automatic repeat and menu entry, run this without sudo:
+
+    ./uninstall.sh
+
+It asks first. Your compressed files stay compressed and open without RomRedux too.
 """
 
 LINUX_README = """RomRedux {ver} · Linux ({chip})
@@ -283,6 +294,12 @@ Paketi elle indirirsen arşivi sürüm sayfasındaki SHA256SUMS.txt ile karşıl
 /usr ve /opt gibi sisteme ait klasörler için: sudo -E ./RomRedux
 Anlık görüntüsü (snapshot) alınmış ya da başka dosyayla blok paylaşan dosyalar atlanır: onları
 sıkıştırmak diski doldururdu.
+
+RomRedux'u ayarları, geçmişi, otomatik tekrarı ve menü girdisiyle kaldırmak için bunu sudo olmadan çalıştır:
+
+    ./uninstall.sh
+
+Önce sorar. Sıkıştırılmış dosyaların öyle kalır ve RomRedux olmadan da açılır.
 """
 
 DESKTOP = """[Desktop Entry]
@@ -330,6 +347,8 @@ def build(out, targets=TARGETS):
                 add_tree(tar, folder, "RomRedux", {"RomRedux", "createdump"})
                 add_bytes(tar, "RomRedux/RomRedux.png", png)
                 add_bytes(tar, "RomRedux/romredux.desktop", DESKTOP.encode("utf-8"))
+                with open(REMOVER, "rb") as f:
+                    add_bytes(tar, "RomRedux/uninstall.sh", f.read().replace(b"\r\n", b"\n"), 0o755)
                 add_bytes(tar, "RomRedux/OKU-BENI.txt", LINUX_README.format(ver=ver, chip=rid.split("-")[1]).encode("utf-8"))
                 add_bytes(tar, "RomRedux/README.txt", LINUX_README_EN.format(ver=ver, chip=rid.split("-")[1]).encode("utf-8"))
                 inventory = json.dumps({"Version": ver, "Rid": rid, "Files": tar.payload}, sort_keys=True).encode("utf-8")

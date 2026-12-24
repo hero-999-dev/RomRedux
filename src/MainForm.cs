@@ -150,10 +150,13 @@ public sealed partial class MainForm : Form
         if (memoryFile == null && from == null) Shown += (_, _) =>
         {
             if (!Updater.WindowReady()) { HandOver(); return; }
+            if (Uninstall.Asked) { BeginInvoke(() => _ = RemoveSelf()); return; }
+            Uninstall.Stay(memory.ProfileFile);
             idleReady = true;
             if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
             if (Updater.JustUpdated && background.Checked) Background.StartCopy(elevated);
             _ = Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
+            if (!Background.Reviewing) BeginInvoke(ShowFirstGuide);
         };
         if (memoryFile == null) Activated += (_, _) => _ = CheckMissing();
         tick.Tick += OnTick;
@@ -402,7 +405,7 @@ public sealed partial class MainForm : Form
         return updateStrip;
     }
 
-    /// <summary>The language and the theme, side by side: they name themselves.</summary>
+    /// <summary>The language and the theme, side by side: they name themselves. The guide is beside them, in sight without scrolling.</summary>
     Control BuildLook()
     {
         FlowLayoutPanel bar = Bar();
@@ -422,10 +425,13 @@ public sealed partial class MainForm : Form
         Chosen(theme, ChangeTheme);
         Put(L.T("Dil:"), language, true);
         Put(L.T("Tema:"), theme, false);
+        Button guide = Btn(Guide.Title, ShowGuide, idleOnly: false);
+        guide.Margin = guide.Margin with { Left = 14 };
+        bar.Controls.Add(guide);
         return bar;
     }
 
-    /// <summary>The update check, the support page and the licences.</summary>
+    /// <summary>The update check, the support page, the licences and the way out.</summary>
     Control BuildAbout()
     {
         FlowLayoutPanel bar = Bar();
@@ -433,7 +439,8 @@ public sealed partial class MainForm : Form
         Hint(check, $"RomRedux {Updater.CurrentText}\n{Updater.ReleasesPage}");
         Button support = Btn(L.T("Geliştiriciyi destekle"), () => Updater.Open(Updater.SupportPage), idleOnly: false);
         Hint(support, Updater.SupportPage);
-        bar.Controls.AddRange([check, support, Btn(L.T("Lisanslar"), ShowNotices, idleOnly: false)]);
+        bar.Controls.AddRange([check, support, Btn(L.T("Lisanslar"), ShowNotices, idleOnly: false),
+            Btn(Uninstall.Option, () => _ = RemoveSelf())]);
         checkNote.TextChanged += (_, _) => checkNote.Visible = checkNote.Text.Length > 0;
         return bar;
     }
@@ -1225,15 +1232,64 @@ public sealed partial class MainForm : Form
 
     void RestartAsAdmin()
     {
+        // The approval refused, the window stays as it is.
+        if (RestartAsAdmin([])) HandOver();
+    }
+
+    static bool RestartAsAdmin(params string[] args)
+    {
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
-            HandOver();
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, args) { UseShellExecute = true, Verb = "runas" })?.Dispose();
+            return true;
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    /// <summary>
+    /// Removes RomRedux from this computer after one question. Until the other copies have ended and the rights are there
+    /// nothing is deleted; after that the program ends without another word to its memory.
+    /// </summary>
+    async Task RemoveSelf()
+    {
+        if (busy) return;
+        if (!Uninstall.Confirmed && !Ask(Uninstall.Question(memory.ProfileFile)))
         {
-            // The approval was refused: stay as we are.
+            if (Uninstall.Asked) HandOver();
+            return;
         }
+        if (busy) return;
+        var place = Uninstall.Here(memory.ProfileFile);
+        engine = null;
+        idle.Reset();
+        updating = true; // the window cannot be closed half way
+        SetBusy(true);
+        stop.Enabled = stopScan.Enabled = stopReview.Enabled = false;
+        progressText.Text = Uninstall.Working;
+        string? why = await Task.Run(() => Uninstall.CloseOthers(place));
+        if (why == null && await Task.Run(() => Uninstall.NeedsAdmin(place, elevated)))
+        {
+            if (RestartAsAdmin(Uninstall.Argument, Uninstall.ConfirmedArgument))
+            {
+                Autostart.Forget(); // an administrator may be another user
+                Environment.Exit(0);
+            }
+            why = Uninstall.Refused;
+        }
+        if (why != null)
+        {
+            Uninstall.Stay(memory.ProfileFile);
+            updating = false;
+            SetBusy(false);
+            progressText.Text = L.T("Hazır");
+            Tell(why);
+            if (Uninstall.Asked) HandOver();
+            return;
+        }
+        List<string> left = await Task.Run(() => Uninstall.Remove(place));
+        Tell(Uninstall.Finished(left));
+        if (!Uninstall.Finish(place)) Tell(Uninstall.ByHand(place));
+        Environment.Exit(0);
     }
 
     void OnTick(object? sender, EventArgs e)
@@ -1686,6 +1742,71 @@ public sealed partial class MainForm : Form
     {
         try { return new DriveInfo(root).AvailableFreeSpace; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return 0; }
+    }
+
+    /// <summary>The guide by itself, once: at the first start of a new copy, or of the first version that has it.</summary>
+    void ShowFirstGuide()
+    {
+        if (IsDisposed || memory.GuideShown || !memory.CanProcess) return;
+        memory.GuideShown = true;
+        SaveProfile();
+        ShowGuide();
+    }
+
+    void ShowGuide()
+    {
+        using Form box = GuideDialog();
+        box.ShowDialog(this);
+    }
+
+    Form GuideDialog()
+    {
+        var sections = Guide.Sections(memory.ProfileFile);
+        var box = new Form
+        {
+            Text = Guide.Title, StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
+            Font = Font, BackColor = Theme.Canvas, ForeColor = Theme.Ink, Icon = Icon, MinimizeBox = false,
+            ClientSize = new Size(Math.Min(ClientSize.Width, LogicalToDeviceUnits(780)),
+                Math.Min(ClientSize.Height, LogicalToDeviceUnits(560))),
+            MinimumSize = LogicalToDeviceUnits(new Size(480, 290)), Padding = new Padding(12),
+        };
+        var list = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = Guide.Contents, Margin = new Padding(0, 0, 12, 0) };
+        list.Items.AddRange(sections.Select(s => (object)s.Title).ToArray());
+        var title = new Words { Dock = DockStyle.Fill, Font = new Font(Font.FontFamily, Font.Size + 2, FontStyle.Bold), Margin = new Padding(0, 0, 0, 8) };
+        var text = new TextBox
+        {
+            Dock = DockStyle.Fill, Multiline = true, WordWrap = true, ReadOnly = true, BorderStyle = BorderStyle.None,
+            ScrollBars = ScrollBars.Vertical, MaxLength = 0, Margin = Padding.Empty,
+        };
+        list.SelectedIndexChanged += (_, _) =>
+        {
+            if (list.SelectedIndex < 0) return;
+            title.Text = text.AccessibleName = sections[list.SelectedIndex].Title;
+            text.Text = sections[list.SelectedIndex].Text.Replace("\n", "\r\n");
+            text.Select(0, 0);
+        };
+        var close = Btn(L.T("Kapat"), box.Close, idleOnly: false);
+        close.Anchor = AnchorStyles.Right;
+        close.Margin = new Padding(0, 10, 0, 0);
+        box.CancelButton = close;
+        var page = Grid(Auto, Fill);
+        page.Margin = Padding.Empty;
+        page.Controls.Add(title, 0, 0);
+        page.Controls.Add(text, 0, 1);
+        var halves = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        halves.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LogicalToDeviceUnits(210)));
+        halves.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        halves.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        halves.Controls.Add(list, 0, 0);
+        halves.Controls.Add(page, 1, 0);
+        var layout = Grid(Fill, Auto);
+        layout.Controls.Add(halves, 0, 0);
+        layout.Controls.Add(close, 0, 1);
+        box.Controls.Add(layout);
+        Theme.Apply(box);
+        list.SelectedIndex = 0;
+        box.Shown += (_, _) => list.Focus();
+        return box;
     }
 
     void ShowNotices()

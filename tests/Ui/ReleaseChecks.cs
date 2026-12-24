@@ -55,6 +55,12 @@ static class ReleaseChecks
                     Check(!Autostart.InRegistry(user, exe), "turned off in Windows' own list");
                     Autostart.SetRegistry(user, exe, true);
                     Check(Autostart.InRegistry(user, exe), "turned on again");
+                    Autostart.ForgetRegistry(user, @"C:\other\RomRedux.exe");
+                    Check(Autostart.InRegistry(user, exe), "removing another copy keeps this one's entry");
+                    Autostart.ForgetRegistry(user, exe);
+                    Autostart.ForgetRegistry(user, exe);
+                    Check(!Autostart.InRegistry(user, exe), "removal takes its own entry");
+                    Autostart.SetRegistry(user, exe, true);
                     Autostart.SetRegistry(user, exe, false);
                     Check(!Autostart.InRegistry(user, exe), "background unregistered");
                 }
@@ -318,6 +324,7 @@ static class ReleaseChecks
         string folder = Make("weekly"), child = Make("weekly/member");
         Cron();
         BackgroundStart(root);
+        UninstallChecks.Run(Path.Combine(root, "uninstall"));
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");
         History(folder);

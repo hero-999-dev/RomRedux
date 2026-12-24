@@ -250,6 +250,35 @@ public static class Schedule
         }
     }
 
+    /// <summary>Ends the repeat if it runs this very program; another copy's stays. Null when nothing of it is left.</summary>
+    internal static string? Forget()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                if (TaskProgram() is not { } program || !program.Trim('"').Equals(Exe, StringComparison.OrdinalIgnoreCase)) return null;
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                if (!File.Exists(Agent) || !File.ReadAllText(Agent).Contains($"<string>{System.Security.SecurityElement.Escape(Exe)}</string>", StringComparison.Ordinal)) return null;
+            }
+            else if (Current() == Repeat.Off) return null;
+            return Set(Repeat.Off, elevated: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { return e.Message; }
+    }
+
+    // The scheduler's own interface: what schtasks prints loses letters outside the console's code page.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static string? TaskProgram()
+    {
+        dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+        service.Connect();
+        try { return service.GetFolder("\\").GetTask(TaskName).Definition.Actions.Item(1).Path; }
+        catch (IOException) { return null; } // no such task
+    }
+
     internal readonly record struct CronResult(int Code, string Output, string Error);
     static string? CronLine(string exe, Repeat repeat) =>
         !exe.StartsWith('/') || exe.Contains('%') || exe.Any(char.IsControl) ? null :

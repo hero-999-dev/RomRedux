@@ -25,8 +25,11 @@ static class Program
             return;
         }
         Background.Reviewing = args.Contains(Background.ReviewArgument);
+        Uninstall.Read(args);
         Native.NameForTaskbar(TaskbarIcon.Id);
         Memory profile = Memory.Load();
+        // Once per copy and update: a file the user deleted does not come back at every start.
+        if (!Uninstall.Asked && (!profile.GuideShown || Updater.JustUpdated)) Uninstall.PutFile();
         Engine guard = profile.CreateEngine();
         Updater.SelfWork = Task.Run(() => CompressSelf(guard));
         Updater.Prepare = file =>

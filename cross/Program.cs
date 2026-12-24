@@ -38,6 +38,7 @@ static class Program
         if (unseen != null && only == null) return 0;
         App.Unseen = unseen;
         Background.Reviewing = args.Contains(Background.ReviewArgument);
+        Uninstall.Read(args);
         AppBuilder app = BuildAvaloniaApp();
         if (unseen != null) app = app.With(new MacOSPlatformOptions { ShowInDock = false });
         app.StartWithClassicDesktopLifetime(args);

@@ -12,7 +12,7 @@ $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR=Join-Path $root 'bundle'
 $exe=Join-Path $root ("rr-test-"+[Guid]::NewGuid().ToString('N')+'.exe')
 $zip=[IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $Archive).FullName)
 try {
-    if($zip.Entries.Count -ne 1 -or $zip.Entries[0].FullName -cne 'RomRedux/RomRedux.exe'){throw 'Unexpected Windows archive.'}
+    if(($zip.Entries.FullName -join '|') -cne 'RomRedux/RomRedux.exe|RomRedux/Uninstall RomRedux.cmd'){throw 'Unexpected Windows archive.'}
     [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.Entries[0],$exe,$false)
 } finally { $zip.Dispose() }
 $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
