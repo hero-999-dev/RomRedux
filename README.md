@@ -1,4 +1,10 @@
+<img src="cross/RomRedux.png" alt="" width="96" align="left">
+
 # RomRedux
+
+**Get back gigabytes on your drive by shrinking your games and programs where they are, and keep using them as before.**
+
+<br clear="left">
 
 [![downloads](https://img.shields.io/github/downloads/hero-999-dev/RomRedux/total?style=flat-square&label=downloads)](https://github.com/hero-999-dev/RomRedux/releases)
 [![stars](https://img.shields.io/github/stars/hero-999-dev/RomRedux?style=flat-square&label=stars)](https://github.com/hero-999-dev/RomRedux/stargazers)
@@ -6,14 +12,55 @@
 ![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-175ed0?style=flat-square)
 [![Support the dev](https://img.shields.io/badge/Support%20the%20dev-ffdd00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/hero999)
 
-RomRedux compresses selected folders and files in place. Keep opening games and programs
-from their usual locations. Measure potential savings before you start and use **History →
-What filled up again?** to see which folders have grown since their last compression.
-
-[Download the latest release](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
+[**Download the latest release**](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
 [Offline guide in eight languages](RomRedux-Guide.html) · [Türkçe](README.tr.md)
 
-This source tree is **0.6.3**. The download link serves the latest published release. Save the HTML guide and open the file in a browser to try the examples.
+![Compress tab: six folders with their sizes and the estimated saving of each method](docs/images/compress-en.png)
+
+## What it does
+
+- **Finds the space:** scans your drives and lists the folders worth compressing, with an estimated saving for each.
+- **Shows it before you start:** see what each compression method would save. Nothing changes until you press `Compress`.
+- **Keeps everything in place:** no archives and nothing to unpack. Games and programs open from the same folder as before.
+- **Remembers:** a chart of the space you gained, and **What filled up again?** shows which folders have grown since.
+- **Goes back:** `Decompress` returns the files to their normal state whenever you want.
+
+## How much space does it free?
+
+It depends on what is in your folders. These are real results from one Windows computer; yours will differ:
+
+| What was compressed | Space freed | Time |
+|---|---|---|
+| 85 folders | **41.62 GB** | 1 h 8 min |
+| The same folders again, as administrator | **12.18 GB** more | not recorded |
+| 7 folders in a separate run (estimate: 15.4 GB) | **16.12 GB** | 27 min |
+
+Programs, many games and project files usually shrink well. Videos, pictures and archives are compressed
+already, so RomRedux skips them.
+
+## How does it work?
+
+It uses the compression built into your operating system. The files take up less room on the drive, and the
+system unpacks them in memory whenever a program reads them. That is why every program can still open them.
+
+1. **Scan** the computer or add folders yourself.
+2. **Compare** the estimated savings and pick a method. LZX frees the most space, XPRESS4K is the fastest.
+3. **Compress.** You can pause or stop at any time.
+
+When a program or an update rewrites a file, that file goes back to its normal size. RomRedux can tell you
+when this happens, and you can compress the folder again.
+
+## Screenshots
+
+| Suggestions | History, dark theme |
+|---|---|
+| ![Suggestions tab: folders sorted by estimated saving](docs/images/suggestions-en.png) | ![History tab: chart of the total saving and past runs](docs/images/history-en.png) |
+
+The pictures show the Windows version with example folders and numbers.
+
+## Platforms and languages
+
+This source tree is **0.6.3**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See [macOS and Linux](MAC.md)

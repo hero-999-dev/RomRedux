@@ -1,4 +1,10 @@
+<img src="cross/RomRedux.png" alt="" width="96" align="left">
+
 # RomRedux
+
+**Oyunlarını ve programlarını bulundukları yerde küçültüp diskinde gigabaytlarca yer aç, hepsini eskisi gibi kullanmaya devam et.**
+
+<br clear="left">
 
 [![indirme](https://img.shields.io/github/downloads/hero-999-dev/RomRedux/total?style=flat-square&label=indirme)](https://github.com/hero-999-dev/RomRedux/releases)
 [![yıldız](https://img.shields.io/github/stars/hero-999-dev/RomRedux?style=flat-square&label=y%C4%B1ld%C4%B1z)](https://github.com/hero-999-dev/RomRedux/stargazers)
@@ -6,16 +12,55 @@
 ![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-175ed0?style=flat-square)
 [![Geliştiriciyi destekle](https://img.shields.io/badge/Geli%C5%9Ftiriciyi%20destekle-ffdd00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/hero999)
 
-RomRedux seçtiğin klasörleri ve dosyaları bulundukları yerde sıkıştırır. Oyunlarını ve
-programlarını alıştığın konumdan açmaya devam edebilirsin. Başlamadan önce olası kazancı
-ölç. Sonrasında **Hafıza → Ne geri doldu?** ile hangi klasörlerin büyüdüğünü incele.
-
-[Son sürümü indir](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
+[**Son sürümü indir**](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
 [Sekiz dilde çevrimdışı kılavuz](RomRedux-Guide.html) · [English](README.md)
 
+![Sıkıştır sekmesi: altı klasör, boyutları ve her yöntemin tahmini kazancı](docs/images/compress-tr.png)
+
+## Ne yapar?
+
+- **Yeri bulur:** Sürücülerini tarar, sıkıştırmaya değer klasörleri tahmini kazançlarıyla listeler.
+- **Başlamadan gösterir:** Her yöntemin ne kadar yer açacağını görürsün. `Sıkıştır` düğmesine basmadan hiçbir şey değişmez.
+- **Her şeyi yerinde bırakır:** Arşiv oluşturmaz, bir şeyi elle açman gerekmez. Oyunların ve programların aynı klasörden açılır.
+- **Hatırlar:** Açtığın yeri grafikte gösterir. **Ne geri doldu?** hangi klasörlerin büyüdüğünü söyler.
+- **Geri alır:** `Geri aç` dosyaları istediğin zaman normal hâline döndürür.
+
+## Ne kadar yer açar?
+
+Klasörlerinde ne olduğuna bağlı. Aşağıdakiler tek bir Windows bilgisayardan gerçek sonuçlar; sende farklı çıkar:
+
+| Ne sıkıştırıldı | Açılan yer | Süre |
+|---|---|---|
+| 85 klasör | **41,62 GB** | 1 sa 8 dk |
+| Aynı klasörler, yönetici olarak yeniden | **12,18 GB** daha | kaydedilmedi |
+| Ayrı bir işlemde 7 klasör (tahmin: 15,4 GB) | **16,12 GB** | 27 dk |
+
+Programlar, birçok oyun ve proje dosyaları genellikle iyi küçülür. Videolar, resimler ve arşivler zaten
+sıkıştırılmış olduğu için RomRedux onları atlar.
+
+## Nasıl çalışır?
+
+İşletim sisteminin kendi sıkıştırmasını kullanır. Dosyalar diskte daha az yer kaplar; bir program okuduğunda
+sistem onları bellekte açar. Bu yüzden her program dosyaları açmaya devam edebilir.
+
+1. **Tara** ya da klasörleri kendin ekle.
+2. **Karşılaştır:** Tahmini kazançlara bakıp yöntemi seç. LZX en çok yeri açar, XPRESS4K en hızlısıdır.
+3. **Sıkıştır.** İstediğin an duraklatabilir ya da durdurabilirsin.
+
+Bir program ya da güncelleme dosyayı yeniden yazarsa o dosya normal boyutuna döner. RomRedux bunu sana
+haber verebilir, klasörü yeniden sıkıştırabilirsin.
+
+## Ekran görüntüleri
+
+| Öneriler | Hafıza, koyu tema |
+|---|---|
+| ![Öneriler sekmesi: tahmini kazanca göre sıralı klasörler](docs/images/suggestions-tr.png) | ![Hafıza sekmesi: toplam kazanç grafiği ve geçmiş işlemler](docs/images/history-tr.png) |
+
+Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
+
+## Sistemler ve diller
+
 Bu depodaki kaynak kod **0.6.3** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
-Örnekleri denemek için HTML dosyasını kaydedip
-tarayıcında aç.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
