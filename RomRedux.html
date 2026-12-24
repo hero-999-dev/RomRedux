@@ -446,15 +446,15 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </section>
 
 <section id="sonuclar" aria-labelledby="test-heading">
-  <h2 id="test-heading">0.6.2 test sonuçları</h2>
-  <p class="lead">20 Aralık 2026’da kimlik denetimi ve yönteme göre tahmin içeren beş paket hazırlandı. Windows’ta ve iki Linux mimarisinde uygulama çalıştırıldı. Mac paketleri çevrimdışı incelendi. 21 Aralık’ta kod iki Mac türünde ve Linux ARM64’te çalıştırıldı.</p>
+  <h2 id="test-heading">Test sonuçları</h2>
+  <p class="lead">0.6.3’ün yayımlanan paketleri 24 Aralık 2026’da iki Mac türünde ve iki Linux mimarisinde öz testten geçti, Windows testlerinin tamamı tamamlandı. Aşağıdaki ayrıntılar 0.6.2’ye ait. 20 Aralık 2026’da kimlik denetimi ve yönteme göre tahmin içeren beş paket hazırlandı. Windows’ta ve iki Linux mimarisinde uygulama çalıştırıldı. Mac paketleri çevrimdışı incelendi. 21 Aralık’ta kod iki Mac türünde ve Linux ARM64’te çalıştırıldı.</p>
   <div class="facts">
     <div><strong>192</strong>Windows görünümü</div>
     <div><strong>264</strong>Linux pencere denetimi</div>
     <div><strong>88</strong>reddedilen hatalı Mac örneği</div>
     <div><strong>5 / 5</strong>aynı özeti veren arşiv</div>
   </div>
-  <div class="release-data"><a href="#yedi-duzeltme">Önceki yedi düzeltme</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a><a href="TEST.md">Test kapsamı ve tekrar adımları</a><span id="local-test-links" hidden></span></div>
+  <div class="release-data"><a href="#yedi-duzeltme">Önceki yedi düzeltme</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a><span id="local-test-links" hidden></span></div>
   <div class="tbl release-table"><table aria-label="Paketler ve test kapsamı">
     <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
     <tbody>
@@ -902,7 +902,7 @@ C:\Örnek\Dokunma</div>
 
 <section id="gunluk">
   <h2>Günlük</h2>
-  <p class="lead">Projenin kısa geçmişi. Ayrıntısı, isteklerle birlikte <a href="LOG.md">LOG.md</a> içinde.</p>
+  <p class="lead">Projenin kısa geçmişi. </p>
   <ol class="tl">
     <li class="day"><time datetime="2026-11-15">15 Kasım 2026</time></li>
     <li><h3>İlk sürüm</h3><p>Disk çubukları, klasör listesi, Ölç / Sıkıştır / Geri aç / Durdur, dört yöntem.</p></li>
@@ -914,7 +914,7 @@ C:\Örnek\Dokunma</div>
     <li><h3>İlk büyük kullanım</h3><p>Onlarca klasör pencereden sıkıştırılır; yönetici olmadan çalışmanın bedeli görülür.</p></li>
     <li><h3>Görev çubuğu simgesi</h3><p>Uygulamaya kendi kimliği verilir, küp görev çubuğunda da görünür.</p></li>
     <li><h3>Raporlar</h3><p>Hafıza açılıp kapanan bir ağaç olur; her işlemin raporu, son sıkıştırma tarihi.</p></li>
-    <li><h3>Belgeler ve depo</h3><p>Bu sayfa, README, PROMPT, HANDOVER, TEST, LOG; özel GitHub deposu.</p></li>
+    <li><h3>Belgeler ve depo</h3><p>Bu sayfa, README, PROMPT, HANDOVER, TEST, LOG ve GitHub deposu.</p></li>
     <li class="day"><time datetime="2026-11-17">17 Kasım 2026</time></li>
     <li><h3>macOS ve Linux</h3><p>Aynı pencere Avalonia ile; Mac'te Apple Silicon ve Intel (APFS, LZFSE), Linux'ta x64 ve arm64 (Btrfs). Dosya yanına yazılır, bayt bayt denetlenir, tek adımda yer değiştirir; ilk iş <code>--selftest</code>. Pencere ve öz-test GitHub'ın macOS ve Ubuntu makinelerinde denendi ve geçti. Sürüm 0.3.1.</p></li>
     <li><h3>Yazan programı fark etmek</h3><p>Seçilen klasörden çalışan program varsa başlamadan sorar; Mac ve Linux'ta çekirdek bildirimiyle (kqueue, inotify) dosyaya yazan program yakalanır, hiçbir değişiklik kaybolmaz. Windows .NET 10'da; sürümdeki exe .NET'i içinde taşır.</p></li>
@@ -924,7 +924,7 @@ C:\Örnek\Dokunma</div>
     <li class="day"><time datetime="2026-12-14">14 Aralık 2026</time></li>
     <li><h3>Dosya türleri ve Mac/Linux denemesi</h3><p>Hangi uzantıların atlandığı bu sayfaya girer. Pencere GitHub'ın macOS ve Ubuntu makinelerinde açılır; tablolar ve Yöntem kutusu sığacak hâle gelir. Sürüm 0.3.1.</p></li>
     <li><h3>Geçmişi temizle</h3><p>0.3.2 ile gelen geçmiş temizliği, 0.6.2’de yalnızca doğrulanmış raporları kaldırır.</p></li>
-    <li><h3>Kendini günceller</h3><p>Açılışta GitHub'daki son sürüme bakar, sorar, paketi özetle denetleyip yerine koyar ve yeniden açılır. Depo herkese açık olur; bu sayfa Vercel'de yayımlanır. Sürüm 0.4.0'dan beri.</p></li>
+    <li><h3>Kendini günceller</h3><p>Açılışta GitHub'daki son sürüme bakar, sorar, paketi özetle denetleyip yerine koyar ve yeniden açılır. Depo herkese açık oldu. Sürüm 0.4.0'dan beri.</p></li>
     <li class="day"><time datetime="2026-12-15">15 Aralık 2026</time></li>
     <li><h3>Sekiz dil</h3><p>Pencere Türkçe, İngilizce, Almanca, Fransızca, İtalyanca, İspanyolca, Lehçe ve Portekizce; sayı ve tarih biçimi dile göre.</p></li>
     <li><h3>Yeniden sıkıştırma</h3><p>Yeni veya güncellenen dosyalar ile daha önce atlananların uygun olanlarını elle ya da haftalık olarak tekrar işleyebilirsin.</p></li>
@@ -940,15 +940,11 @@ C:\Örnek\Dokunma</div>
 
 <section id="belgeler">
   <h2>Belgeler</h2>
-  <p class="lead">Bu sayfa özet içindir. Ayrıntı aynı klasördeki dosyalardadır.</p>
+  <p class="lead">Bu sayfa özet içindir. Kullanım ayrıntıları kılavuzda.</p>
   <div class="cards docs">
     <a class="card" href="RomRedux-Guide.html"><b>Kullanıcı kılavuzu</b><p>Sekiz dilde kurulum ve kullanım. Tek dosya olarak paylaşılabilir.</p></a>
-    <a class="card" href="README.tr.md"><b>README.tr.md</b><p>Kurulum, kullanım, kurallar, dosyalar, derleme.</p></a>
-    <a class="card" href="PROMPT.md"><b>PROMPT.md</b><p>Projeyi tek promptla yeniden kurdurmak için şartname.</p></a>
-    <a class="card" href="HANDOVER.md"><b>HANDOVER.md</b><p>Projeye ilk kez bakan bir yapay zekâ için: mimari, kurallar, tuzaklar.</p></a>
-    <a class="card" href="TEST.md"><b>TEST.md</b><p>Testler neyi dener, neyi denemez, elle bakılacaklar.</p></a>
-    <a class="card" href="LOG.md"><b>LOG.md</b><p>Ne istendi, ne yapıldı, ne öğrenildi.</p></a>
-    <a class="card" href="MAC.tr.md"><b>MAC.tr.md</b><p>macOS ve Linux sürümü: dosya nasıl korunur, paketler, öz-test.</p></a>
+    <a class="card" href="https://hero-999-dev.github.io/RomRedux/?lang=tr"><b>Web kılavuzu</b><p>Aynı kılavuzun internetteki sayfası.</p></a>
+    <a class="card" href="https://github.com/hero-999-dev/RomRedux"><b>GitHub sayfası</b><p>Tanıtım, ekran görüntüleri, indirme ve derleme.</p></a>
   </div>
 </section>
 

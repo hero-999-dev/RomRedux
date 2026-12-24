@@ -32,10 +32,10 @@ async function main(){
           await page.locator('#lang').selectOption(code)
           const translation=code==='tr'?{}:JSON.parse(fs.readFileSync(path.join(root,'lang',code+'.json'),'utf8'))
           const advice=await page.locator('[data-k="whyIdle"]').innerText()
-          for(const key of ['Hafıza','Boştayken öner','İncele','Yeniden sıkıştır','Ertele']){
+          for(const key of ['Ayarlar','Boştayken öner','İncele','Yeniden sıkıştır','Ertele']){
             assert.ok(advice.includes(translation[key] || key),code+' idle option '+key)
           }
-          assert.ok(advice.includes('5') && advice.includes('6'),code+' idle timing')
+          assert.ok(advice.includes('30') && advice.includes('6'),code+' idle timing')
           const weekly=await page.locator('[data-k="a6"]').textContent()
           const methods=await page.locator('[data-k="a7"]').textContent()
           for(const key of ['Sıkıştır','Korunanlar']){

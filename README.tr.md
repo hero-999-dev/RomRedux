@@ -12,7 +12,7 @@
 [![Geliştiriciyi destekle](https://img.shields.io/badge/Geli%C5%9Ftiriciyi%20destekle-ffdd00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/hero999)
 
 [**Son sürümü indir**](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
-[Sekiz dilde çevrimdışı kılavuz](RomRedux-Guide.html) · [English](README.md)
+[Sekiz dilde web kılavuzu](https://hero-999-dev.github.io/RomRedux/?lang=tr) · [English](README.md)
 
 ![Sıkıştır sekmesi: altı klasör, boyutları ve her yöntemin tahmini kazancı](docs/images/compress-tr.png)
 
@@ -64,7 +64,7 @@ Bu depodaki kaynak kod **0.6.3** sürümüne ait. İndirme bağlantısı yayıml
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
-[macOS ve Linux belgesine](MAC.tr.md) bak.
+[macOS ve Linux bölümüne](#macos-ve-linux) bak.
 
 Pencere sekiz dilde: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. İlk açılışta
 sistemin dili seçilir (listede yoksa English); `Ayarlar` sekmesindeki `Dil` kutusu değiştirir ve seçimi hafızada
@@ -75,13 +75,8 @@ tutar. Rapor dosyaları her dilde Türkçe yazılır.
 | Dosya | İçinde ne var |
 |---|---|
 | `README.tr.md` | Bu dosya: kurulum, kullanım, kurallar, dosyalar, derleme. `README.md` İngilizcesi; GitHub'da o görünür. |
-| [RomRedux-Guide.html](RomRedux-Guide.html) | Kurulum, etkileşimli örnekler ve sorun giderme için sekiz dilde kullanıcı kılavuzu. Tek dosyayı indirip tarayıcıda açabilirsin. |
+| [RomRedux-Guide.html](RomRedux-Guide.html) | [Web kılavuzunun](https://hero-999-dev.github.io/RomRedux/?lang=tr) dosyası. Kurulum, etkileşimli örnekler ve sorun giderme için sekiz dilde kullanıcı kılavuzu. Tek dosyayı indirip tarayıcıda açabilirsin. |
 | `RomRedux.html` | Projenin görsel anlatımı: zihin haritaları, akışlar, pencerenin krokisi. Tarayıcıda çift tıkla açılır, internet istemez. |
-| `PROMPT.md` | Projeyi sıfırdan tek bir promptla yeniden kurdurmak için hazır metin. |
-| `HANDOVER.md` | Projeye ilk kez bakan bir yapay zekâ ya da geliştirici için devir notu: mimari, değişmez kurallar, tuzaklar. |
-| `TEST.md` | Testler: nasıl çalıştırılır, neyi dener, neyi denemez, elle bakılacaklar. |
-| `LOG.md` | Günlük: ne istendi, ne yapıldı, ne öğrenildi. |
-| `MAC.tr.md` | macOS ve Linux sürümü: dosya nasıl korunur, neye dokunulmaz, paketler, öz-test. `MAC.md` İngilizcesi. |
 
 ## Kurulum (başka bir bilgisayara)
 
@@ -115,7 +110,7 @@ Bilinmesi gerekenler:
 ## macOS ve Linux
 
 Windows'ta `python tools/package_cross.py <klasör>` komutuyla dört paketi üretebilirsin.
-.NET 10 SDK ve [Mac imza aracı](TEST.md#mac-paketlerini-hazırlama) gerekir.
+.NET 10 SDK ve [Mac imza aracı](#sürüm-arşivlerini-hazırlama) gerekir.
 
 | Paket | Nerede çalışır |
 |---|---|
@@ -147,8 +142,8 @@ yanına yazılır, bayt bayt karşılaştırılır, tek adımda yer değiştirir
 yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak aç" yerine `sudo`.
 Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
 19.12.2026'da pencere ve öz-test kontrolleri Apple Silicon ve Intel Mac (APFS) ile Ubuntu x64 ve ARM64
-(Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac'teki ilk “kullanımda” uyarısı
-ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. 24.12.2026'da 0.6.3 kodu,
+(Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac ilk denemede bir dosya
+için “kullanımda” uyarısı verdi; tekrar ve kurtarma testleri iki sistemde de geçti. 24.12.2026'da 0.6.3 kodu,
 üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux x64 ile ARM64'te geçti.
 
 ## Hızlı başlangıç
@@ -406,8 +401,9 @@ RomRedux
 ├─ lang\                  çeviri tabloları: anahtar Türkçe metin, değer çevirisi; keys.json bütün anahtarlar
 ├─ tools\lang_keys.py     anahtarları koddan çıkarır, eksik ve bozuk ({0}, satır sonu) çevirileri listeler
 ├─ tools\build_web.py     RomRedux-Guide.html dosyasını doğrular ve yalnızca web\index.html yazar
-├─ vercel.json             Vercel: build_web.py çalışır, yalnızca web\ yayımlanır (.md dosyaları değil)
-└─ RomRedux-Guide.html, RomRedux.html, README.md, README.tr.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md, MAC.tr.md
+├─ .github\workflows\pages.yml  GitHub Pages: build_web.py çalışır, yalnızca web\ yayımlanır
+├─ vercel.json             aynı derleme, Vercel için
+└─ RomRedux-Guide.html, RomRedux.html, README.md, README.tr.md
 ```
 
 ## Hafıza dosyaları
@@ -482,7 +478,7 @@ Simge değişecekse: `pwsh -File tools\Make-Icon.ps1`, ardından yeniden derle; 
 Windows’ta NTFS, Python 3.12+, PowerShell 7 ve .NET 10 SDK ile `python tools/test_local.py` çalıştır.
 Paket içindeki haftalık işlemi ve güncelleyiciyi de sınamak için `--archive yol/RomRedux-Windows.zip` ekle.
 Test kendi geçici klasöründe çalışır ve sonunda bu klasörü kaldırır. Mac ve Linux’ta `RomRedux --selftest`
-kullan. [Test notlarında](TEST.md) ek kontroller ve platform sınırlamaları bulunur.
+kullan.
 
 ## Sürüm arşivlerini hazırlama
 
@@ -491,7 +487,7 @@ Windows'ta .NET 10, Python 3.11+ ve PowerShell 7 ile temiz kaynak klasöründe
 sürümü aynı olmalı. Komut beş arşivi ve `SHA256SUMS.txt` dosyasını yerel olarak üretir. Windows ZIP'i
 0.6.1'in beklediği `RomRedux/RomRedux.exe` yolunu, Mac ve Linux paketleri sürümle birlikte dosya
 özetlerini içeren `RomRedux.files.json` kaydını taşır. Yalnızca iki Mac paketine ad hoc imza uygulanır.
-[Mac imza aracını](TEST.md#mac-paketlerini-hazırlama) önceden hazırla. Sertifika veya Apple hesabı
+Resmî apple-codesign 0.29.0 Windows x64 programını indir ve yolunu `ROMREDUX_RCODESIGN` değişkenine yaz. Sertifika veya Apple hesabı
 gerekmez. Komut hiçbir şey yüklemez ve sürümü yayımlamaz.
 
 ## Gizlilik

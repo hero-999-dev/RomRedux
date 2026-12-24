@@ -78,6 +78,9 @@ h1 b{font-weight:inherit}h1 span{display:block;color:var(--blue)}
 .number{color:var(--blue);display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--soft);font-size:.96rem;font-weight:740;margin-bottom:24px}
 .steps p,.paper p,.faq p,.guide p{color:var(--dim)}
 .steps p,.paper p{margin-top:10px}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin:32px 0 20px}
+.results strong{display:block;font-size:clamp(2rem,5vw,3rem);line-height:1.15;letter-spacing:-.035em;color:var(--green)}
+.results p{margin:8px 0 0}
 .usage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,5vw,66px);align-items:center}
 .guide p{max-width:60ch;margin-top:18px}
 .guide p:last-child{padding-left:16px;border-left:3px solid var(--blue);color:var(--ink);font-size:.94rem}
@@ -163,6 +166,15 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <li><div class="number">03</div><div><h3 data-k="step3">Sıkıştır ve kontrol et</h3><p data-k="body3">Dosyaları kullanan programları kapat. Sıkıştır’a bas. Tamamlanınca Hafıza’da gerçekleşen kazanca, atlananlara ve hatalara bak.</p></div></li>
 </ol>
 </section>
+<section class="section" id="results">
+<div class="eyebrow" data-k="realTag">Gerçek sonuçlar</div>
+<h2 data-k="realTitle">Ne kadar yer açar?</h2>
+<div class="results">
+<div class="paper"><strong data-k="realGb1">53,8 GB</strong><p data-k="real1">85 klasör, ikinci tur yönetici olarak</p></div>
+<div class="paper"><strong data-k="realGb2">16,12 GB</strong><p data-k="real2">7 klasör, ayrı bir işlem (tahmin: 15,4 GB)</p></div>
+</div>
+<p class="small muted" data-k="realNote">Tek bir Windows bilgisayarında ölçüldü. Sende farklı çıkar. Videolar, fotoğraflar ve arşivler zaten sıkıştırılmış olduğu için pek küçülmez.</p>
+</section>
 <section class="section usage" id="space">
 <div class="guide">
 <div class="eyebrow" data-k="nav2">Ne geri doldu?</div>
@@ -217,6 +229,13 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 'use strict';
 const texts = {
   "tr": {
+    "realTag": "Gerçek sonuçlar",
+    "realTitle": "Ne kadar yer açar?",
+    "real1": "85 klasör, ikinci tur yönetici olarak",
+    "real2": "7 klasör, ayrı bir işlem (tahmin: 15,4 GB)",
+    "realNote": "Tek bir Windows bilgisayarında ölçüldü. Sende farklı çıkar. Videolar, fotoğraflar ve arşivler zaten sıkıştırılmış olduğu için pek küçülmez.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "İçeriğe geç",
     "nav1": "İlk adımlar",
     "nav2": "Ne geri doldu?",
@@ -287,6 +306,13 @@ const texts = {
     "linuxNote": "ext4 ve XFS desteklenmez. Btrfs’te dosya başına fiziksel kazanç her zaman ölçülemez. Anlık görüntüler ve paylaşılan veriler sonucu etkileyebilir."
   },
   "en": {
+    "realTag": "Real results",
+    "realTitle": "How much space does it free?",
+    "real1": "85 folders, second pass as administrator",
+    "real2": "7 folders in a separate run (estimate: 15.4 GB)",
+    "realNote": "Measured on one Windows computer. Yours will differ. Videos, photos and archives are already compressed, so they barely shrink.",
+    "realGb1": "53.8 GB",
+    "realGb2": "16.12 GB",
     "skip": "Skip to content",
     "nav1": "Get started",
     "nav2": "What filled up again?",
@@ -357,6 +383,13 @@ const texts = {
     "linuxNote": "ext4 and XFS are unsupported. Btrfs may lack reliable physical savings per file. Snapshots and shared data can affect the result."
   },
   "de": {
+    "realTag": "Echte Ergebnisse",
+    "realTitle": "Wie viel Platz wird frei?",
+    "real1": "85 Ordner, zweiter Durchgang als Administrator",
+    "real2": "7 Ordner in einem eigenen Durchgang (Schätzung: 15,4 GB)",
+    "realNote": "Auf einem einzelnen Windows-Computer gemessen. Bei dir fällt es anders aus. Videos, Fotos und Archive sind bereits komprimiert und schrumpfen kaum.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "Zum Inhalt",
     "nav1": "Erste Schritte",
     "nav2": "Was ist wieder belegt?",
@@ -427,6 +460,13 @@ const texts = {
     "linuxNote": "ext4 und XFS werden nicht unterstützt. Eine physische Ersparnis pro Datei ist bei Btrfs nicht immer messbar. Snapshots und gemeinsam genutzte Daten können das Ergebnis beeinflussen."
   },
   "fr": {
+    "realTag": "Résultats réels",
+    "realTitle": "Combien d’espace est libéré ?",
+    "real1": "85 dossiers, second passage en administrateur",
+    "real2": "7 dossiers lors d’une autre exécution (estimation : 15,4 Go)",
+    "realNote": "Mesuré sur un seul ordinateur Windows. Vos résultats seront différents. Les vidéos, photos et archives sont déjà compressées et diminuent très peu.",
+    "realGb1": "53,8 Go",
+    "realGb2": "16,12 Go",
     "skip": "Aller au contenu",
     "nav1": "Premiers pas",
     "nav2": "Qu’est-ce qui s’est rempli ?",
@@ -497,6 +537,13 @@ const texts = {
     "linuxNote": "ext4 et XFS ne sont pas pris en charge. Btrfs ne mesure pas toujours le gain physique par fichier. Les instantanés et les données partagées peuvent influer sur le résultat."
   },
   "es": {
+    "realTag": "Resultados reales",
+    "realTitle": "¿Cuánto espacio libera?",
+    "real1": "85 carpetas, segunda pasada como administrador",
+    "real2": "7 carpetas en otra ejecución (estimación: 15,4 GB)",
+    "realNote": "Medido en un solo equipo Windows. Tus resultados serán distintos. Los vídeos, fotos y archivos comprimidos apenas se reducen.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "Ir al contenido",
     "nav1": "Primeros pasos",
     "nav2": "¿Qué se ha vuelto a llenar?",
@@ -567,6 +614,13 @@ const texts = {
     "linuxNote": "ext4 y XFS no son compatibles. Btrfs no siempre permite medir el ahorro físico por archivo. Las instantáneas y los datos compartidos pueden influir en el resultado."
   },
   "it": {
+    "realTag": "Risultati reali",
+    "realTitle": "Quanto spazio libera?",
+    "real1": "85 cartelle, secondo passaggio come amministratore",
+    "real2": "7 cartelle in un’esecuzione separata (stima: 15,4 GB)",
+    "realNote": "Misurato su un solo computer Windows. I tuoi risultati saranno diversi. Video, foto e archivi sono già compressi e si riducono pochissimo.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "Vai al contenuto",
     "nav1": "Primi passi",
     "nav2": "Cosa si è riempito?",
@@ -637,6 +691,13 @@ const texts = {
     "linuxNote": "ext4 e XFS non sono supportati. Il risparmio fisico per file su Btrfs non è sempre misurabile. Istantanee e dati condivisi possono influire sul risultato."
   },
   "pl": {
+    "realTag": "Rzeczywiste wyniki",
+    "realTitle": "Ile miejsca zwalnia?",
+    "real1": "85 folderów, drugi przebieg jako administrator",
+    "real2": "7 folderów w osobnym przebiegu (szacunek: 15,4 GB)",
+    "realNote": "Zmierzono na jednym komputerze z Windows. U ciebie wynik będzie inny. Filmy, zdjęcia i archiwa są już skompresowane, więc prawie się nie zmniejszają.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "Przejdź do treści",
     "nav1": "Pierwsze kroki",
     "nav2": "Co się zapełniło?",
@@ -707,6 +768,13 @@ const texts = {
     "linuxNote": "ext4 i XFS nie są obsługiwane. W Btrfs nie zawsze można zmierzyć fizyczną oszczędność na plik. Migawki i współdzielone dane mogą wpływać na wynik."
   },
   "pt": {
+    "realTag": "Resultados reais",
+    "realTitle": "Quanto espaço liberta?",
+    "real1": "85 pastas, segunda passagem como administrador",
+    "real2": "7 pastas numa execução separada (estimativa: 15,4 GB)",
+    "realNote": "Medido num único computador Windows. Os teus resultados serão diferentes. Vídeos, fotografias e arquivos já estão comprimidos e quase não diminuem.",
+    "realGb1": "53,8 GB",
+    "realGb2": "16,12 GB",
     "skip": "Ir para o conteúdo",
     "nav1": "Primeiros passos",
     "nav2": "O que voltou a encher?",
@@ -839,7 +907,8 @@ picks.forEach(box=>box.addEventListener('change',chooseFolders));
 buttons('scenarios',s=>{stage=s;example()});
 buttons('systems',s=>{platform=s;showSystem()});
 $('lang').addEventListener('change',event=>language(event.target.value));
-language(new URLSearchParams(location.search).get('lang') || 'tr');
+const wanted = new URLSearchParams(location.search).get('lang') || navigator.language.slice(0,2);
+language(Object.hasOwn(texts,wanted) ? wanted : 'en');
 </script>
 </body>
 </html>

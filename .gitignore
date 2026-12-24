@@ -19,3 +19,11 @@ tests/Protection/obj/
 
 # Built by tools/build_web.py (Vercel builds it again)
 web/
+
+# Internal project notes: they stay on the computer (README is the GitHub page)
+/PROMPT.md
+/HANDOVER.md
+/TEST.md
+/LOG.md
+/MAC.md
+/MAC.tr.md

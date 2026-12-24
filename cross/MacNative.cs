@@ -10,7 +10,7 @@ namespace RomRedux;
 // macOS has no call that compresses a file: the compressed form is written by the program and only read back by
 // the kernel. So RomRedux never changes a file in place. It writes the compressed form into a new file beside it,
 // has the kernel read that back and compares it byte for byte with the original, and only then lets the two
-// change places in one step. See MAC.md.
+// change places in one step.
 static partial class Native
 {
     // ---------------------------------------------------------------- what the engine asks

@@ -23,11 +23,11 @@ def signer():
     cache = Path(__file__).resolve().parents[1] / "cross/bin/tools/apple-codesign-0.29.0/rcodesign.exe"
     program = os.environ.get("ROMREDUX_RCODESIGN") or (cache if cache.is_file() else shutil.which("rcodesign.exe"))
     if not program or not Path(program).is_file():
-        raise FileNotFoundError("Set ROMREDUX_RCODESIGN to the official 0.29.0 Windows x64 rcodesign.exe (see TEST.md).")
+        raise FileNotFoundError("Set ROMREDUX_RCODESIGN to the official 0.29.0 Windows x64 rcodesign.exe.")
     path = Path(program).resolve(strict=True)
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != SIGNER_SHA256:
-            raise ValueError("Unexpected rcodesign binary. See TEST.md for the pinned Windows build.")
+            raise ValueError("Unexpected rcodesign binary. Use the official 0.29.0 Windows x64 build.")
     return path
 
 

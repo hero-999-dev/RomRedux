@@ -12,7 +12,7 @@
 [![Support the dev](https://img.shields.io/badge/Support%20the%20dev-ffdd00?style=flat-square&logo=buymeacoffee&logoColor=000000)](https://buymeacoffee.com/hero999)
 
 [**Download the latest release**](https://github.com/hero-999-dev/RomRedux/releases/latest) ·
-[Offline guide in eight languages](RomRedux-Guide.html) · [Türkçe](README.tr.md)
+[Web guide in eight languages](https://hero-999-dev.github.io/RomRedux/) · [Türkçe](README.tr.md)
 
 ![Compress tab: six folders with their sizes and the estimated saving of each method](docs/images/compress-en.png)
 
@@ -63,8 +63,8 @@ The pictures show the Windows version with example folders and numbers.
 This source tree is **0.6.3**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
-Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See [macOS and Linux](MAC.md)
-for file protection details and setup.
+Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See
+[macOS and Linux](#macos-and-linux) for file protection details and setup.
 
 The window speaks eight languages: Türkçe, English, Deutsch, Français, Italiano, Español, Polski, Português. On
 first launch it picks the system language (English if that one is not in the list); the `Language` box at the
@@ -75,13 +75,8 @@ first launch it picks the system language (English if that one is not in the lis
 | File | What is in it |
 |---|---|
 | `README.md` | This file: install, use, rules, files, build. `README.tr.md` is the Turkish copy. |
-| [RomRedux-Guide.html](RomRedux-Guide.html) | Download and open this standalone eight-language user guide for setup, interactive examples and troubleshooting. |
+| [RomRedux-Guide.html](RomRedux-Guide.html) | The page behind the [web guide](https://hero-999-dev.github.io/RomRedux/). Download and open this standalone eight-language user guide for setup, interactive examples and troubleshooting. |
 | `RomRedux.html` | The project explained visually: mind maps, flows, a sketch of the window. Opens in a browser with a double click, needs no internet. (Turkish) |
-| `MAC.md` | The macOS and Linux version: how a file is kept safe, what is never touched, packages, self-test. `MAC.tr.md` is the Turkish copy. |
-| `PROMPT.md` | A ready text to rebuild the project from scratch with a single prompt. (Turkish) |
-| `HANDOVER.md` | Handover note for an AI or developer seeing the project for the first time: architecture, fixed rules, traps. (Turkish) |
-| `TEST.md` | Tests: how to run them, what they try, what they don't, what to check by hand. (Turkish) |
-| `LOG.md` | Diary: what was asked, what was done, what was learned. (Turkish) |
 
 ## Install (on another computer)
 
@@ -114,7 +109,7 @@ Good to know:
 ## macOS and Linux
 
 Build the packages on Windows with `python tools/package_cross.py <folder>`. The build needs the
-.NET 10 SDK and the [pinned ad hoc signing tool](TEST.md#mac-paketlerini-hazırlama).
+.NET 10 SDK and the [pinned ad hoc signing tool](#preparing-the-release-archives).
 
 | Package | Runs on |
 |---|---|
@@ -147,8 +142,8 @@ compressed form is written beside it, compared byte for byte and swapped in one 
 compresses in place). On Linux sizes are approximate (`≈`). `sudo` instead of "Open as administrator".
 Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/RomRedux/` on Linux.
 On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel Mac VMs (APFS)
-and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The [test notes](MAC.md) explain
-the initial file-in-use warning on Intel and the retry and recovery tests on both systems.
+and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The Intel Mac first reported
+a file in use; the retry and recovery tests then passed on both systems.
 On 2026-12-24 the 0.6.3 code, including all three Mac methods, passed on both Mac types and on Linux x64 and ARM64.
 
 ## Quick start
@@ -404,8 +399,9 @@ RomRedux
 ├─ lang\                   translation tables: the key is the Turkish text, the value its translation; keys.json has every key
 ├─ tools\lang_keys.py      pulls the keys out of the code, lists missing and broken ({0}, line breaks) translations
 ├─ tools\build_web.py      validates RomRedux-Guide.html and writes only web\index.html
-├─ vercel.json             Vercel: runs build_web.py, publishes only web\ (not the .md files)
-└─ RomRedux-Guide.html, RomRedux.html, README.md, README.tr.md, PROMPT.md, HANDOVER.md, TEST.md, LOG.md, MAC.md, MAC.tr.md
+├─ .github\workflows\pages.yml  GitHub Pages: runs build_web.py, publishes only web\
+├─ vercel.json             the same build for Vercel
+└─ RomRedux-Guide.html, RomRedux.html, README.md, README.tr.md
 ```
 
 ## Memory files
@@ -480,7 +476,7 @@ If the icon changes: `pwsh -File tools\Make-Icon.ps1`, then rebuild; for the Mac
 Use `python tools/test_local.py` on Windows with NTFS, Python 3.12+, PowerShell 7 and .NET 10 SDK.
 Add `--archive path/to/RomRedux-Windows.zip` to test the packaged worker and updater.
 The runner creates isolated fixtures and removes its own temporary directory. On Mac and Linux run
-`RomRedux --selftest`. See [the test notes](TEST.md) for additional checks and remaining platform limits.
+`RomRedux --selftest`.
 
 ## Preparing the release archives
 
@@ -489,7 +485,7 @@ From a clean source tree on Windows with .NET 10, Python 3.11+ and PowerShell 7,
 cross-platform projects must match. This produces five packages and `SHA256SUMS.txt` locally.
 The Windows archive keeps `RomRedux/RomRedux.exe` for the 0.6.1 updater. Mac and Linux archives
 include a versioned `RomRedux.files.json` inventory. Only the two Mac bundles are ad hoc signed.
-Use the official apple-codesign 0.29.0 Windows x64 binary described in [TEST.md](TEST.md#mac-paketlerini-hazırlama).
+Use the official apple-codesign 0.29.0 Windows x64 binary and set `ROMREDUX_RCODESIGN` to its path.
 No certificate, Apple account, upload or publishing step is involved.
 
 ## Privacy
