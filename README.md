@@ -1,10 +1,9 @@
-<img src="cross/RomRedux.png" alt="" width="96" align="left">
-
-# RomRedux
-
-**Get back gigabytes on your drive by shrinking your games and programs where they are, and keep using them as before.**
-
-<br clear="left">
+<table>
+<tr>
+<td width="120"><img src="cross/RomRedux.png" alt="" width="96"></td>
+<td><h1>RomRedux</h1><b>Get back gigabytes on your drive by shrinking your games and programs where they are, and keep using them as before.</b></td>
+</tr>
+</table>
 
 [![downloads](https://img.shields.io/github/downloads/hero-999-dev/RomRedux/total?style=flat-square&label=downloads)](https://github.com/hero-999-dev/RomRedux/releases)
 [![stars](https://img.shields.io/github/stars/hero-999-dev/RomRedux?style=flat-square&label=stars)](https://github.com/hero-999-dev/RomRedux/stargazers)

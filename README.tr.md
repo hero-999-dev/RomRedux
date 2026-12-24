@@ -1,10 +1,9 @@
-<img src="cross/RomRedux.png" alt="" width="96" align="left">
-
-# RomRedux
-
-**Oyunlarını ve programlarını bulundukları yerde küçültüp diskinde gigabaytlarca yer aç, hepsini eskisi gibi kullanmaya devam et.**
-
-<br clear="left">
+<table>
+<tr>
+<td width="120"><img src="cross/RomRedux.png" alt="" width="96"></td>
+<td><h1>RomRedux</h1><b>Oyunlarını ve programlarını bulundukları yerde küçültüp diskinde gigabaytlarca yer aç, hepsini eskisi gibi kullanmaya devam et.</b></td>
+</tr>
+</table>
 
 [![indirme](https://img.shields.io/github/downloads/hero-999-dev/RomRedux/total?style=flat-square&label=indirme)](https://github.com/hero-999-dev/RomRedux/releases)
 [![yıldız](https://img.shields.io/github/stars/hero-999-dev/RomRedux?style=flat-square&label=y%C4%B1ld%C4%B1z)](https://github.com/hero-999-dev/RomRedux/stargazers)
