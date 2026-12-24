@@ -336,6 +336,14 @@ try
                         foreach (string name in new[] { "Güncellemeye bak", "Geliştiriciyi destekle", "Lisanslar" })
                             Require(controls.OfType<Button>().Count(b => Equals(b.Content, L.T(name))) == 1, $"{name} missing from the settings");
                     }
+                    if (index == 4)
+                    {
+                        double Top(Control c) => c.TranslatePoint(default, window)!.Value.Y;
+                        Control Part(string text) => controls.OfType<TextBlock>().Single(t => t.Text == text);
+                        double support = Top(controls.OfType<Button>().Single(b => Equals(b.Content, L.T("Geliştiriciyi destekle"))));
+                        Require(Top(Field<ComboBox>("repeat")) < Top(Part(FileKinds.Title)) && Top(Part(FileKinds.YesList)) < Top(Part(FileKinds.NoList)) &&
+                            Top(Part(FileKinds.NoList)) < support, "file kinds are not just above the support button");
+                    }
                     if (index <= 1)
                     {
                         if (index == 0)

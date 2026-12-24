@@ -1015,6 +1015,19 @@ sealed partial class MainWindow : Window
         Section(L.T("Hafıza"));
         Setting(BuildIdleOption(), IdleSavings.Hint);
         Setting(repeat, Recompress.Hint);
+        Section(FileKinds.Title);
+        void Kinds(string text, bool strong, double below)
+        {
+            TextBlock words = Text(text, below);
+            if (!strong) words.Foreground = Gray;
+            page.Children.Add(words);
+        }
+        Kinds(FileKinds.Lead, false, 8);
+        Kinds("✓ " + FileKinds.Yes, true, 2);
+        Kinds(FileKinds.YesList, false, 8);
+        Kinds("✕ " + FileKinds.No, true, 2);
+        Kinds(FileKinds.NoList, false, 8);
+        // Always last: the update check, the support page, the licences and the way out.
         Section($"RomRedux {Updater.CurrentText}");
         page.Children.AddRange([BuildAbout(), checkNote]);
         return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };

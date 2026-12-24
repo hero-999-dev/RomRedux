@@ -1063,6 +1063,19 @@ public sealed partial class MainForm : Form
         Section(L.T("Hafıza"));
         Setting(BuildIdleOption(), IdleSavings.Hint);
         Setting(repeat, Recompress.Hint);
+        Section(FileKinds.Title);
+        void Kinds(string text, Color colour, int below)
+        {
+            var words = new Words { Text = text, ForeColor = colour, Margin = new Padding(0, 0, 0, below) };
+            notes.Add(words);
+            Put(words);
+        }
+        Kinds(FileKinds.Lead, Theme.Muted, 8);
+        Kinds("✓ " + FileKinds.Yes, Theme.Ink, 2);
+        Kinds(FileKinds.YesList, Theme.Muted, 8);
+        Kinds("✕ " + FileKinds.No, Theme.Ink, 2);
+        Kinds(FileKinds.NoList, Theme.Muted, 8);
+        // Always last: the update check, the support page, the licences and the way out.
         Section($"RomRedux {Updater.CurrentText}");
         Put(BuildAbout());
         notes.Add(checkNote);

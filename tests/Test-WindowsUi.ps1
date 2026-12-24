@@ -772,6 +772,10 @@ foreach ($item in [RomRedux.L]::Languages) {
                         if (-not (Get-UiField $form $name).Visible) { throw "$language $Theme - $name missing from the settings" }
                     }
                     $page = (Get-UiField $form 'background').Parent
+                    $kinds = $asm.GetType('RomRedux.FileKinds')
+                    $no = $kinds.GetProperty('NoList', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
+                    $last = @($page.Controls | Where-Object { $_.Text -eq $no })
+                    if ($last.Count -ne 1 -or $last[0].Top -le (Get-UiField $form 'repeat').Top -or $last[0].Bottom -gt (Get-UiField $form 'checkNote').Top) { throw "$language $Theme - file kinds are not above the support row" }
                     if ($page.Parent.HorizontalScroll.Visible -or $page.Width -gt $page.Parent.ClientSize.Width) { throw "$language $Theme - settings wider than the window" }
                 }
                 if ($index -eq 0) {
