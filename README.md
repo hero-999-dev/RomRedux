@@ -78,7 +78,7 @@ Build the packages on Windows with `python tools/package_cross.py <folder>`. The
 
 In every package `README.txt` (English) and `OKU-BENI.txt` (Turkish) walk through the install. In short:
 
-- **Mac (APFS).** Move `RomRedux.app` to Applications. The 0.6.2 package uses a free ad hoc
+- **Mac (APFS).** Move `RomRedux.app` to Applications. The package uses a free ad hoc
   signature for bundle integrity. It has no Developer ID or notarization. macOS may still block
   the first launch. Verify your download against `SHA256SUMS.txt` on the official release page.
   Read [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS warns you.
@@ -102,7 +102,7 @@ Memory: `~/Library/Application Support/RomRedux/` on the Mac, `~/.local/share/Ro
 On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel Mac VMs (APFS)
 and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The [test notes](MAC.md) explain
 the initial file-in-use warning on Intel and the retry and recovery tests on both systems.
-On 2026-12-21 the 0.6.2 code, including all three Mac methods, passed on both Mac types and on Linux ARM64.
+On 2026-12-24 the 0.6.3 code, including all three Mac methods, passed on both Mac types and on Linux x64 and ARM64.
 
 ## Quick start
 

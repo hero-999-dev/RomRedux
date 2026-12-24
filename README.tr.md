@@ -81,7 +81,7 @@ Windows'ta `python tools/package_cross.py <klasör>` komutuyla dört paketi üre
 
 Her paketin içinde `OKU-BENI.txt` (Türkçe) ve `README.txt` (İngilizce) adım adım kurulumu anlatır. Kısaca:
 
-- **Mac (APFS).** `RomRedux.app`'i Uygulamalar'a taşı. 0.6.2 paketindeki ücretsiz ad hoc imza
+- **Mac (APFS).** `RomRedux.app`'i Uygulamalar'a taşı. Paketteki ücretsiz ad hoc imza
   paket bütünlüğünü denetler. Apple Developer ID imzası ve noter onayı yok. macOS ilk açılışı engelleyebilir.
   İndirdiğin paketi resmî sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır. macOS uyarı verirse
   [Apple'ın açıklamasını](https://support.apple.com/tr-tr/102445) oku. Hasarlı veya zararlı olarak
@@ -103,8 +103,8 @@ yerinde yapar). Linux'ta boyutlar yaklaşıktır (`≈`). "Yönetici olarak aç"
 Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/share/RomRedux/`.
 19.12.2026'da pencere ve öz-test kontrolleri Apple Silicon ve Intel Mac (APFS) ile Ubuntu x64 ve ARM64
 (Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac'teki ilk “kullanımda” uyarısı
-ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. 21.12.2026'da 0.6.2 kodu,
-üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux ARM64'te geçti.
+ve tekrar sonuçları [test kaydında](TEST.md) yer alıyor. 24.12.2026'da 0.6.3 kodu,
+üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux x64 ile ARM64'te geçti.
 
 ## Hızlı başlangıç
 
