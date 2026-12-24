@@ -94,7 +94,7 @@ The pictures show the Windows version with example folders and numbers.
 
 ## Platforms and languages
 
-This source tree is **0.6.4**. The download link serves the latest published release.
+This source tree is **0.6.5**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See

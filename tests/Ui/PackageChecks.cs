@@ -58,7 +58,7 @@ static class PackageChecks
             OperatingSystem.IsWindows() ? "RomRedux.exe" : "RomRedux");
         string prefix = Path.GetFileName(folder) + "/";
         Check(Path.GetFileName(archive) == Updater.AssetName, "GitHub asset name");
-        Check(Updater.CurrentText == "0.6.4", "application version");
+        Check(Updater.CurrentText == "0.6.5", "application version");
         Feed(archive, area).GetAwaiter().GetResult();
 
         string data = Directory.CreateDirectory(Path.Combine(area, "data")).FullName;
@@ -90,7 +90,7 @@ static class PackageChecks
             string? oldName = (string?)updater.GetProperty("AssetName")!.GetValue(null);
             Check(oldName == Path.GetFileName(legacy) && oldName != Updater.AssetName, "no legacy overlay asset");
             var unavailable = Activator.CreateInstance(old.GetType("RomRedux.Release")!,
-                Updater.Current, "v0.6.4", Updater.ReleasesPage, null, null, null, 0L);
+                Updater.Current, "v0.6.5", Updater.ReleasesPage, null, null, null, 0L);
             Check(updater.GetMethod("CannotInstall")!.Invoke(null, [unavailable]) is string,
                 "0.6.1 declines installation when the old asset is absent");
             context.Unload();
