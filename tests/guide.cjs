@@ -98,7 +98,7 @@ async function main(){
           assert.deepEqual(checks.states.map(s=>s[1]),['0 GiB','≈ 9 GiB','≈ 3 GiB','≈ 0 GiB','≈ 12 GiB','≈ 12 GiB'])
           assert.deepEqual(checks.tests,[['0',true],['1024',true],['4076',true]])
           assert.deepEqual(checks.packages,[[1,true,true],[2,false,true],[2,true,true]])
-          assert.equal(checks.open,7)
+          assert.equal(checks.open,8)
           actions++
         }
       }
@@ -108,7 +108,7 @@ async function main(){
     const page = await ctx.newPage()
     await page.goto(pathToFileURL(guide).href)
     assert.ok((await page.locator('body').innerText()).includes('RomRedux.app'))
-    assert.equal(await page.locator('details').count(),7)
+    assert.equal(await page.locator('details').count(),8)
     assert.ok((await page.locator('[data-k="a6"]').textContent()).includes('Korunanlar'))
     assert.ok((await page.locator('[data-k="a7"]').textContent()).includes('LZX'))
     await ctx.close()
