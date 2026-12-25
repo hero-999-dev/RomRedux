@@ -94,7 +94,7 @@ The pictures show the Windows version with example folders and numbers.
 
 ## Platforms and languages
 
-This source tree is **0.6.5**. The download link serves the latest published release.
+This source tree is **0.6.6**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See
@@ -368,9 +368,14 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   the wait. Permission failures are never retried.
 - If a program is running from inside the selected folders (an open game, say), `Compress` and `Decompress`
   name it and ask before starting; the most space is freed with the program closed.
+- On Windows, if a selected folder holds a game that uses DirectStorage (`dstorage.dll`), `Compress` names the folder
+  and asks before starting. Such a game may load more slowly once compressed, so it is better left out.
 - For protected folders like Program Files the app has a `Open as administrator: for protected folders` button next to `Remove from list`.
 - `Stop` is safe: every file is either finished or not touched at all.
 - `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
+- On Windows, `Settings` shows the size of your temporary folder. `Clean up in Windows` opens the Storage page of Windows,
+  where you choose what is deleted. Windows lists only what can be removed now, often much less, and your Downloads folder
+  too. RomRedux deletes none of these files.
 - `Guide` in `Settings` explains the whole app, topic by topic.
 - In `Settings`, `Theme:` picks System, Light or Dark, `Language:` one of eight languages. Both apply at once; the app does not restart.
 - Selected drives appear first. Scroll the drive list for the others. Hover over a shortened
@@ -382,7 +387,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   the estimate includes the full temporary copies that may coexist with the originals. If two
   copies have conflicting edits, both are kept and the window reports their locations.
 - While a run is going the app runs at low priority and leaves two cores free; the computer stays usable.
-- **Licences:** the `Licenses` button in `Settings` shows the licence texts of the components
+- **Licences:** RomRedux itself is under the [MIT licence](LICENSE). The `Licenses` button in `Settings` shows it with the licence texts of the components
   each package carries: .NET on every system, and Avalonia, SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus
   and the Inter font on macOS and Linux. The texts are inside the program file, so no copy is without them.
 
@@ -432,7 +437,8 @@ RomRedux
 │  └─ RomRedux.ico         icon, a pixel cube
 ├─ cross\                  macOS and Linux: Avalonia window, MacNative, LinuxNative, self-test
 ├─ tests\Test-Engine.ps1   tries the engine and the window in a temporary folder
-├─ tools\notices.py        writes the third-party licence texts built into each program (NOTICES.txt)
+├─ tools\notices.py        writes the licence texts built into each program (NOTICES.txt)
+├─ tools\winget.py         writes and checks the winget manifests of a published version
 ├─ tools\Make-Icon.ps1     draws the cube and writes src\RomRedux.ico
 ├─ tools\Scan.ps1          runs the computer scan without a window
 ├─ tools\package_cross.py  makes the four Mac and Linux packages

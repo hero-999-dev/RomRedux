@@ -175,6 +175,7 @@ static class Updater
         if (r.Sha256 is not { Length: 64 } || !r.Sha256.All(Uri.IsHexDigit))
             return L.T("GitHub bu paketin özetini (SHA-256) vermiyor; doğrulanamayan paket kurulmaz.");
         if (!IsNewer(r) || !TrustedDownload(r)) return L.T("doğrulanamadı");
+        if (Winget.Here) return Winget.Update;
         if (Place() is not { } place) return L.T("Bu kopya sürüm paketinden çalışmıyor (geliştirici derlemesi).");
         string folder = OperatingSystem.IsWindows() ? place.Root : Path.GetDirectoryName(place.Root)!;
         string probe = Path.Combine(folder, $".romredux~probe-{Guid.NewGuid():N}");

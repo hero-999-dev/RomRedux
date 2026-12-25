@@ -1139,7 +1139,7 @@ sealed partial class MainWindow : Window
             return;
         }
         List<string> left = await Task.Run(() => Uninstall.Remove(place));
-        await Tell(Uninstall.Finished(left));
+        await Tell(Uninstall.Finished(left, place));
         if (!Uninstall.Finish(place)) await Tell(Uninstall.ByHand(place));
         Environment.Exit(0);
     }

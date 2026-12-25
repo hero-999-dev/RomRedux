@@ -28,13 +28,15 @@ internal static class Uninstall
     }
 
     internal static string Option => L.T("RomRedux’u kaldır");
-    internal static string Question(string profile) => L.F("RomRedux tamamen kaldırılsın mı?\n\nProgram, ayarlar, listeler, işlem geçmişi, raporlar, otomatik tekrar, arka planda başlatma ve kısayollar silinir. Bu geri alınamaz. Kayıtların yeri:\n{0}\n\nKendi dosyalarına dokunulmaz. Sıkıştırılmış olanlar öyle kalır ve RomRedux olmadan da açılır. Eski hallerine dönsünler istersen önce “{1}” düğmesini kullan.", Path.GetDirectoryName(profile), L.T("Geri aç"));
+    internal static string Question(string profile) => L.F("RomRedux tamamen kaldırılsın mı?\n\nProgram, ayarlar, listeler, işlem geçmişi, raporlar, otomatik tekrar, arka planda başlatma ve kısayollar silinir. Bu geri alınamaz. Kayıtların yeri:\n{0}\n\nKendi dosyalarına dokunulmaz. Sıkıştırılmış olanlar öyle kalır ve RomRedux olmadan da açılır. Eski hallerine dönsünler istersen önce “{1}” düğmesini kullan.", Path.GetDirectoryName(profile), L.T("Geri aç")) +
+        (Winget.Here ? "\n\n" + Winget.Remove : "");
     internal static string Working => L.T("Kaldırılıyor");
     internal static string ByHand(Place at) => L.F("Program dosyaları silinemedi. Bunu elle sil:\n{0}", at.Bundle ?? at.Home);
     internal static string Refused => L.T("Yönetici onayı verilmedi. Hiçbir şey silinmedi.");
-    internal static string Finished(List<string> left) => left.Count == 0
-        ? L.T("RomRedux kaldırıldı. Bu pencereyi kapatınca program dosyaları da silinir.")
-        : L.F("RomRedux kaldırıldı, ama şunlar silinemedi. Elle silebilirsin:\n\n{0}", string.Join("\n", left));
+    internal static string Finished(List<string> left, Place at) => (left.Count > 0
+        ? L.F("RomRedux kaldırıldı, ama şunlar silinemedi. Elle silebilirsin:\n\n{0}", string.Join("\n", left))
+        : at.ByWinget ? L.T("Ayarlar, geçmiş, raporlar ve kısayollar silindi.")
+        : L.T("RomRedux kaldırıldı. Bu pencereyi kapatınca program dosyaları da silinir.")) + (at.ByWinget ? "\n\n" + Winget.Remove : "");
 
     /// <summary>What belongs to one copy and where; the tests give folders and settings of their own.</summary>
     internal sealed record Place
@@ -51,6 +53,7 @@ internal static class Uninstall
         public Func<string?> SignIn { get; init; } = Autostart.Forget;
 
         public string Home => Path.GetDirectoryName(Exe)!;
+        public bool ByWinget => Winget.Owns(Home);
         /// <summary>The Mac app as a whole, or null elsewhere.</summary>
         public string? Bundle => OperatingSystem.IsMacOS() && Path.GetFullPath(Path.Combine(Home, "..", "..")) is var app &&
             app.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? app : null;
@@ -58,7 +61,7 @@ internal static class Uninstall
 
     internal static Place Here(string profile) => new()
     {
-        Exe = Environment.ProcessPath!,
+        Exe = Winget.Here ? Winget.Exe! : Environment.ProcessPath!,
         // A memory that could not be read has no file.
         Profile = profile.Length > 0 ? profile : Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, Memory.DataFolder, "memory.json"),
     };
@@ -138,7 +141,7 @@ internal static class Uninstall
 
     /// <summary>Whether Windows asks for an administrator before this copy can go. Its schedule is removed here when that is allowed.</summary>
     internal static bool NeedsAdmin(Place at, bool elevated) =>
-        OperatingSystem.IsWindows() && !elevated && (!CanWrite(at.Home) || at.Repeat() != null);
+        OperatingSystem.IsWindows() && !elevated && (!at.ByWinget && !CanWrite(at.Home) || at.Repeat() != null);
 
     static bool CanWrite(string folder)
     {
@@ -170,7 +173,7 @@ internal static class Uninstall
             }
             foreach (string file in Matching(at.Home, @"^(\.romredux~update-|\.romredux[~-]probe-|" + Regex.Escape(Path.GetFileName(at.Exe)) + @"\.([0-9a-f]{32}\.update-new|old)$)"))
                 Erase(file, left);
-            Erase(Path.Combine(at.Home, WindowsFile), left);
+            if (!at.ByWinget) Erase(Path.Combine(at.Home, WindowsFile), left);
         }
         else
         {
@@ -228,6 +231,7 @@ internal static class Uninstall
     /// </summary>
     internal static bool Finish(Place at)
     {
+        if (at.ByWinget) return true; // winget deletes what it brought
         List<string> files = Program(at);
         if (files.Count == 0 || !CanWrite(at.Bundle is { } app ? Path.GetDirectoryName(app)! : at.Home)) return false;
         try
@@ -287,7 +291,7 @@ internal static class Uninstall
     /// </summary>
     internal static void PutFile()
     {
-        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe) return;
+        if (!OperatingSystem.IsWindows() || Winget.Here || Environment.ProcessPath is not { } exe) return;
         string home = Path.GetDirectoryName(exe)!, file = Path.Combine(home, WindowsFile);
         if (Path.GetFileName(exe) != "RomRedux.exe" || File.Exists(Path.Combine(home, "RomRedux.dll")) || File.Exists(file)) return;
         try

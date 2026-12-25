@@ -420,7 +420,7 @@ sealed class ThemedTabs : TabControl
     {
         if (SystemInformation.HighContrast) return;
         Padding = new Point(14, 7);
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint, true);
     }
 
     protected override void OnSelectedIndexChanged(EventArgs e)
@@ -512,7 +512,26 @@ sealed class ThemedTabs : TabControl
     protected override void OnPaint(PaintEventArgs e)
     {
         if (SystemInformation.HighContrast) { base.OnPaint(e); return; }
-        var g = e.Graphics;
+        // Only the row of tabs needs a buffer against flicker. The page covers nearly all the rest,
+        // so no picture as large as the window is made at every change of tab.
+        Rectangle page = DisplayRectangle;
+        var row = new Rectangle(0, 0, Width, page.Top);
+        if (row.Width > 0 && row.Height > 0 && e.ClipRectangle.IntersectsWith(row))
+        {
+            using var buffer = BufferedGraphicsManager.Current.Allocate(e.Graphics, row);
+            Draw(buffer.Graphics);
+            buffer.Render();
+        }
+        e.Graphics.ExcludeClip(row);
+        if (TabCount > 0) e.Graphics.ExcludeClip(page);
+        e.Graphics.Clear(Theme.Canvas);
+        if (TabCount == 0) return;
+        using var edge = new SolidBrush(Theme.Surface);
+        e.Graphics.FillRectangle(edge, Rectangle.Inflate(page, 3, 3));
+    }
+
+    void Draw(Graphics g)
+    {
         g.Clear(Theme.Canvas);
         using var sheet = new SolidBrush(Theme.Surface);
         using var accent = new SolidBrush(Theme.Accent);

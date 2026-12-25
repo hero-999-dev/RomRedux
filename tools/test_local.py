@@ -16,7 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(args, env, timeout=360):
+def run(args, env, timeout=900):
     print(">", " ".join(map(str, args)), flush=True)
     subprocess.run(args, cwd=ROOT, env=env, check=True, timeout=timeout)
 

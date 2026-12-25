@@ -94,7 +94,7 @@ Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
 
 ## Sistemler ve diller
 
-Bu depodaki kaynak kod **0.6.5** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bu depodaki kaynak kod **0.6.6** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
@@ -370,9 +370,14 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   `Durdur` beklemeyi de keser. Erişim izni yoksa yeniden deneme yapılmaz.
 - Seçilen klasörlerin içinden çalışan bir program varsa (örneğin açık bir oyun), `Sıkıştır` ve
   `Geri aç` başlamadan önce adını söyleyip sorar; en çok yeri program kapalıyken açar.
+- Windows’ta seçilen klasörde DirectStorage kullanan bir oyun varsa (`dstorage.dll`), `Sıkıştır` klasörü adıyla
+  gösterir ve başlamadan önce sorar. Böyle bir oyun sıkıştırılınca daha yavaş yüklenebilir, dışarıda bırakman önerilir.
 - Program Files gibi korumalı klasörler için `Listeden kaldır`ın yanında `Yönetici olarak aç: korumalı klasörler için` düğmesi var.
 - `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
 - `Duraklat` işi, ölçümü de, elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
+- Windows’ta `Ayarlar` geçici klasörünün boyutunu gösterir. `Windows’ta temizle` Windows’un Depolama sayfasını açar;
+  neyin silineceğini orada sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çoğu zaman çok daha azdır;
+  listede İndirilenler klasörün de çıkar. RomRedux bu dosyaların hiçbirini silmez.
 - `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır.
 - `Ayarlar`daki `Tema:` Sistem, Açık ya da Koyu, `Dil:` sekiz dilden birini seçer. İkisi de hemen uygulanır; uygulama yeniden başlamaz.
 - Seçilen klasörlerin diskleri üstte görünür. Diğer diskler için listeyi kaydır. Kısaltılmış klasör
@@ -384,7 +389,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   asıl dosyalar hâlâ dururken yazılacak geçici kopyalar da hesaba katılır. İki kopyada farklı
   düzenlemeler varsa ikisi de korunur ve pencere dosyaların yerini gösterir.
 - İşlem sürerken uygulama düşük öncelikte çalışır ve iki çekirdeği boş bırakır; bilgisayar kullanılabilir kalır.
-- **Lisanslar:** `Ayarlar`daki `Lisanslar` düğmesi, paketin taşıdığı bileşenlerin lisans
+- **Lisanslar:** RomRedux’un kendisi [MIT lisansıyla](LICENSE) dağıtılır. `Ayarlar`daki `Lisanslar` düğmesi onu ve paketin taşıdığı bileşenlerin lisans
   metinlerini gösterir: her sistemde .NET; macOS ve Linux'ta ayrıca Avalonia, SkiaSharp, HarfBuzzSharp,
   MicroCom, Tmds.DBus ve Inter yazı tipi. Metinler programın içindedir; onlarsız bir kopya olmaz.
 
@@ -434,7 +439,8 @@ RomRedux
 │  └─ RomRedux.ico         simge, piksel bir küp
 ├─ cross\                  macOS ve Linux: Avalonia penceresi, MacNative, LinuxNative, öz-test
 ├─ tests\Test-Engine.ps1   motoru ve pencereyi geçici bir klasörde dener
-├─ tools\notices.py        programların içine gömülen üçüncü taraf lisans metinlerini yazar (NOTICES.txt)
+├─ tools\notices.py        programların içine gömülen lisans metinlerini yazar (NOTICES.txt)
+├─ tools\winget.py         yayımlanmış bir sürümün winget dosyalarını yazar ve denetler
 ├─ tools\Make-Icon.ps1     küpü çizer ve src\RomRedux.ico dosyasını yazar
 ├─ tools\Scan.ps1          bilgisayar taramasını pencere olmadan çalıştırır
 ├─ tools\package_cross.py  dört Mac ve Linux paketini üretir

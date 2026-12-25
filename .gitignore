@@ -15,6 +15,7 @@ tests/Ui/obj/
 tests/Protection/bin/
 tests/Protection/obj/
 *.user
+__pycache__/
 .vs/
 
 # Built by tools/build_web.py (Vercel builds it again)

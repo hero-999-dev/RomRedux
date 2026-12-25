@@ -29,6 +29,12 @@ internal static class Guide
             (L.T("Kayıtlar nerede?"), L.F("Listelerin, ayarların, geçmişin ve raporların bu klasörde durur:\n{0}\n\nKayıtların bilgisayarından çıkmaz. İnternete yalnızca güncelleme için bağlanılır.", folder)),
             (L.T("RomRedux’u kaldırma"), L.F("“{0}” sekmesindeki “{1}” düğmesi programı, ayarları, geçmişi, raporları, otomatik tekrarı ve kısayolları siler. Önce sorar.\n\nSıkıştırılmış dosyaların öyle kalır ve RomRedux olmadan da açılır. Eski hallerine dönsünler istersen önce “{2}” düğmesini kullan.", L.T("Ayarlar"), L.T("RomRedux’u kaldır"), L.T("Geri aç"))),
         };
+        if (OperatingSystem.IsWindows())
+        {
+            int skipped = list.FindIndex(s => s.Title == L.T("Atlanan dosyalar"));
+            list[skipped] = (list[skipped].Title, list[skipped].Text + "\n\n" + L.T("DirectStorage kullanan oyunlar atlanmaz, ama sıkıştırılınca daha yavaş yüklenebilir. RomRedux böyle bir oyun bulursa başlamadan önce sorar."));
+            list.Insert(skipped + 1, (TempFiles.Title, L.F("“{0}” sekmesi geçici klasöründe ne kadar dosya olduğunu gösterir.", L.T("Ayarlar")) + "\n\n" + TempFiles.Hint));
+        }
         // The Mac package holds the app alone.
         if (!OperatingSystem.IsMacOS())
             list[^1] = (list[^1].Title, list[^1].Text + "\n\n" + L.F("Program klasöründeki “{0}” dosyası da aynı işi yapar.", OperatingSystem.IsWindows() ? Uninstall.WindowsFile : "uninstall.sh"));

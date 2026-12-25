@@ -39,6 +39,9 @@ static class Program
         };
         ApplicationConfiguration.Initialize();
         Theme.Use(profile.Theme);
+        // The window waits for clicks most of the time; when one comes it goes before the measuring threads,
+        // of this program or any other, or a change of tab takes several times as long on a busy computer.
+        Thread.CurrentThread.Priority = ThreadPriority.Highest;
         // Read once: the window goes on with the same memory, unless something was in the way of it just now.
         Windows.MainForm = profile.CanProcess ? new MainForm(profile) : new MainForm();
         Application.Run(Windows);

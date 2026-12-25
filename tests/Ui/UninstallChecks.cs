@@ -123,9 +123,70 @@ static class UninstallChecks
         Check(File.Exists(other) && File.Exists(outside) && Directory.Exists(area), "nothing else deleted");
     }
 
+    // winget deletes the program it brought: only the records and shortcuts go.
+    static void ByWinget(string root)
+    {
+        string package = Path.Combine(root, "Microsoft", "WinGet", "Packages", Winget.Id + "_test");
+        string home = Path.Combine(package, "RomRedux"), links = Path.Combine(root, "links"), local = Path.Combine(root, "user", "RomRedux");
+        string exe = Put(home, "RomRedux-winget-test.exe"), remover = Put(home, Uninstall.WindowsFile), profile = Put(local, "memory.json", "{}");
+        Directory.CreateDirectory(links);
+        Link(Path.Combine(links, "a.lnk"), exe);
+        var place = new Uninstall.Place { Exe = exe, Profile = profile, Local = local, Temp = Path.Combine(root, "temp"), User = root, Shortcuts = [links], Repeat = () => null, SignIn = () => null };
+        Check(place.ByWinget && Winget.Owns(package) && !Winget.Owns(root) && !Winget.Owns(Path.Combine(root, "WinGet", "Packages", "Other.RomRedux_x")) && !Winget.Here, "a winget copy is known by its folder");
+        Check(!Uninstall.NeedsAdmin(place, false), "winget's folder needs no rights here");
+        var left = Uninstall.Remove(place);
+        Check(left.Count == 0 && !Path.Exists(local) && !Directory.EnumerateFiles(links).Any(), "records and shortcuts gone");
+        Check(Uninstall.Finish(place) && Uninstall.Finished(left, place).Contains("winget uninstall --id " + Winget.Id), "the command is told");
+        Thread.Sleep(1500);
+        Check(File.Exists(exe) && File.Exists(remover), "the program is left to winget");
+    }
+
+    static void Games(string root)
+    {
+        string shop = Path.Combine(root, "shop"), fast = Path.Combine(shop, "Fast game", "bin"), safe = Path.Combine(shop, "Kept game");
+        Put(fast, "DStorage.dll");
+        Put(fast, "dstoragecore.dll");
+        Put(safe, "dstorage.dll");
+        Put(Path.Combine(shop, "Plain game"), "dstorage.dll.txt");
+        Directory.CreateDirectory(Path.Combine(shop, "Odd game", "dstorage.dll"));
+        var engine = new Engine([safe]);
+        var found = DirectStorage.Find(engine, [shop, Path.Combine(root, "missing"), Path.Combine(fast, "DStorage.dll")], default);
+        Check(found.SequenceEqual(OperatingSystem.IsWindows() ? [fast] : []), "games with DirectStorage: " + string.Join(" | ", found));
+        Check(DirectStorage.Find(engine, [Path.Combine(shop, "Plain game")], default).Count == 0, "other games are not named");
+        Check(!DirectStorage.Question([fast]).Contains("{") && DirectStorage.Question(Enumerable.Range(1, 12).Select(i => "game" + i).ToList()) is var many && many.Contains("game8") && !many.Contains("game9") && many.Contains("4"), "question lists eight");
+        if (!OperatingSystem.IsWindows()) return;
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        try { DirectStorage.Find(engine, [shop], stop.Token); throw new InvalidOperationException("Uninstall check failed: the look can be stopped"); }
+        catch (OperationCanceledException) { checks++; }
+    }
+
+    static void Temporary(string root)
+    {
+        string file = Put(Path.Combine(root, "deep"), "left.tmp");
+        long size = new FileInfo(file).Length;
+        string before = TempFiles.Text;
+        using var done = new ManualResetEventSlim();
+        TempFiles.Read(done.Set, default, root);
+        Check(done.Wait(10000), "the temporary folder is measured");
+        Check(TempFiles.Text != before && TempFiles.Text.Contains(Fmt.Bytes(size)), "its size is told: " + TempFiles.Text);
+        Check(File.Exists(file), "nothing is deleted");
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        string kept = TempFiles.Text;
+        SpinWait.SpinUntil(() => false, 200);
+        TempFiles.Read(() => throw new InvalidOperationException("told after the end"), stop.Token, Path.Combine(root, "deep"));
+        Thread.Sleep(300);
+        Check(TempFiles.Text == kept, "a stopped count changes nothing");
+    }
+
     internal static void Run(string root)
     {
         if (!Path.IsPathFullyQualified(root) || Path.Exists(root)) throw new IOException("Supply a new test folder.");
+        root = Path.GetFullPath(root);
+        Games(Path.Combine(root, "games"));
+        if (OperatingSystem.IsWindows()) Temporary(Path.Combine(root, "temp"));
+        if (OperatingSystem.IsWindows()) ByWinget(Path.Combine(root, "winget"));
         string stale = Put(Path.Combine(root, "stale"), "memory.json.leaving");
         File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddMinutes(-3));
         Check(!Uninstall.Leaving(Path.Combine(root, "stale", "memory.json")), "a mark left behind counts no more");
@@ -138,7 +199,7 @@ static class UninstallChecks
             Copy(Path.Combine(root, "shared"), withOwnFile: true);
         }
         var sections = Guide.Sections(Path.Combine(root, "memory.json"));
-        Check(sections.Count == 17 && sections.All(s => s.Title.Length > 0 && s.Text.Length > 80 && !s.Text.Contains("{0}")), "guide sections filled");
+        Check(sections.Count == (OperatingSystem.IsWindows() ? 18 : 17) && sections.All(s => s.Title.Length > 0 && s.Text.Length > 80 && !s.Text.Contains("{0}")), "guide sections filled");
         Directory.Delete(root, true);
         Console.WriteLine($"Uninstall passed. {checks} checks, only made-up copies.");
     }

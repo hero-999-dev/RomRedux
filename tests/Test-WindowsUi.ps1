@@ -127,7 +127,25 @@ function Invoke-UiMethod($name, [object[]]$arguments) {
     $form.GetType().GetMethod($name, [Reflection.BindingFlags]'NonPublic,Instance').Invoke($form, $arguments)
 }
 
+# "Show desktop" minimises the test's window too, and a minimised window has no inside to check.
+function Restore-UiForm {
+    if ($form.WindowState -ne 'Minimized') { return }
+    $form.WindowState = 'Normal'
+    [Windows.Forms.Application]::DoEvents()
+}
+
 function Test-ControlBounds($parent) {
+    if ($parent -eq $form) {
+        Restore-UiForm
+        try { Test-ControlsInside $form } catch {
+            if ($form.WindowState -ne 'Minimized') { throw }
+            Restore-UiForm
+            Test-ControlsInside $form
+        }
+    } else { Test-ControlsInside $parent }
+}
+
+function Test-ControlsInside($parent) {
     foreach ($child in $parent.Controls) {
         if (-not $child.Visible -or $parent.AutoScroll) { continue }
         if ($child.GetType().Name -in 'ThemedButton','ThemedCombo' -and $child.Height -ne (Get-UiField $form 'language').Height) {
@@ -139,7 +157,7 @@ function Test-ControlBounds($parent) {
         if ($child.Left -lt 0 -or $child.Top -lt 0 -or $child.Right -gt $parent.ClientSize.Width + 1 -or $child.Bottom -gt $parent.ClientSize.Height + 1) {
             throw "$language $Theme tab $index - $($child.GetType().Name) '$($child.Text)' $($child.Bounds) outside $($parent.ClientSize)"
         }
-        Test-ControlBounds $child
+        Test-ControlsInside $child
     }
 }
 
@@ -313,7 +331,7 @@ function Test-RomReduxGuide {
                 [Windows.Forms.Application]::DoEvents()
                 if ($page.Controls[0].Text -ceq $topics[$i].Item1 -and $page.Controls[1].ReadOnly -and
                     $page.Controls[1].Text -ceq $topics[$i].Item2.Replace("`n", "`r`n")) { $seen.Good++ } else { $seen.Bad = "$i '$($page.Controls[0].Text)' '$($page.Controls[1].Text)'" }
-                if ($Pictures -and $language -eq 'tr' -and $i -in 0, 16) {
+                if ($Pictures -and $language -eq 'tr' -and $i -in 0, 17) {
                     $image = [Drawing.Bitmap]::new($box.Width, $box.Height)
                     try {
                         $box.DrawToBitmap($image, [Drawing.Rectangle]::new(0, 0, $image.Width, $image.Height))
@@ -327,7 +345,7 @@ function Test-RomReduxGuide {
         $timer.Start()
         Invoke-UiMethod 'ShowGuide' @()
     } finally { $timer.Dispose() }
-    if ($seen.Title -ne [RomRedux.L]::T('Rehber') -or -not $seen.Inside -or $topics.Count -ne 17 -or $seen.Good -ne 17) {
+    if ($seen.Title -ne [RomRedux.L]::T('Rehber') -or -not $seen.Inside -or $topics.Count -ne 18 -or $seen.Good -ne 18) {
         throw "$language $Theme - guide: '$($seen.Title)' $($seen.Good) topics, not $($seen.Bad)"
     }
     if ($seen.Names) { throw "$language $Theme - guide topic cut off: $($seen.Names -join ' | ')" }
@@ -400,6 +418,41 @@ function Test-RomReduxChoice {
         if ((Get-UiField $form 'theme').Enabled) { throw "$language - theme open during a run" }
         Invoke-UiMethod 'SetBusy' @($false)
     }
+}
+
+# A folder with a DirectStorage game: Compress names it, and "no" leaves every file and the window as they were.
+function Test-RomReduxGame {
+    $base = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+    $null = [IO.Directory]::CreateDirectory((Join-Path $base 'bin'))
+    try {
+        $library = Join-Path $base 'bin\dstorage.dll'
+        [IO.File]::WriteAllText($library, 'x' * 200000)
+        $seen = @{ Text = $null; Ticks = 0 }
+        $timer = [Windows.Forms.Timer]@{ Interval = 100 }
+        $timer.add_Tick({
+            $box = @($form.OwnedForms)[0]
+            if (!$box) { return }
+            $timer.Stop()
+            $queue = [Collections.Generic.Queue[object]]::new()
+            $queue.Enqueue($box)
+            $texts = while ($queue.Count) { $c = $queue.Dequeue(); $c.Text; foreach ($child in $c.Controls) { $queue.Enqueue($child) } }
+            $seen.Text = ($texts -join "`n").Replace("`r", '')
+            $box.CancelButton.PerformClick()
+        })
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        # The program has this from its message loop; here the closed dialogs have taken it away.
+        $context = [Threading.SynchronizationContext]::Current
+        [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+        try {
+            $timer.Start()
+            $task = Invoke-UiMethod 'RunChecked' @('compress', [string[]]@($base), $null, $null)
+            while (!$task.IsCompleted -and $clock.Elapsed.TotalSeconds -lt 60) { [Windows.Forms.Application]::DoEvents(); [Threading.Thread]::Sleep(10) }
+        } finally { $timer.Dispose(); [Threading.SynchronizationContext]::SetSynchronizationContext($context) }
+        if (!$task.IsCompleted -or $task.IsFaulted) { throw "$language - DirectStorage question: $($task.Exception)" }
+        if (!$seen.Text -or !$seen.Text.Contains((Join-Path $base 'bin')) -or !$seen.Text.Contains('DirectStorage')) { throw "$language - DirectStorage game not named: $($seen.Text)" }
+        if ((Get-UiField $form 'busy') -or (Get-UiField $form 'progressText').Text -ne [RomRedux.L]::T('Hazır')) { throw "$language - window not idle after no" }
+        if ((compact.exe $library | Out-String) -notmatch '1[.,]0') { throw "$language - a file was compressed after no" }
+    } finally { [IO.Directory]::Delete($base, $true) }
 }
 
 function Test-RomReduxMethods {
@@ -740,6 +793,7 @@ foreach ($item in [RomRedux.L]::Languages) {
         Test-RomReduxMessage ([RomRedux.L]::T('Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır.')) '13-question.png'
         Test-RomReduxMessage -Compress '' '15-compress.png'
         Test-RomReduxChoice
+        Test-RomReduxGame
         Test-RomReduxMessage (((1..200 | ForEach-Object { "Example $_" }) -join "`n")) '14-long.png'
         $form.Size = $normal
         foreach ($row in $list.Items) { $row.Checked = $false }
@@ -776,6 +830,9 @@ foreach ($item in [RomRedux.L]::Languages) {
                     $no = $kinds.GetProperty('NoList', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
                     $last = @($page.Controls | Where-Object { $_.Text -eq $no })
                     if ($last.Count -ne 1 -or $last[0].Top -le (Get-UiField $form 'repeat').Top -or $last[0].Bottom -gt (Get-UiField $form 'checkNote').Top) { throw "$language $Theme - file kinds are not above the support row" }
+                    $temp = Get-UiField $form 'tempSize'
+                    $clean = [RomRedux.L]::T("Windows’ta temizle")
+                    if (-not $temp.Text -or @($page.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Text -eq $clean }).Count -ne 1) { throw "$language $Theme - temporary files missing from the settings" }
                     if ($page.Parent.HorizontalScroll.Visible -or $page.Width -gt $page.Parent.ClientSize.Width) { throw "$language $Theme - settings wider than the window" }
                 }
                 if ($index -eq 0) {

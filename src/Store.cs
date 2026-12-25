@@ -458,7 +458,7 @@ public sealed partial class Memory
         string mine = System.IO.Path.Combine(home, DataFolder, Environment.MachineName);
         string file = System.IO.Path.Combine(mine, "memory.json");
         string old = System.IO.Path.Combine(home, "memory.json");
-        if (OperatingSystem.IsWindows() && (File.Exists(file) || File.Exists(old) || CanWrite(home)))
+        if (OperatingSystem.IsWindows() && !Winget.Here && (File.Exists(file) || File.Exists(old) || CanWrite(home)))
         {
             if (!File.Exists(file) && File.Exists(old)) MoveOld(old, mine);
             return File.Exists(old) ? old : file;

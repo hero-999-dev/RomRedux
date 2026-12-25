@@ -1063,6 +1063,14 @@ public sealed partial class MainForm : Form
         Section(L.T("Hafıza"));
         Setting(BuildIdleOption(), IdleSavings.Hint);
         Setting(repeat, Recompress.Hint);
+        Section(TempFiles.Title);
+        tempSize.Text = TempFiles.Text;
+        notes.Add(tempSize);
+        Put(tempSize);
+        Setting(Btn(TempFiles.Clean, TempFiles.Open, idleOnly: false), TempFiles.Hint);
+        tabs.SelectedIndexChanged += (_, _) => ReadTempSize();
+        HandleCreated += (_, _) => ReadTempSize();
+        Activated += (_, _) => ReadTempSize(); // back from Windows' page
         Section(FileKinds.Title);
         void Kinds(string text, Color colour, int below)
         {
@@ -1092,6 +1100,15 @@ public sealed partial class MainForm : Form
             page.ResumeLayout();
         };
         return scroll;
+    }
+
+    readonly Words tempSize = new() { Margin = new Padding(0, 0, 0, 4) };
+
+    /// <summary>Counted when the Settings page comes into view, and again after a visit to Windows' page.</summary>
+    void ReadTempSize()
+    {
+        if (tabs.SelectedIndex != 4 || !IsHandleCreated || sizing.IsCancellationRequested) return;
+        TempFiles.Read(() => Post(w => w.tempSize.Text = TempFiles.Text), sizing.Token);
     }
 
     bool settingBackground;
@@ -1301,7 +1318,7 @@ public sealed partial class MainForm : Form
             return;
         }
         List<string> left = await Task.Run(() => Uninstall.Remove(place));
-        Tell(Uninstall.Finished(left));
+        Tell(Uninstall.Finished(left, place));
         if (!Uninstall.Finish(place)) Tell(Uninstall.ByHand(place));
         Environment.Exit(0);
     }
@@ -1619,7 +1636,21 @@ public sealed partial class MainForm : Form
         if (!measuring)
         {
             var running = await Task.Run(() => Engine.RunningFrom(paths));
-            if (token.IsCancellationRequested || running.Count > 0 && !Ask(RunningWarning(running)))
+            bool go = !token.IsCancellationRequested && (running.Count == 0 || Ask(RunningWarning(running)));
+            // Not for folders that are compressed again: there the choice was made before.
+            if (go && action == "compress" && approved == null && repeated == null)
+            {
+                progressText.Text = L.T("Taranıyor");
+                Engine guard = memory.CreateEngine();
+                try
+                {
+                    var games = await Task.Run(() => DirectStorage.Find(guard, paths, token));
+                    go = !token.IsCancellationRequested && (games.Count == 0 || Ask(DirectStorage.Question(games)));
+                }
+                catch (OperationCanceledException) { go = false; }
+                if (!go) progressText.Text = L.T("Hazır");
+            }
+            if (!go)
             {
                 cts.Dispose();
                 cts = null;
@@ -2490,14 +2521,16 @@ public sealed partial class MainForm : Form
         // A folder added while a large one is being read does not wait for it.
         string[] paths = wanted.Where(sizesAsked.Add).ToArray();
         if (paths.Length == 0) return;
-        void Post(Action<MainForm> action)
-        {
-            for (MainForm? window = this; window != null; window = window.heir)
-                if (window.heir == null)
-                    try { window.BeginInvoke(() => action(window)); return; }
-                    catch (InvalidOperationException) { } // it has just closed, or handed over
-        }
         FolderSizes.Read(paths, path => Post(w => w.ShowSizeText(path)), path => Post(w => w.ShowProtectedSize(path)), sizing.Token);
+    }
+
+    /// <summary>From a background thread to the window, or to the one that took its place meanwhile.</summary>
+    void Post(Action<MainForm> action)
+    {
+        for (MainForm? window = this; window != null; window = window.heir)
+            if (window.heir == null)
+                try { window.BeginInvoke(() => action(window)); return; }
+                catch (InvalidOperationException) { } // it has just closed, or handed over
     }
 
     void ShowSizeText(string path)

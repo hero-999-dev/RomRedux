@@ -13,7 +13,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>RomRedux</AssemblyName>
     <RootNamespace>RomRedux</RootNamespace>
-    <Version>0.6.5</Version>
+    <Version>0.6.6</Version>
     <!-- Release artifacts are built before tagging, including from source ZIPs. -->
     <IncludeSourceRevisionInInformationalVersion Condition="'$(Configuration)' == 'Release'">false</IncludeSourceRevisionInInformationalVersion>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -55,6 +55,9 @@
     <Compile Include="..\src\Guide.cs" Link="Shared\Guide.cs" />
     <Compile Include="..\src\FileKinds.cs" Link="Shared\FileKinds.cs" />
     <Compile Include="..\src\Uninstall.cs" Link="Shared\Uninstall.cs" />
+    <Compile Include="..\src\TempFiles.cs" Link="Shared\TempFiles.cs" />
+    <Compile Include="..\src\Winget.cs" Link="Shared\Winget.cs" />
+    <Compile Include="..\src\DirectStorage.cs" Link="Shared\DirectStorage.cs" />
     <Compile Include="..\src\Recompress.cs" Link="Shared\Recompress.cs" />
     <Compile Include="..\src\RepeatTarget.cs" Link="Shared\RepeatTarget.cs" />
     <EmbeddedResource Include="..\lang\*.json" Exclude="..\lang\keys.json" LogicalName="lang.%(Filename).json" />

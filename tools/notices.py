@@ -1,5 +1,5 @@
 """
-Writes the third-party notices each package carries inside its program file.
+Writes the licence (LICENSE) and the third-party notices each package carries inside its program file.
 
     python tools/notices.py           writes src/NOTICES.txt (Windows) and cross/NOTICES.txt (macOS, Linux)
     python tools/notices.py --check   exits 1 when a written file differs from what the installed packages give
@@ -196,7 +196,9 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
 
 
-HEAD = """RomRedux: third-party notices
+HEAD = f"""RomRedux: licences
+
+{text(ROOT / "LICENSE")}
 
 RomRedux is distributed together with the components below. Each one stays under
 its own licence; the texts follow in full.
