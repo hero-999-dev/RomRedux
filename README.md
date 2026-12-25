@@ -182,7 +182,7 @@ On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel
 and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The Intel Mac first reported
 a file in use; the retry and recovery tests then passed on both systems.
 On 2026-12-24 the 0.6.3 code, including all three Mac methods, passed on both Mac types and on Linux x64 and ARM64.
-The published 0.6.4 packages passed the self-test on the same four systems the same day, and removing RomRedux
+On 2026-12-25 the published 0.6.5 packages passed the self-test on the same four systems, and removing RomRedux
 left nothing of its own behind there.
 
 ## Quick start
