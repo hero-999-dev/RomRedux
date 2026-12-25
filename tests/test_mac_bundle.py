@@ -45,7 +45,7 @@ def unsafe_members(rid):
                     fake.size = 1
                 archive.addfile(fake, io.BytesIO(b"x"))
             try:
-                mac.check_archive(path, rid, "0.6.6")
+                mac.check_archive(path, rid, "0.6.7")
             except ValueError as exc:
                 if reason not in str(exc):
                     raise
@@ -56,7 +56,7 @@ def unsafe_members(rid):
 
 
 def run(path, rid):
-    stats = mac.check_archive(path, rid, "0.6.6")
+    stats = mac.check_archive(path, rid, "0.6.7")
     with tarfile.open(path, "r:gz") as archive:
         data = {m.name[len(mac.PREFIX):]: archive.extractfile(m).read()
                 for m in archive if m.name.startswith(mac.PREFIX)}
@@ -85,7 +85,7 @@ def run(path, rid):
             else:
                 sample[key] = value
         try:
-            mac.check_bundle(sample, target, "0.6.6")
+            mac.check_bundle(sample, target, "0.6.7")
         except ValueError:
             failures.append(label)
             return
@@ -139,7 +139,7 @@ def run(path, rid):
     data[host][start:start + size] = replacement
     try:
         try:
-            mac.managed_inventory(data[host], rid, "0.6.6")
+            mac.managed_inventory(data[host], rid, "0.6.7")
         except ValueError as exc:
             if "app-local native probes" not in str(exc):
                 raise
@@ -155,7 +155,7 @@ def run(path, rid):
     change_host("malformed CMS wrapper", cms)
     refuse("changed library", {lib: flip(lib, 16384)})
     refuse("changed icon", {"Resources/RomRedux.icns": flip("Resources/RomRedux.icns", 32)})
-    refuse("changed bundle metadata", {"Info.plist": data["Info.plist"].replace(b"0.6.6", b"0.6.7")})
+    refuse("changed bundle metadata", {"Info.plist": data["Info.plist"].replace(b"0.6.7", b"0.6.8")})
     refuse("changed manifest bytes", {index: data[index] + b" "})
     refuse("changed resource seal bytes", {seal: data[seal] + b" "})
     apple = plistlib.loads(data[seal])
@@ -175,7 +175,7 @@ def run(path, rid):
     refuse("substituted host inventory", {index: json.dumps(inventory).encode()})
     def updated_manifest():
         inventory = json.loads(data[index])
-        inventory["Managed"] = mac.managed_inventory(data[host], rid, "0.6.6")
+        inventory["Managed"] = mac.managed_inventory(data[host], rid, "0.6.7")
         return {index: json.dumps(inventory).encode()}
 
     change_host("edited assembly and matching local manifest", entries["RomRedux.dll"][0] + 1024, updated_manifest)
@@ -189,7 +189,7 @@ def run(path, rid):
     inventory["Files"]["Contents/Info.plist"] = hashlib.sha256(content).hexdigest()
     refuse("edited Info.plist and matching local manifest",
            {"Info.plist": content, index: json.dumps(inventory).encode()})
-    if mac.check_bundle(data, rid, "0.6.6")["dll"] != stats["dll"]:
+    if mac.check_bundle(data, rid, "0.6.7")["dll"] != stats["dll"]:
         raise AssertionError("positive control after damage cases")
     with path.open("rb") as stream:
         return dict(stats, sha256=hashlib.file_digest(stream, "sha256").hexdigest(),

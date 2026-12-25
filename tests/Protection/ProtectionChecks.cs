@@ -693,7 +693,7 @@ internal static class ProtectionChecks
         var hash = Hash(asm.Location).ToLowerInvariant();
         string format = new DriveInfo(Win ? P.GetPathRoot(work)! : MountPoint(work)).DriveFormat;
         Console.WriteLine("RRBEGIN " + JsonSerializer.Serialize(new { ver, hash, format, arch = RuntimeInformation.ProcessArchitecture.ToString(), processors = Environment.ProcessorCount, runtime = Environment.Version.ToString() }));
-        Require(ver == "0.6.6.0" && hash == Environment.GetEnvironmentVariable("RR_EXPECT_DLL"), "release input");
+        Require(ver == "0.6.7.0" && hash == Environment.GetEnvironmentVariable("RR_EXPECT_DLL"), "release input");
         Require((Win && format == "NTFS") || (Linux && format.Equals("btrfs", StringComparison.OrdinalIgnoreCase)) || (Mac && format.Equals("apfs", StringComparison.OrdinalIgnoreCase)), "wrong filesystem");
         Mem.SharedFolder = Make("isolated-profile");
 #if UNIX_TESTS
