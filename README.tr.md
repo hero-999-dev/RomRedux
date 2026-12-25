@@ -375,7 +375,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - Program Files gibi korumalı klasörler için `Listeden kaldır`ın yanında `Yönetici olarak aç: korumalı klasörler için` düğmesi var.
 - `Durdur` güvenlidir: her dosya ya bitmiştir ya da hiç dokunulmamıştır.
 - `Duraklat` işi, ölçümü de, elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
-- Windows’ta `Ayarlar` geçici klasörünün boyutunu gösterir. `Windows’ta temizle` Windows’un Depolama sayfasını açar;
+- Windows’ta `Ayarlar` geçici klasörünün boyutunu gösterir. `Windows’ta temizle` Windows’un temizleme sayfasını açar;
   neyin silineceğini orada sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çoğu zaman çok daha azdır;
   listede İndirilenler klasörün de çıkar. RomRedux bu dosyaların hiçbirini silmez.
 - `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır.

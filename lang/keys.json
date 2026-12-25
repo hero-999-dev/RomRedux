@@ -206,7 +206,7 @@
  "Rehber",
  "RomRedux açıkken bilgisayar 30 dakika boşta kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmak için onayını ister.",
  "RomRedux başka bir pencerede ya da arka planda hâlâ çalışıyor. İşi bitince onu kapatıp yeniden dene. Hiçbir şey silinmedi.",
- "RomRedux bu dosyaları silmez. “{0}” Windows’un Depolama sayfasını açar; orada “Geçici dosyalar”a girip neyin silineceğini sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çok daha az olabilir. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.",
+ "RomRedux bu dosyaları silmez. “{0}” Windows’un temizleme sayfasını açar; orada “Geçici dosyalar” altında neyin silineceğini sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çok daha az olabilir. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.",
  "RomRedux bütün diski değil, yalnızca seçtiğin klasörleri işler. O klasörlerde de küçülmeyecek dosyaları olduğu gibi bırakır.",
  "RomRedux kaldırıldı, ama şunlar silinemedi. Elle silebilirsin:\n\n{0}",
  "RomRedux kaldırıldı. Bu pencereyi kapatınca program dosyaları da silinir.",

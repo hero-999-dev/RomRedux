@@ -373,7 +373,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - For protected folders like Program Files the app has a `Open as administrator: for protected folders` button next to `Remove from list`.
 - `Stop` is safe: every file is either finished or not touched at all.
 - `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
-- On Windows, `Settings` shows the size of your temporary folder. `Clean up in Windows` opens the Storage page of Windows,
+- On Windows, `Settings` shows the size of your temporary folder. `Clean up in Windows` opens the cleanup page of Windows,
   where you choose what is deleted. Windows lists only what can be removed now, often much less, and your Downloads folder
   too. RomRedux deletes none of these files.
 - `Guide` in `Settings` explains the whole app, topic by topic.

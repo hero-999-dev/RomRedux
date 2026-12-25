@@ -2,11 +2,13 @@ namespace RomRedux;
 
 /// <summary>
 /// How much the user's temporary folder takes, for the Settings page. Only sizes are read; nothing is ever deleted here.
-/// Cleaning is left to Windows' own Storage page, where the user picks what goes.
+/// Cleaning is left to Windows' own cleanup page, where the user picks what goes.
 /// </summary>
 static class TempFiles
 {
-    internal const string Page = "ms-settings:storagesense";
+    // Windows 11 has a page that starts with the list of temporary files to tick; before it, the Storage page is the nearest.
+    internal static readonly string Page = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
+        ? "ms-settings:storagerecommendations" : "ms-settings:storagesense";
     static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10); // a full folder takes a while to count
     static int reading;
     static DateTime when;
@@ -14,7 +16,7 @@ static class TempFiles
 
     internal static string Title => L.T("Geçici dosyalar");
     internal static string Clean => L.T("Windows’ta temizle");
-    internal static string Hint => L.F("RomRedux bu dosyaları silmez. “{0}” Windows’un Depolama sayfasını açar; orada “Geçici dosyalar”a girip neyin silineceğini sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çok daha az olabilir. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.", Clean);
+    internal static string Hint => L.F("RomRedux bu dosyaları silmez. “{0}” Windows’un temizleme sayfasını açar; orada “Geçici dosyalar” altında neyin silineceğini sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çok daha az olabilir. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.", Clean);
 
     internal static string Text =>
         last is not { } size ? L.T("Geçici klasörün ölçülüyor…")
