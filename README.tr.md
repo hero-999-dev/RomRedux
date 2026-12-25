@@ -182,7 +182,7 @@ Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/sh
 (Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac ilk denemede bir dosya
 için “kullanımda” uyarısı verdi; tekrar ve kurtarma testleri iki sistemde de geçti. 24.12.2026'da 0.6.3 kodu,
 üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux x64 ile ARM64'te geçti.
-25.12.2026'da yayımlanan 0.6.5 paketleri aynı dört sistemde öz testten geçti; RomRedux'u kaldırınca
+25.12.2026'da yayımlanan 0.6.6 paketleri aynı dört sistemde öz testten geçti; RomRedux'u kaldırınca
 kendisinden geriye bir şey kalmadı.
 
 ## Hızlı başlangıç
