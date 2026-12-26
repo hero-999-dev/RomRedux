@@ -297,7 +297,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   RomRedux completely.
 - **Settings → Add to the right-click menu** (Windows) puts **Compress with RomRedux** in the menu of folders in
   File Explorer. RomRedux asks once on first start. On Windows 11 the entry is under **Show more options**.
-  RomRedux measures the folder and tells you if it is already compressed, how much of it has opened up again,
+  RomRedux measures the folder and tells you if it is already compressed, how much of it is not compressed now,
   or what compressing would free. It never compresses without asking. Removing RomRedux removes the entry too.
 - **Settings → Suggest when idle** is on by default. While RomRedux is open, 30 minutes without
   input trigger a metadata check of previously compressed local folders still on your list.

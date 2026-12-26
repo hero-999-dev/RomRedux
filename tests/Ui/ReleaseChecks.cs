@@ -94,7 +94,8 @@ static class ReleaseChecks
                 ShellMenu.Answer(Folder(packed, loose, gain), method, chosen, before);
             Check(Said(9, 0, 0) is { Ask: false } done && done.Text.Contains(L.F("Bu klasör zaten sıkıştırılmış. Tekrar yapmaya gerek yok.\n\nBoyutu {0}, diskte {1} yer kaplıyor.", Fmt.Bytes(10L << 30), Fmt.Bytes(5L << 30))), "already compressed");
             Check(!Said(9, 3, 4096, before: true).Ask, "a few files that never shrink are no reason to repeat");
-            Check(Said(9, 3, 1L << 30, before: true) is { Ask: true } partly && partly.Text.Contains(Fmt.Bytes(3L << 30)) && partly.Text.Contains(Fmt.Bytes(1L << 30)), "partly opened again");
+            Check(Said(9, 3, 1L << 30, before: true) is { Ask: true } partly && partly.Text.Contains(Fmt.Bytes(3L << 30)) && partly.Text.Contains(Fmt.Bytes(1L << 30)) &&
+                partly.Text.Contains(L.F("Bu klasör önceden sıkıştırılmış, ama şu an {0} kadarı sıkıştırılmamış ({1:N0} dosya). Bunlar yeni eklenmiş, değişmiş ya da önceki sıkıştırmada atlanmış olabilir.", Fmt.Bytes(3L << 30), 3)), "partly not compressed, without a claim why");
             Check(Said(9, 3, 1L << 30, chosen: false).Ask && Said(0, 3, 1L << 30).Ask, "compressing is offered");
             Check(!Said(0, 3, 1L << 30, chosen: false).Ask && !Said(0, 0, 0).Ask && !Said(0, 3, 10).Ask, "no method picked, or nothing to gain");
 

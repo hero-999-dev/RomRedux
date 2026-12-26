@@ -181,6 +181,10 @@ try
         preview.Summary([goneTarget], 1, false).Gain != "–" || preview.Estimate([goneTarget], false, preview.Method).Size != "–" ||
         preview.Estimate([goneTarget, sibling, child], false, preview.Method).Size != "–")
         throw new InvalidOperationException("An unreadable target hid the totals, or an unmeasured one did not.");
+    // It is compressed with the others all the same, so the question may not pass their total off as everything.
+    if (preview.CompressQuestion([goneTarget, sibling]) != L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\n{4:N0} hedef tam ölçülemedi: aşağıdaki sayılara katılmadı, ama yine de işlenecek.\n\nDiğerlerinin toplam boyutu {2}, tahmini kazancı {3}.\n\nDevam edilsin mi?",
+            2, preview.Method.ToString().ToUpperInvariant(), Fmt.Bytes(1000), $"≈ {Fmt.Bytes(400)}", 1))
+        throw new InvalidOperationException("The question hides a target that could not be measured: " + preview.CompressQuestion([goneTarget, sibling]));
     // The line that accounts for the drive uses the space on the disk, never the size before compression.
     long mib = 1 << 20;
     void Measured(long logical, long disk)

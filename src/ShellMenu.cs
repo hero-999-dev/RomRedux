@@ -116,7 +116,7 @@ internal static class ShellMenu
             return (head + (r.LooseFiles == 0 ? L.T("Bu klasörde sıkıştırılmaya uygun dosya yok.") : L.T("Bu klasörü sıkıştırmak neredeyse hiç yer açmaz.")), false);
         if (before || r.AlreadyCompressed > 0)
             return (head + (before
-                ? L.F("Bu klasör önceden sıkıştırılmış, ama {0} kadarı yeniden açılmış ({1:N0} dosya).", Fmt.Bytes(r.Loose), r.LooseFiles)
+                ? L.F("Bu klasör önceden sıkıştırılmış, ama şu an {0} kadarı sıkıştırılmamış ({1:N0} dosya). Bunlar yeni eklenmiş, değişmiş ya da önceki sıkıştırmada atlanmış olabilir.", Fmt.Bytes(r.Loose), r.LooseFiles)
                 : L.F("Bu klasörün bir kısmı zaten sıkıştırılmış. {0} kadarı sıkıştırılmamış ({1:N0} dosya).", Fmt.Bytes(r.Loose), r.LooseFiles))
                 + gained + "\n\n" + L.F("{0} yöntemiyle yeniden sıkıştırılsın mı?", name), true);
         string plain = head + L.F("Bu klasör sıkıştırılmamış. Boyutu {0}.", Fmt.Bytes(r.Logical)) + gained + "\n\n";

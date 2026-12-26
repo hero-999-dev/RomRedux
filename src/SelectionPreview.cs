@@ -99,10 +99,12 @@ sealed class SelectionPreview
         missing.Remove(path);
     }
 
+    int LeftOut(IEnumerable<string> paths) => Roots(paths).Count(p => readings.TryGetValue(p, out var reading) && reading.LeftOut);
+
     /// <summary>What the totals do not include, or null when every checked target is in them.</summary>
     public string? LeftOutNote(IEnumerable<string> paths)
     {
-        int count = Roots(paths).Count(p => readings.TryGetValue(p, out var reading) && reading.LeftOut);
+        int count = LeftOut(paths);
         return count == 0 ? null : L.F("Listedeki {0:N0} hedef okunamadı, toplama katılmadı.", count);
     }
 
@@ -165,7 +167,11 @@ sealed class SelectionPreview
         if (targets < 2) return null;
         string method = Method.ToString().ToUpperInvariant();
         var (_, size, gain) = Summary(paths, 0, false);
-        return gain.StartsWith('≈')
+        // These are compressed too, so a total without them must say so.
+        int unread = LeftOut(paths);
+        return gain.StartsWith('≈') && unread > 0
+            ? L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\n{4:N0} hedef tam ölçülemedi: aşağıdaki sayılara katılmadı, ama yine de işlenecek.\n\nDiğerlerinin toplam boyutu {2}, tahmini kazancı {3}.\n\nDevam edilsin mi?", targets, method, size, gain, unread)
+            : gain.StartsWith('≈')
             ? L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\nToplam boyut {2}, tahmini kazanç {3}.\n\nDevam edilsin mi?", targets, method, size, gain)
             : L.F("{0:N0} hedef {1} yöntemiyle sıkıştırılacak.\n\nHepsi ölçülmediği için toplam kazanç bilinmiyor. Vazgeçip önce Ölç’e basabilirsin.\n\nYine de devam edilsin mi?", targets, method);
     }
