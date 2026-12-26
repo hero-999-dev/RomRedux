@@ -33,7 +33,7 @@ internal static class Guide
         {
             int skipped = list.FindIndex(s => s.Title == L.T("Atlanan dosyalar"));
             list[skipped] = (list[skipped].Title, list[skipped].Text + "\n\n" + L.T("DirectStorage kullanan oyunlar atlanmaz, ama sıkıştırılınca daha yavaş yüklenebilir. RomRedux böyle bir oyun bulursa başlamadan önce sorar."));
-            list.Insert(skipped + 1, (TempFiles.Title, L.F("“{0}” sekmesi geçici klasöründe ne kadar dosya olduğunu gösterir.", L.T("Ayarlar")) + "\n\n" + TempFiles.Hint));
+            list.Insert(skipped + 1, (TempFiles.Title, L.F("“{0}” sekmesi Windows’un ne kadarını silinebilir gösterdiğini yazar.", L.T("Ayarlar")) + "\n\n" + TempFiles.Hint));
         }
         // The Mac package holds the app alone.
         if (!OperatingSystem.IsMacOS())

@@ -161,23 +161,32 @@ static class UninstallChecks
         catch (OperationCanceledException) { checks++; }
     }
 
-    static void Temporary(string root)
+    static void Temporary()
     {
-        string file = Put(Path.Combine(root, "deep"), "left.tmp");
-        long size = new FileInfo(file).Length;
-        string before = TempFiles.Text;
-        using var done = new ManualResetEventSlim();
-        TempFiles.Read(done.Set, default, root);
-        Check(done.Wait(10000), "the temporary folder is measured");
-        Check(TempFiles.Text != before && TempFiles.Text.Contains(Fmt.Bytes(size)), "its size is told: " + TempFiles.Text);
-        Check(File.Exists(file), "nothing is deleted");
+        const long GB = 1L << 30;
+        string Told(Func<CancellationToken, WindowsCleanup.Answer?> source)
+        {
+            using var done = new ManualResetEventSlim();
+            // The last question may still be closing.
+            Check(SpinWait.SpinUntil(() => { TempFiles.Read(done.Set, default, source); return done.Wait(50); }, 10000), "Windows' answer is told");
+            return TempFiles.Text;
+        }
+        // The Settings page of Windows wrote these bytes as 5.72 GB and 19.1 MB.
+        string Digits(long bytes) => new(Fmt.WindowsBytes(bytes).Where(char.IsDigit).ToArray());
+        Check(Digits(6148037007) == "572" && Digits(20132659) == "191" && Digits(328_000_000) == "312" && Digits(0) == "0", "sizes are cut as Windows cuts them");
+        string all = Told(_ => new(6 * GB, 5 * GB, false));
+        Check(all.Contains(Fmt.WindowsBytes(6 * GB)) && all.Contains(Fmt.WindowsBytes(5 * GB)) && !all.Contains('≥'), "the total and the Downloads part are told: " + all);
+        string part = Told(_ => new(2 * GB, 0, true));
+        Check(part.Contains("≥ " + Fmt.WindowsBytes(2 * GB)) && !part.Contains(Fmt.WindowsBytes(0)), "an incomplete answer is marked: " + part);
+        string none = Told(_ => throw new InvalidOperationException("no answer"));
+        Check(none.Length > 0 && none != part && !none.Contains("GB"), "a failure is told: " + none);
         using var stop = new CancellationTokenSource();
         stop.Cancel();
-        string kept = TempFiles.Text;
-        SpinWait.SpinUntil(() => false, 200);
-        TempFiles.Read(() => throw new InvalidOperationException("told after the end"), stop.Token, Path.Combine(root, "deep"));
+        try { WindowsCleanup.Read(stop.Token); throw new InvalidOperationException("Uninstall check failed: the question can be stopped"); }
+        catch (OperationCanceledException) { checks++; }
+        TempFiles.Read(() => throw new InvalidOperationException("told after the end"), stop.Token, _ => new(GB, 0, false));
         Thread.Sleep(300);
-        Check(TempFiles.Text == kept, "a stopped count changes nothing");
+        Check(TempFiles.Text == none, "a stopped question changes nothing");
     }
 
     internal static void Run(string root)
@@ -185,7 +194,7 @@ static class UninstallChecks
         if (!Path.IsPathFullyQualified(root) || Path.Exists(root)) throw new IOException("Supply a new test folder.");
         root = Path.GetFullPath(root);
         Games(Path.Combine(root, "games"));
-        if (OperatingSystem.IsWindows()) Temporary(Path.Combine(root, "temp"));
+        if (OperatingSystem.IsWindows()) Temporary();
         if (OperatingSystem.IsWindows()) ByWinget(Path.Combine(root, "winget"));
         string stale = Put(Path.Combine(root, "stale"), "memory.json.leaving");
         File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddMinutes(-3));

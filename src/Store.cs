@@ -565,6 +565,18 @@ public static class Fmt
         return sign + size.ToString("N0", Culture) + (fr ? " o" : " B");
     }
 
+    /// <summary>As Windows writes a size: three digits, cut and not rounded, so that both show the same number.</summary>
+    public static string WindowsBytes(long bytes)
+    {
+        double size = Math.Max(0, bytes);
+        int unit = 0;
+        while (size >= 1024 && unit < 4) { size /= 1024; unit++; }
+        int digits = unit == 0 || size >= 100 ? 0 : size >= 10 ? 1 : 2;
+        double scale = Math.Pow(10, digits);
+        string[] names = lang == "fr" ? ["o", "Ko", "Mo", "Go", "To"] : ["B", "KB", "MB", "GB", "TB"];
+        return (Math.Floor(size * scale) / scale).ToString("N" + digits, Culture) + " " + names[unit];
+    }
+
     public static string Percent(long part, long whole) => Pct(whole <= 0 ? 0 : 100.0 * part / whole, "N1");
 
     /// <summary>A share already in percent, written the language's way: "%12,5", "12.5%", "12,5 %".</summary>

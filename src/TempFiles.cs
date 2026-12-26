@@ -1,7 +1,7 @@
 namespace RomRedux;
 
 /// <summary>
-/// How much the user's temporary folder takes, for the Settings page. Only sizes are read; nothing is ever deleted here.
+/// How much Windows says can be removed, for the Settings page. Only sizes are read; nothing is ever deleted here.
 /// Cleaning is left to Windows' own cleanup page, where the user picks what goes.
 /// </summary>
 static class TempFiles
@@ -9,19 +9,28 @@ static class TempFiles
     // Windows 11 has a page that starts with the list of temporary files to tick; before it, the Storage page is the nearest.
     internal static readonly string Page = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
         ? "ms-settings:storagerecommendations" : "ms-settings:storagesense";
-    static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10); // a full folder takes a while to count
+    static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10); // Windows takes a minute or more to count
     static int reading;
     static DateTime when;
-    static (long? Bytes, bool Partial)? last; // outlives a window that is rebuilt in another language
+    static bool known;
+    static WindowsCleanup.Answer? last; // outlives a window that is rebuilt in another language
 
     internal static string Title => L.T("Geçici dosyalar");
     internal static string Clean => L.T("Windows’ta temizle");
-    internal static string Hint => L.F("RomRedux bu dosyaları silmez. “{0}” Windows’un temizleme sayfasını açar; orada “Geçici dosyalar” altında neyin silineceğini sen seçersin. Windows yalnızca şu anda silinebilecekleri gösterir, bu çok daha az olabilir. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.", Clean);
+    internal static string Hint => L.F("RomRedux bu dosyaları silmez; Windows’un silinebilir dediği değeri gösterir. “{0}” Windows’un temizleme sayfasını açar; orada “Geçici dosyalar” altında neyin silineceğini sen seçersin. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.", Clean);
 
-    internal static string Text =>
-        last is not { } size ? L.T("Geçici klasörün ölçülüyor…")
-        : size.Bytes is not { } bytes ? L.T("Geçici klasörün boyutu okunamadı.")
-        : L.F("Geçici klasöründe {0} var.", (size.Partial ? "≥ " : "") + Fmt.Bytes(bytes));
+    internal static string Text
+    {
+        get
+        {
+            if (!known) return L.T("Windows’a soruluyor, birkaç dakika sürebilir…");
+            if (last is not { } size) return L.T("Windows’un gösterdiği değer okunamadı.");
+            string all = (size.Partial ? "≥ " : "") + Fmt.WindowsBytes(size.Bytes);
+            return size.Downloads > 0
+                ? L.F("Windows’un silinebilir gösterdiği: {0}. Bunun {1} kadarı İndirilenler klasörün.", all, Fmt.WindowsBytes(size.Downloads))
+                : L.F("Windows’un silinebilir gösterdiği: {0}.", all);
+        }
+    }
 
     /// <summary>Opens Windows' page; the size is counted again when the user comes back.</summary>
     internal static void Open()
@@ -30,21 +39,27 @@ static class TempFiles
         Updater.Open(Page);
     }
 
-    /// <summary>Counts in the background unless the last answer is still fresh; a count still running is not doubled.</summary>
-    internal static void Read(Action done, CancellationToken cancel, string? folder = null)
+    /// <summary>Asks in the background unless the last answer is still fresh; a question still open is not doubled.</summary>
+    internal static void Read(Action done, CancellationToken cancel, Func<CancellationToken, WindowsCleanup.Answer?>? source = null)
     {
-        if (folder == null && DateTime.UtcNow - when < Fresh) return;
+        if (!OperatingSystem.IsWindows() || source == null && DateTime.UtcNow - when < Fresh) return;
         if (Interlocked.Exchange(ref reading, 1) != 0) return;
-        Task.Run(() =>
+        source ??= WindowsCleanup.Read;
+        var thread = new Thread(() =>
         {
             try
             {
-                var size = FolderSizes.Measure(folder ?? Path.TrimEndingDirectorySeparator(Path.GetTempPath()), cancel, null);
+                WindowsCleanup.Answer? size;
+                try { size = source(cancel); }
+                catch (OperationCanceledException) { return; }
+                catch (Exception) { size = null; }
                 if (cancel.IsCancellationRequested) return;
-                (last, when) = (size, DateTime.UtcNow);
+                (last, known, when) = (size, true, DateTime.UtcNow);
                 done();
             }
             finally { Volatile.Write(ref reading, 0); }
-        }, CancellationToken.None);
+        }) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Windows cleanup sizes" };
+        thread.SetApartmentState(ApartmentState.STA); // the cleaners are shell objects
+        thread.Start();
     }
 }

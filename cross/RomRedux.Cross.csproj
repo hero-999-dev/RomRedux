@@ -55,6 +55,7 @@
     <Compile Include="..\src\Guide.cs" Link="Shared\Guide.cs" />
     <Compile Include="..\src\FileKinds.cs" Link="Shared\FileKinds.cs" />
     <Compile Include="..\src\Uninstall.cs" Link="Shared\Uninstall.cs" />
+    <Compile Include="..\src\WindowsCleanup.cs" Link="Shared\WindowsCleanup.cs" />
     <Compile Include="..\src\TempFiles.cs" Link="Shared\TempFiles.cs" />
     <Compile Include="..\src\Winget.cs" Link="Shared\Winget.cs" />
     <Compile Include="..\src\DirectStorage.cs" Link="Shared\DirectStorage.cs" />
