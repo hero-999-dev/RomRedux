@@ -63,9 +63,40 @@ static class ReleaseChecks
                     Autostart.SetRegistry(user, exe, true);
                     Autostart.SetRegistry(user, exe, false);
                     Check(!Autostart.InRegistry(user, exe), "background unregistered");
+
+                    const string item = @"Software\Classes\Directory\shell\RomRedux";
+                    Check(!ShellMenu.InRegistry(user, exe), "right-click menu off by default");
+                    ShellMenu.RefreshRegistry(user, exe);
+                    Check(!ShellMenu.InRegistry(user, exe), "a refresh adds nothing");
+                    ShellMenu.SetRegistry(user, exe, true);
+                    using (var shown = user.OpenSubKey(item))
+                    using (var command = user.OpenSubKey(item + @"\command"))
+                        Check(ShellMenu.InRegistry(user, exe) && !ShellMenu.InRegistry(user, @"C:\other.exe") &&
+                            (string?)command!.GetValue(null) == "\"C:\\A b\\RomRedux.exe\" --folder \"%1\"" &&
+                            (string?)shown!.GetValue("MUIVerb") == ShellMenu.Label, "right-click entry starts this copy");
+                    string here = Environment.ProcessPath!;
+                    ShellMenu.RefreshRegistry(user, here);
+                    Check(ShellMenu.InRegistry(user, here), "an entry of a program that is gone moves to this one");
+                    ShellMenu.RefreshRegistry(user, exe);
+                    Check(ShellMenu.InRegistry(user, here), "an entry of a program that is there stays");
+                    ShellMenu.SetRegistry(user, here, false);
+                    ShellMenu.SetRegistry(user, here, false);
+                    using (var shown = user.OpenSubKey(item)) Check(shown == null, "right-click entry gone");
                 }
                 finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, false); }
             }
+
+            Check(ShellMenu.Read(["--folder", @"C:\A b"]) == @"C:\A b" && ShellMenu.Read(["--folder"]) == null && ShellMenu.Read([]) == null, "folder argument");
+            TargetResult Folder(int packed, int loose, long gain) => new()
+                { Path = "x", Logical = 10L << 30, DiskBefore = 5L << 30, AlreadyCompressed = packed, LooseFiles = loose, Loose = 3L << 30, EstimatedGain = gain };
+            Algorithm method = GainEstimates.Methods[0];
+            (string Text, bool Ask) Said(int packed, int loose, long gain, bool chosen = true, bool before = false) =>
+                ShellMenu.Answer(Folder(packed, loose, gain), method, chosen, before);
+            Check(Said(9, 0, 0) is { Ask: false } done && done.Text.Contains(L.F("Bu klasör zaten sıkıştırılmış. Tekrar yapmaya gerek yok.\n\nBoyutu {0}, diskte {1} yer kaplıyor.", Fmt.Bytes(10L << 30), Fmt.Bytes(5L << 30))), "already compressed");
+            Check(!Said(9, 3, 4096, before: true).Ask, "a few files that never shrink are no reason to repeat");
+            Check(Said(9, 3, 1L << 30, before: true) is { Ask: true } partly && partly.Text.Contains(Fmt.Bytes(3L << 30)) && partly.Text.Contains(Fmt.Bytes(1L << 30)), "partly opened again");
+            Check(Said(9, 3, 1L << 30, chosen: false).Ask && Said(0, 3, 1L << 30).Ask, "compressing is offered");
+            Check(!Said(0, 3, 1L << 30, chosen: false).Ask && !Said(0, 0, 0).Ask && !Said(0, 3, 10).Ask, "no method picked, or nothing to gain");
 
             string profile = Path.Combine(root, "memory.json");
             Check(!Background.Running(profile), "no background copy yet");

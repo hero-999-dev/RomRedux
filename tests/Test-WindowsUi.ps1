@@ -345,7 +345,7 @@ function Test-RomReduxGuide {
         $timer.Start()
         Invoke-UiMethod 'ShowGuide' @()
     } finally { $timer.Dispose() }
-    if ($seen.Title -ne [RomRedux.L]::T('Rehber') -or -not $seen.Inside -or $topics.Count -ne 18 -or $seen.Good -ne 18) {
+    if ($seen.Title -ne [RomRedux.L]::T('Rehber') -or -not $seen.Inside -or $topics.Count -ne 19 -or $seen.Good -ne 19) {
         throw "$language $Theme - guide: '$($seen.Title)' $($seen.Good) topics, not $($seen.Bad)"
     }
     if ($seen.Names) { throw "$language $Theme - guide topic cut off: $($seen.Names -join ' | ')" }
@@ -822,7 +822,7 @@ foreach ($item in [RomRedux.L]::Languages) {
                 Test-RomReduxWords $form
                 if ($index -eq 1) { Test-TableDividers $ideas }
                 if ($index -eq 4) {
-                    foreach ($name in 'language', 'theme', 'background', 'stayOpen', 'autoMeasure', 'idleOption', 'repeat', 'checkNote') {
+                    foreach ($name in 'language', 'theme', 'background', 'stayOpen', 'shellMenu', 'autoMeasure', 'idleOption', 'repeat', 'checkNote') {
                         if (-not (Get-UiField $form $name).Visible) { throw "$language $Theme - $name missing from the settings" }
                     }
                     $page = (Get-UiField $form 'background').Parent

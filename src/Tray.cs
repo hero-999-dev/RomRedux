@@ -8,10 +8,12 @@ sealed class Tray : ApplicationContext
 {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll", EntryPoint = "IsWindowEnabled")] internal static extern bool Enabled(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, ref CopyData l, uint flags, uint timeout, out IntPtr answer);
     [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilterEx(IntPtr window, uint message, uint action, IntPtr status);
 
     /// <summary>Asks a window to come to the front by itself.</summary>
@@ -22,7 +24,47 @@ sealed class Tray : ApplicationContext
     /// The window lets this one message through and does the rest itself.
     /// </summary>
     internal static void Hear(Form window) =>
-        window.HandleCreated += (_, _) => ChangeWindowMessageFilterEx(window.Handle, Call, 1, IntPtr.Zero);
+        window.HandleCreated += (_, _) =>
+        {
+            ChangeWindowMessageFilterEx(window.Handle, Call, 1, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(window.Handle, Handed, 1, IntPtr.Zero);
+        };
+
+    /// <summary>WM_COPYDATA: a folder from Windows' right-click menu, for the window that is open already.</summary>
+    internal const uint Handed = 0x4A;
+    const nint FolderKind = 0x52526F6D;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct CopyData { public nint Kind; public int Bytes; public IntPtr Data; }
+
+    /// <summary>Gives the folder to the open window that works with the same memory. False when there is none.</summary>
+    internal static bool HandFolder(string profile, string folder)
+    {
+        string text = profile + "\n" + folder;
+        IntPtr data = Marshal.StringToHGlobalUni(text);
+        try
+        {
+            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath!)))
+                using (p)
+                {
+                    if (p.Id == Environment.ProcessId || p.MainWindowHandle is var window && window == IntPtr.Zero) continue;
+                    AllowSetForegroundWindow(p.Id);
+                    var sent = new CopyData { Kind = FolderKind, Bytes = text.Length * 2, Data = data };
+                    if (SendMessageTimeout(window, Handed, IntPtr.Zero, ref sent, 2, 5000, out IntPtr answer) != IntPtr.Zero && answer == 1) return true;
+                }
+            return false;
+        }
+        finally { Marshal.FreeHGlobal(data); }
+    }
+
+    /// <summary>The folder in such a message, or null when it is not for a window with this memory.</summary>
+    internal static string? ReadFolder(IntPtr message, string profile)
+    {
+        var sent = Marshal.PtrToStructure<CopyData>(message);
+        if (sent.Kind != FolderKind || sent.Bytes is <= 0 or > 1 << 17 || sent.Data == IntPtr.Zero) return null;
+        string[] parts = Marshal.PtrToStringUni(sent.Data, sent.Bytes / 2).Split('\n');
+        return parts.Length == 2 && parts[1].Length > 0 && parts[0].Equals(profile, StringComparison.OrdinalIgnoreCase) ? parts[1] : null;
+    }
 
     internal static void Raise(IntPtr window)
     {

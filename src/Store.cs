@@ -178,6 +178,8 @@ public sealed partial class Memory
     public bool StayOpen { get; set; }
     /// <summary>The guide opened by itself once, at the first start.</summary>
     public bool GuideShown { get; set; }
+    /// <summary>The question about Windows' right-click menu was answered; Settings keeps the switch.</summary>
+    public bool MenuAsked { get; set; }
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];

@@ -297,6 +297,10 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   Bazı Linux masaüstleri bu simgeyi göstermez; `notify-send` varsa bildirim yine gelir.
 - **Ayarlar → Kapatınca arka planda açık kal** başlangıçta kapalıdır. Açıksa pencereyi X ile kapatınca RomRedux saatin
   yanındaki aynı simgede çalışmayı sürdürür. Simgeye tıklayınca pencere açılır; menüdeki **Çıkış** tamamen kapatır.
+- **Ayarlar → Sağ tık menüsüne ekle** (Windows), Dosya Gezgini’nde klasörlerin menüsüne **RomRedux ile sıkıştır**
+  satırını koyar. RomRedux bunu ilk açılışta bir kez sorar. Windows 11’de satır **Diğer seçenekleri göster**in altındadır.
+  RomRedux klasörü ölçer; zaten sıkıştırılmışsa söyler, bir kısmı açılmışsa ne kadar olduğunu, değilse ne kadar
+  yer açılacağını yazar. Sormadan sıkıştırmaz. RomRedux’u kaldırınca satır da silinir.
 - **Ayarlar → Boştayken öner** başlangıçta açıktır. RomRedux açıkken 30 dakika giriş olmazsa
   listende duran, daha önce sıkıştırdığın yerel klasörlerin dosya bilgilerini kontrol eder.
   Bilgisayarı kullanmaya başladığında otomatik kontrolü durdurur. Boşta kalma süresi

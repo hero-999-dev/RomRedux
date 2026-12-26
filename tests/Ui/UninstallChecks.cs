@@ -79,6 +79,7 @@ static class UninstallChecks
             Exe = exe, Profile = profile, Local = local, Temp = temp, User = user, Shortcuts = [links],
             Repeat = () => { asked++; return withOwnFile ? "refused" : null; },
             SignIn = () => { asked++; return null; },
+            Menu = () => { asked++; return null; },
         };
         Check(!Uninstall.Leaving(profile), "not leaving yet");
         Check(Uninstall.CloseOthers(place, 5) == null && Uninstall.Leaving(profile), "no other copy, and the mark is there");
@@ -88,7 +89,7 @@ static class UninstallChecks
         Uninstall.CloseOthers(place, 5);
 
         var left = Uninstall.Remove(place);
-        Check(asked == 2 && left.Count == (withOwnFile ? 1 : 0) && left.All(l => l.EndsWith("refused")), "what stayed is told: " + string.Join(" | ", left));
+        Check(asked == 3 && left.Count == (withOwnFile ? 1 : 0) && left.All(l => l.EndsWith("refused")), "what stayed is told: " + string.Join(" | ", left));
         Check(!Path.Exists(Path.GetDirectoryName(profile)!) && !Path.Exists(local) && !Path.Exists(download), "records and downloads gone");
         Check(File.Exists(other) && File.Exists(outside), "other files stay");
         Check(File.Exists(exe), "the running program stays until it ends");
@@ -131,7 +132,7 @@ static class UninstallChecks
         string exe = Put(home, "RomRedux-winget-test.exe"), remover = Put(home, Uninstall.WindowsFile), profile = Put(local, "memory.json", "{}");
         Directory.CreateDirectory(links);
         Link(Path.Combine(links, "a.lnk"), exe);
-        var place = new Uninstall.Place { Exe = exe, Profile = profile, Local = local, Temp = Path.Combine(root, "temp"), User = root, Shortcuts = [links], Repeat = () => null, SignIn = () => null };
+        var place = new Uninstall.Place { Exe = exe, Profile = profile, Local = local, Temp = Path.Combine(root, "temp"), User = root, Shortcuts = [links], Repeat = () => null, SignIn = () => null, Menu = () => null };
         Check(place.ByWinget && Winget.Owns(package) && !Winget.Owns(root) && !Winget.Owns(Path.Combine(root, "WinGet", "Packages", "Other.RomRedux_x")) && !Winget.Here, "a winget copy is known by its folder");
         Check(!Uninstall.NeedsAdmin(place, false), "winget's folder needs no rights here");
         var left = Uninstall.Remove(place);
@@ -208,7 +209,7 @@ static class UninstallChecks
             Copy(Path.Combine(root, "shared"), withOwnFile: true);
         }
         var sections = Guide.Sections(Path.Combine(root, "memory.json"));
-        Check(sections.Count == (OperatingSystem.IsWindows() ? 18 : 17) && sections.All(s => s.Title.Length > 0 && s.Text.Length > 80 && !s.Text.Contains("{0}")), "guide sections filled");
+        Check(sections.Count == (OperatingSystem.IsWindows() ? 19 : 17) && sections.All(s => s.Title.Length > 0 && s.Text.Length > 80 && !s.Text.Contains("{0}")), "guide sections filled");
         Directory.Delete(root, true);
         Console.WriteLine($"Uninstall passed. {checks} checks, only made-up copies.");
     }

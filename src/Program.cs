@@ -28,6 +28,9 @@ static class Program
         Uninstall.Read(args);
         Native.NameForTaskbar(TaskbarIcon.Id);
         Memory profile = Memory.Load();
+        // A window that is open already answers for the folder; this copy ends.
+        string? folder = Uninstall.Asked ? null : ShellMenu.Read(args);
+        if (folder != null && Tray.HandFolder(profile.ProfileFile, folder)) return;
         // Once per copy and update: a file the user deleted does not come back at every start.
         if (!Uninstall.Asked && (!profile.GuideShown || Updater.JustUpdated)) Uninstall.PutFile();
         Engine guard = profile.CreateEngine();
@@ -42,6 +45,7 @@ static class Program
         // The window waits for clicks most of the time; when one comes it goes before the measuring threads,
         // of this program or any other, or a change of tab takes several times as long on a busy computer.
         Thread.CurrentThread.Priority = ThreadPriority.Highest;
+        RomRedux.MainForm.Asked = folder;
         // Read once: the window goes on with the same memory, unless something was in the way of it just now.
         Windows.MainForm = profile.CanProcess ? new MainForm(profile) : new MainForm();
         Application.Run(Windows);

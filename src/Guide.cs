@@ -33,6 +33,9 @@ internal static class Guide
         {
             int skipped = list.FindIndex(s => s.Title == L.T("Atlanan dosyalar"));
             list[skipped] = (list[skipped].Title, list[skipped].Text + "\n\n" + L.T("DirectStorage kullanan oyunlar atlanmaz, ama sıkıştırılınca daha yavaş yüklenebilir. RomRedux böyle bir oyun bulursa başlamadan önce sorar."));
+            list.Insert(list.FindIndex(s => s.Title == L.T("Korunan klasörler")), (ShellMenu.Title, ShellMenu.Hint + "\n\n" +
+                L.F("• Klasör zaten sıkıştırılmışsa RomRedux bunu söyler; yapacak bir şey yoktur.\n• Bir kısmı yeniden açılmışsa ne kadar olduğunu yazar ve yeniden sıkıştırmayı önerir.\n• Hiç sıkıştırılmamışsa sıkıştırmayı önerir.\n\nSatırı “{0}” sekmesinden açıp kapatabilirsin.", L.T("Ayarlar"))));
+            skipped = list.FindIndex(s => s.Title == L.T("Atlanan dosyalar"));
             list.Insert(skipped + 1, (TempFiles.Title, L.F("“{0}” sekmesi Windows’un ne kadarını silinebilir gösterdiğini yazar.", L.T("Ayarlar")) + "\n\n" + TempFiles.Hint));
         }
         // The Mac package holds the app alone.

@@ -155,13 +155,21 @@ public sealed partial class MainForm : Form
             idleReady = true;
             if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
             if (Updater.JustUpdated && background.Checked) Background.StartCopy(elevated);
+            ShellMenu.Refresh();
+            if (Asked is { } folder)
+            {
+                Asked = null;
+                OpenFolder(folder);
+                return;
+            }
             _ = Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
             if (!Background.Reviewing) BeginInvoke(ShowFirstGuide);
         };
         if (memoryFile == null) Activated += (_, _) => _ = CheckMissing();
         tick.Tick += OnTick;
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Ram.Release(asleep: true); };
-        FormClosed += (_, _) => { idleReady = false; idle.Reset(); tick.Dispose(); };
+        waiting.Tick += (_, _) => TakeFolder();
+        FormClosed += (_, _) => { waiting.Dispose(); idleReady = false; idle.Reset(); tick.Dispose(); };
         Disposed += (_, _) => { if (heir == null) sizing.Cancel(); }; // also without a close: the reading must not outlive its window
         foreach (Control part in building) part.ResumeLayout(false);
         building = null;
@@ -215,6 +223,8 @@ public sealed partial class MainForm : Form
         heir = next;
         focus(next).Focus();
         HandOver();
+        if (memoryFile == null) ShellMenu.Refresh();
+        if (folderAsked is { } folder) next.OpenFolder(folder);
         // What was on its way to this window just now.
         foreach (string path in sizesAsked.ToArray())
             if (FolderSizes.Pending([path]).Length == 0) next.ShowProtectedSize(path);
@@ -1006,7 +1016,8 @@ public sealed partial class MainForm : Form
         return page;
     }
 
-    readonly CheckBox background = new ThemedCheck { AutoSize = true }, stayOpen = new ThemedCheck { AutoSize = true };
+    readonly CheckBox background = new ThemedCheck { AutoSize = true }, stayOpen = new ThemedCheck { AutoSize = true },
+        shellMenu = new ThemedCheck { AutoSize = true };
 
     /// <summary>What stays set, under the name of the page it belongs to. Each says in plain sight what it does.</summary>
     Control BuildSettingsPage(MainForm? from)
@@ -1047,6 +1058,9 @@ public sealed partial class MainForm : Form
             memory.StayOpen = on;
             if (!SaveProfile()) stayOpen.Checked = memory.StayOpen = !on;
         };
+        shellMenu.Text = ShellMenu.Option;
+        shellMenu.Checked = from == null ? ShellMenu.Current() : from.shellMenu.Checked;
+        shellMenu.CheckedChanged += (_, _) => SetShellMenu(shellMenu.Checked);
         repeat.AccessibleName = L.T("Yeniden sıkıştır");
         repeat.Items.AddRange(Schedule.Choices);
         repeat.Width = OptionWidth(repeat, 16);
@@ -1058,6 +1072,7 @@ public sealed partial class MainForm : Form
         Put(BuildLook());
         Setting(background, Background.Hint);
         Setting(stayOpen, Background.StayHint);
+        Setting(shellMenu, ShellMenu.Hint);
         Section(L.T("Sıkıştır"));
         Setting(BuildAutoMeasure(), SelectionPreview.AutoHint);
         Section(L.T("Hafıza"));
@@ -1109,6 +1124,18 @@ public sealed partial class MainForm : Form
     {
         if (tabs.SelectedIndex != 4 || !IsHandleCreated || sizing.IsCancellationRequested) return;
         TempFiles.Read(() => Post(w => w.tempSize.Text = TempFiles.Text), sizing.Token);
+    }
+
+    bool settingMenu;
+
+    void SetShellMenu(bool on)
+    {
+        if (settingMenu) return;
+        string? why = ShellMenu.Set(on);
+        settingMenu = true;
+        shellMenu.Checked = ShellMenu.Current();
+        settingMenu = false;
+        if (why != null) Tell(L.T("Sağ tık menüsü ayarlanamadı:\n\n") + why);
     }
 
     bool settingBackground;
@@ -1211,6 +1238,13 @@ public sealed partial class MainForm : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == (int)Tray.Call) Tray.Raise(Handle);
+        if (m.Msg == (int)Tray.Handed && Tray.ReadFolder(m.LParam, memory.ProfileFile) is { } folder)
+        {
+            m.Result = 1;
+            Tray.Raise(Handle);
+            OpenFolder(folder);
+            return;
+        }
         base.WndProc(ref m);
     }
 
@@ -1303,6 +1337,7 @@ public sealed partial class MainForm : Form
             if (!Uninstall.Confirmed && RestartAsAdmin(Uninstall.Argument, Uninstall.ConfirmedArgument))
             {
                 Autostart.Forget(); // an administrator may be another user
+                ShellMenu.Forget();
                 Environment.Exit(0);
             }
             why = Uninstall.Refused;
@@ -1712,6 +1747,7 @@ public sealed partial class MainForm : Form
             {
                 int reused = results.Count(r => r.ReusedEstimate);
                 recentCheck = reused > 0 ? L.F("Son ölçüm · {0:N0} hedefte değişiklik yok, önceki tahmin kullanıldı.", reused) : "";
+                measured = results;
                 if (memory.RememberReadings(results)) SaveProfile();
             }
             foreach (TargetResult r in results) ShowRow(r, action, eng.Cancelled);
@@ -1792,11 +1828,80 @@ public sealed partial class MainForm : Form
     /// <summary>The guide by itself, once: at the first start of a new copy, or of the first version that has it.</summary>
     void ShowFirstGuide()
     {
-        if (IsDisposed || memory.GuideShown || !memory.CanProcess) return;
-        memory.GuideShown = true;
-        SaveProfile();
-        ShowGuide();
+        if (IsDisposed || !memory.CanProcess) return;
+        if (!memory.GuideShown)
+        {
+            memory.GuideShown = true;
+            SaveProfile();
+            ShowGuide();
+        }
+        AskShellMenu();
     }
+
+    /// <summary>One question in the life of a copy; after that the switch in Settings is the place for it.</summary>
+    void AskShellMenu()
+    {
+        if (IsDisposed || memory.MenuAsked || !memory.CanProcess) return;
+        memory.MenuAsked = true;
+        SaveProfile();
+        if (!shellMenu.Checked && Ask(ShellMenu.Question)) shellMenu.Checked = true;
+    }
+
+    // ---------------------------------------------------------------- a folder from Windows' right-click menu
+
+    /// <summary>The folder this program was started for.</summary>
+    internal static string? Asked { get; set; }
+    string? folderAsked;
+    List<TargetResult>? measured;
+    readonly System.Windows.Forms.Timer waiting = new() { Interval = 300 };
+
+    /// <summary>Takes the folder now, or as soon as the running work or an open question is done. The last one asked for counts.</summary>
+    void OpenFolder(string folder)
+    {
+        folderAsked = folder;
+        if (busy) result.Text = L.F("{0} sırada: süren iş bitince ölçülecek.", folder);
+        waiting.Start();
+    }
+
+    void TakeFolder()
+    {
+        // Disabled: a dialog of this window is open.
+        if (busy || looking || idle.Checking || !Tray.Enabled(Handle)) return;
+        waiting.Stop();
+        if (folderAsked is not { } folder) return;
+        folderAsked = null;
+        _ = AnswerFolder(folder);
+    }
+
+    async Task AnswerFolder(string raw)
+    {
+        tabs.SelectedIndex = 0;
+        if (!memory.CanProcess) { ShowProtectionState(); Tell(memory.Warning); return; }
+        string path;
+        try { path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw)); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return; }
+        if (!Directory.Exists(path)) { Tell(path + "\n\n" + L.T("Bulunamadı")); return; }
+        if (Refusal(path) is { } why) { Tell(path + "\n\n" + why); return; }
+        if (Row(path) == null) AddTargets([path], measure: false);
+        if (Row(path) is not { } row) return;
+        // What is pressed next is meant for this folder, not for whatever else is in the list.
+        changingList = true;
+        foreach (ListViewItem item in targets.Items) item.Checked = item == row;
+        changingList = false;
+        row.EnsureVisible();
+        RefreshSelection();
+        measured = null;
+        await RunAsync("measure", [path]);
+        if (IsDisposed || heir != null || measured?.FirstOrDefault() is not { } reading) return;
+        measured = null;
+        HistoryEntry? last = memory.History.LastOrDefault(h => h.Action is "compress" or "decompress" && Within(path, h.Path));
+        var (text, ask) = ShellMenu.Answer(reading, preview.Method, preview.Chosen, last?.Action == "compress");
+        if (!ask) Tell(text);
+        else if (Ask(text)) await RunAsync("compress", [path]);
+    }
+
+    static bool Within(string path, string folder) => path.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     void ShowGuide()
     {

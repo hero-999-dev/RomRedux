@@ -29,6 +29,7 @@ internal static class Uninstall
 
     internal static string Option => L.T("RomRedux’u kaldır");
     internal static string Question(string profile) => L.F("RomRedux tamamen kaldırılsın mı?\n\nProgram, ayarlar, listeler, işlem geçmişi, raporlar, otomatik tekrar, arka planda başlatma ve kısayollar silinir. Bu geri alınamaz. Kayıtların yeri:\n{0}\n\nKendi dosyalarına dokunulmaz. Sıkıştırılmış olanlar öyle kalır ve RomRedux olmadan da açılır. Eski hallerine dönsünler istersen önce “{1}” düğmesini kullan.", Path.GetDirectoryName(profile), L.T("Geri aç")) +
+        (ShellMenu.Current() ? "\n\n" + L.T("Sağ tık menüsündeki satır da silinir.") : "") +
         (Winget.Here ? "\n\n" + Winget.Remove : "");
     internal static string Working => L.T("Kaldırılıyor");
     internal static string ByHand(Place at) => L.F("Program dosyaları silinemedi. Bunu elle sil:\n{0}", at.Bundle ?? at.Home);
@@ -51,6 +52,7 @@ internal static class Uninstall
         /// <summary>Each gives null when nothing is left of it, otherwise why not.</summary>
         public Func<string?> Repeat { get; init; } = Schedule.Forget;
         public Func<string?> SignIn { get; init; } = Autostart.Forget;
+        public Func<string?> Menu { get; init; } = ShellMenu.Forget;
 
         public string Home => Path.GetDirectoryName(Exe)!;
         public bool ByWinget => Winget.Owns(Home);
@@ -160,6 +162,7 @@ internal static class Uninstall
         var left = new List<string>();
         if (at.Repeat() is { } repeat) left.Add(L.T("Yeniden sıkıştır") + ": " + repeat);
         if (at.SignIn() is { } start) left.Add(Background.Option + ": " + start);
+        if (at.Menu() is { } entry) left.Add(ShellMenu.Title + ": " + entry);
 
         if (OperatingSystem.IsWindows())
         {
