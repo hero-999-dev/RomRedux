@@ -91,7 +91,7 @@ static class NativeWindowChecks
         window.Show();
         await View("01-start");
         Check(window.ActualThemeVariant == (theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light), "theme");
-        Check(Updater.CurrentText == "0.6.9", "version");
+        Check(Updater.CurrentText == "0.6.10", "version");
         Field<TabControl>("tabs").SelectedIndex = 4;
         await View("01-settings");
         window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "Lisanslar")

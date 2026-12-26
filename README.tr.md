@@ -94,7 +94,7 @@ Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
 
 ## Sistemler ve diller
 
-Bu depodaki kaynak kod **0.6.9** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bu depodaki kaynak kod **0.6.10** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
