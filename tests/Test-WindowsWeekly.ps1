@@ -17,7 +17,7 @@ try {
 } finally { $zip.Dispose() }
 $hash=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
 $version=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion.Split('+')[0]
-if ($version -ne '0.6.7' -or [RomRedux.Memory].Assembly.GetName().Version.ToString(3) -ne $version){throw 'Version mismatch.'}
+if ($version -ne '0.6.8' -or [RomRedux.Memory].Assembly.GetName().Version.ToString(3) -ne $version){throw 'Version mismatch.'}
 $profile=Join-Path $root ('RomRedux-Data\'+[Environment]::MachineName+'\memory.json')
 $set=Join-Path $root 'samples'
 $protected=Join-Path $set 'protected'

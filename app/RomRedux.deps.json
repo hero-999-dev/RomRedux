@@ -6,7 +6,7 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v10.0": {
-      "RomRedux/0.6.7": {
+      "RomRedux/0.6.8": {
         "runtime": {
           "RomRedux.dll": {}
         }
@@ -14,7 +14,7 @@
     }
   },
   "libraries": {
-    "RomRedux/0.6.7": {
+    "RomRedux/0.6.8": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
