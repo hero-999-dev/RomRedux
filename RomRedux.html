@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RomRedux 0.6.8 · Kullanım ve test sonuçları</title>
-<meta name="description" content="Windows, macOS ve Linux için RomRedux 0.6.8. Klasör seçimi, tahmini kazanç, dosya koruması ve beş paketin test sonuçları.">
+<title>RomRedux 0.6.9 · Kullanım ve test sonuçları</title>
+<meta name="description" content="Windows, macOS ve Linux için RomRedux 0.6.9. Klasör seçimi, tahmini kazanç, dosya koruması ve beş paketin test sonuçları.">
 <style>
 :root {
   --bg: #f1f5fb; --surface: #ffffff; --surface-2: #eef5ff; --fg: #192d48; --muted: #545d66;
@@ -377,7 +377,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <div class="wrap">
     <svg id="cube" viewBox="0 0 16 16" role="img" aria-label="RomRedux simgesi: piksel bir küp"></svg>
     <div>
-      <p class="versionline">0.6.8 &nbsp;·&nbsp; Aralık 2026</p>
+      <p class="versionline">0.6.9 &nbsp;·&nbsp; Aralık 2026</p>
       <h1>RomRedux</h1>
       <p>Seçtiğin klasörlerin boyutunu ve ne kadar yer açabileceğini gör. İşlem sırasında kalan süreyi, sonrasında kazancını izle. Dosyaların aynı adla ve aynı konumda kalır.</p>
       <div class="tags"><span>Windows · NTFS</span><span>macOS · APFS</span><span>Linux · Btrfs</span></div>
@@ -406,6 +406,8 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <div class="card" style="--c: var(--b2)"><h3>Öneri sunar</h3><p>Taramayı başlattığında uygun disklerdeki klasörlerden örnekler okur. Tahmini kazanca ve son değişikliklere göre “Uygun”, “Kısmen” veya “Önerilmez” sonucunu gösterir.</p></div>
     <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Hafıza sekmesinde açılan yeri ve varsa başarısız dosyaları inceleyebilirsin. Seçtiğin hedefi buradan geri açabilirsin.</p></div>
   </div>
+  <h3 id="yenilik-069">0.6.9’da ne geldi?</h3>
+  <p>Windows’ta klasörlerin sağ tık menüsüne <b>RomRedux ile sıkıştır</b> satırı eklenebiliyor. RomRedux klasörü ölçer: zaten sıkıştırılmışsa söyler, bir kısmı yeniden açılmışsa ne kadar olduğunu yazıp yeniden sıkıştırmayı önerir. İlk açılışta bir kez sorar; <b>Ayarlar → Sağ tık menüsüne ekle</b> ile açılıp kapanır. Windows 11’de satır <b>Diğer seçenekleri göster</b>in altındadır.</p>
   <h3 id="yenilik-068">0.6.8’de ne değişti?</h3>
   <p>Windows’ta <b>Ayarlar → Geçici dosyalar</b> artık Windows’un silinebilir gösterdiği değeri yazar ve bunun ne kadarının İndirilenler klasörün olduğunu söyler. Önceden geçici klasörün tamamını ölçüyordu, bu yüzden Windows’tan çok daha büyük bir sayı çıkıyordu. RomRedux bu dosyaları silmez.</p>
   <h3 id="yenilik-067">0.6.7’de ne düzeldi?</h3>
@@ -429,7 +431,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <h3 id="yenilik-063">0.6.3’te neler değişti?</h3>
   <div class="cards">
     <article class="card" style="--c: var(--b1)"><h3>Yöntemler yan yana</h3><p>Her yöntemin tahmini boyutu ve kazancı aynı anda görünür. Açılışta hiçbiri seçili değildir. İki veya daha çok hedefte <b>Sıkıştır</b> önce sorar. Ölçümü de duraklatabilirsin.</p></article>
-    <article class="card" style="--c: var(--b2)"><h3>Ayarlar sekmesi</h3><p>Dil ve tema yeniden başlatmadan değişir. Otomatik tekrar günlük veya haftalık olur. RomRedux istersen arka planda başlar ve pencere kapanınca saatin yanında kalır. İkisi de başlangıçta kapalıdır. Windows’ta klasörlerin sağ tık menüsüne <b>RomRedux ile sıkıştır</b> satırı eklenebilir (0.6.8’den sonra). <b>Rehber</b> düğmesi uygulamanın tamamını anlatır, <b>RomRedux’u kaldır</b> programı ve kayıtlarını siler (ikisi de 0.6.4 ile geldi).</p></article>
+    <article class="card" style="--c: var(--b2)"><h3>Ayarlar sekmesi</h3><p>Dil ve tema yeniden başlatmadan değişir. Otomatik tekrar günlük veya haftalık olur. RomRedux istersen arka planda başlar ve pencere kapanınca saatin yanında kalır. İkisi de başlangıçta kapalıdır. Windows’ta klasörlerin sağ tık menüsüne <b>RomRedux ile sıkıştır</b> satırı eklenebilir (0.6.9 ile geldi). <b>Rehber</b> düğmesi uygulamanın tamamını anlatır, <b>RomRedux’u kaldır</b> programı ve kayıtlarını siler (ikisi de 0.6.4 ile geldi).</p></article>
     <article class="card" style="--c: var(--b4)"><h3>Daha hızlı, daha hafif</h3><p>Açılış, sekmeler ve tarama hızlandı, bellek kullanımı azaldı. Yerinde olmayan hedefler soluk görünür ve toplama girmez. Korunan klasörlerin boyutu yazar.</p></article>
   </div>
   <h3 id="bes-yenilik">0.6.2’de neler değişti?</h3>
@@ -751,7 +753,7 @@ C:\Örnek\Dokunma</div>
         <div class="chips" style="margin-top:10px"><span class="chip">Klasör ekle</span><span class="chip">Kaldır</span></div>
         <p class="say"><b>Korunanlar</b> listesindeki klasörler ölçülmez, önerilmez, sıkıştırılmaz ve geri açılmaz. Adını değiştirdiğin klasör, aynı birimdeki kimliği kaydedilmişse korunur. Başka diske kopyaladığın klasörü ayrıca ekle.</p>
       </div>
-      <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.6.8</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
+      <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.6.9</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
     </div>
   </div>
   <p class="note">Bu etkileşimli örnekte boyutlar temsilîdir. <b>Listeyi temizle</b> örnek pencereyi ve grafiği başlangıç durumuna döndürür. Uygulamada sürüm numarası Ayarlar sekmesinin sonundadır. <b>Güncellemeye bak</b> yeni sürüm olup olmadığını denetler.</p>
@@ -997,7 +999,7 @@ C:\Örnek\Dokunma</div>
 
 </main>
 
-<footer><div class="wrap">RomRedux 0.6.8 · Bu sayfa çevrimdışı okunabilir. İndirme bağlantısı GitHub'daki son yayımlanan sürümü açar.</div></footer>
+<footer><div class="wrap">RomRedux 0.6.9 · Bu sayfa çevrimdışı okunabilir. İndirme bağlantısı GitHub'daki son yayımlanan sürümü açar.</div></footer>
 
 <noscript><p style="text-align:center">Zihin haritaları ve simge çizimi için JavaScript gerekir; haritaların içeriği yukarıda liste olarak durur.</p></noscript>
 
