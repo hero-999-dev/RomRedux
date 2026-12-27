@@ -345,8 +345,11 @@ try
                         double Top(Control c) => c.TranslatePoint(default, window)!.Value.Y;
                         Control Part(string text) => controls.OfType<TextBlock>().Single(t => t.Text == text);
                         double support = Top(controls.OfType<Button>().Single(b => Equals(b.Content, L.T("Geliştiriciyi destekle"))));
-                        Require(Top(Field<ComboBox>("repeat")) < Top(Part(FileKinds.Title)) && Top(Part(FileKinds.YesList)) < Top(Part(FileKinds.NoList)) &&
-                            Top(Part(FileKinds.NoList)) < support, "file kinds are not just above the support button");
+                        Require(Top(Field<ComboBox>("repeat")) < Top(Part(FileKinds.Title)) && Top(Part(FileKinds.NoList)) < support, "file kinds are not just above the support button");
+                        Border[] frames = [.. new[] { FileKinds.YesList, FileKinds.NoList }.Select(t => Part(t).FindLogicalAncestorOfType<Border>()!)];
+                        Require(Math.Abs(Top(frames[0]) - Top(frames[1])) < 1 && Math.Abs(frames[0].Bounds.Height - frames[1].Bounds.Height) < 1 &&
+                            Math.Abs(frames[0].Bounds.Width - frames[1].Bounds.Width) < 1.5 && frames[0].Bounds.Right < frames[1].Bounds.Left,
+                            $"file kinds are not side by side: {frames[0].Bounds} {frames[1].Bounds}");
                     }
                     if (index <= 1)
                     {

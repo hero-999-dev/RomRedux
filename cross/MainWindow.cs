@@ -1016,17 +1016,28 @@ sealed partial class MainWindow : Window
         Setting(BuildIdleOption(), IdleSavings.Hint);
         Setting(repeat, Recompress.Hint);
         Section(FileKinds.Title);
-        void Kinds(string text, bool strong, double below)
+        TextBlock lead = Text(FileKinds.Lead, 8);
+        lead.Foreground = Gray;
+        page.Children.Add(lead);
+        // What is compressed on the left, what is not on the right, each in a frame of its own.
+        Border Kinds(string title, string list, int column)
         {
-            TextBlock words = Text(text, below);
-            if (!strong) words.Foreground = Gray;
-            page.Children.Add(words);
+            TextBlock head = Text(title, 4), words = Text(list, 0);
+            head.FontWeight = FontWeight.SemiBold;
+            words.Foreground = Gray;
+            var frame = new Border
+            {
+                BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10),
+                Child = new StackPanel { Children = { head, words } },
+            };
+            Avalonia.Controls.Grid.SetColumn(frame, column);
+            return frame;
         }
-        Kinds(FileKinds.Lead, false, 8);
-        Kinds("✓ " + FileKinds.Yes, true, 2);
-        Kinds(FileKinds.YesList, false, 8);
-        Kinds("✕ " + FileKinds.No, true, 2);
-        Kinds(FileKinds.NoList, false, 8);
+        page.Children.Add(new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,10,*"), Margin = new Thickness(0, 0, 0, 8),
+            Children = { Kinds("✓ " + FileKinds.Yes, FileKinds.YesList, 0), Kinds("✕ " + FileKinds.No, FileKinds.NoList, 2) },
+        });
         // Always last: the update check, the support page, the licences and the way out.
         Section($"RomRedux {Updater.CurrentText}");
         page.Children.AddRange([BuildAbout(), checkNote]);

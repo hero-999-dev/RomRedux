@@ -1087,17 +1087,11 @@ public sealed partial class MainForm : Form
         HandleCreated += (_, _) => ReadTempSize();
         Activated += (_, _) => ReadTempSize(); // back from Windows' page
         Section(FileKinds.Title);
-        void Kinds(string text, Color colour, int below)
-        {
-            var words = new Words { Text = text, ForeColor = colour, Margin = new Padding(0, 0, 0, below) };
-            notes.Add(words);
-            Put(words);
-        }
-        Kinds(FileKinds.Lead, Theme.Muted, 8);
-        Kinds("✓ " + FileKinds.Yes, Theme.Ink, 2);
-        Kinds(FileKinds.YesList, Theme.Muted, 8);
-        Kinds("✕ " + FileKinds.No, Theme.Ink, 2);
-        Kinds(FileKinds.NoList, Theme.Muted, 8);
+        var lead = new Words { Text = FileKinds.Lead, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 8) };
+        notes.Add(lead);
+        Put(lead);
+        var kinds = new KindsTable(new Font(Font, FontStyle.Bold));
+        Put(kinds);
         // Always last: the update check, the support page, the licences and the way out.
         Section($"RomRedux {Updater.CurrentText}");
         Put(BuildAbout());
@@ -1112,6 +1106,7 @@ public sealed partial class MainForm : Form
             if (checkNote.MaximumSize == most) return;
             page.SuspendLayout(); // one layout for all the notes, not one for each
             foreach (Words note in notes) note.MaximumSize = most;
+            kinds.Fit(most.Width);
             page.ResumeLayout();
         };
         return scroll;

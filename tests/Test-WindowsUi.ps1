@@ -828,8 +828,13 @@ foreach ($item in [RomRedux.L]::Languages) {
                     $page = (Get-UiField $form 'background').Parent
                     $kinds = $asm.GetType('RomRedux.FileKinds')
                     $no = $kinds.GetProperty('NoList', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
-                    $last = @($page.Controls | Where-Object { $_.Text -eq $no })
-                    if ($last.Count -ne 1 -or $last[0].Top -le (Get-UiField $form 'repeat').Top -or $last[0].Bottom -gt (Get-UiField $form 'checkNote').Top) { throw "$language $Theme - file kinds are not above the support row" }
+                    $yes = $kinds.GetProperty('YesList', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
+                    $pair = @($page.Controls | Where-Object { $_.GetType().Name -eq 'KindsTable' })
+                    if ($pair.Count -ne 1 -or $pair[0].Top -le (Get-UiField $form 'repeat').Top -or $pair[0].Bottom -gt (Get-UiField $form 'checkNote').Top) { throw "$language $Theme - file kinds are not above the support row" }
+                    $left = @($pair[0].Controls | Where-Object { $_.Text -eq $yes })[0]
+                    $right = @($pair[0].Controls | Where-Object { $_.Text -eq $no })[0]
+                    if ($left.Top -ne $right.Top -or $left.Right -ge $right.Left -or $right.Right -gt $pair[0].Width -or
+                        [Math]::Max($left.Bottom, $right.Bottom) -gt $pair[0].Height) { throw "$language $Theme - file kinds are not side by side: $($left.Bounds) $($right.Bounds) in $($pair[0].Size)" }
                     $temp = Get-UiField $form 'tempSize'
                     $clean = [RomRedux.L]::T("Windows’ta temizle")
                     if (-not $temp.Text -or @($page.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Text -eq $clean }).Count -ne 1) { throw "$language $Theme - temporary files missing from the settings" }
