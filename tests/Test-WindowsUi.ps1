@@ -886,3 +886,46 @@ foreach ($item in [RomRedux.L]::Languages) {
 "Windows $Theme - $protectionViews protection alerts passed."
 Test-RomReduxMissing
 Test-RomReduxSwap
+
+# Folders from the right-click menu that arrive during a run: none is lost, a repeated one counts once.
+function Test-RomReduxFolderQueue {
+    $env:ROMREDUX_LANG = 'tr'
+    $file = Join-Path ([IO.Path]::GetTempPath()) "RomRedux-queue-$([Guid]::NewGuid().ToString('N')).json"
+    $form = [RomRedux.MainForm]::new($file)
+    $timer = [Windows.Forms.Timer]::new()
+    try {
+        $form.StartPosition = 'Manual'
+        $form.Location = [Drawing.Point]::new(-6000, 0)
+        $form.Show()
+        [Windows.Forms.Application]::DoEvents()
+        $missing = 'A', 'B', 'C' | ForEach-Object { "$file.$_" }
+        $said = [Collections.Generic.List[string]]::new()
+        $timer.Interval = 50
+        $timer.add_Tick({
+            foreach ($box in @($form.OwnedForms)) {
+                $parts = [Collections.Generic.Queue[object]]::new(@($box))
+                $words = while ($parts.Count) { $part = $parts.Dequeue(); $part.Text; foreach ($c in $part.Controls) { $parts.Enqueue($c) } }
+                $said.Add($words -join ' ')
+                $box.Close()
+            }
+        })
+        Invoke-UiMethod 'SetBusy' @($true)
+        foreach ($path in $missing[0], $missing[1], $missing[0].ToUpperInvariant(), $missing[2]) { Invoke-UiMethod 'OpenFolder' @($path) }
+        if ((Get-UiField $form 'result').Text -ne [RomRedux.L]::F('{0} klasör sırada: süren iş bitince teker teker ölçülecek.', @(3))) { throw "Queue text: $((Get-UiField $form 'result').Text)" }
+        $timer.Start()
+        $wait = [Diagnostics.Stopwatch]::StartNew()
+        while ($wait.ElapsedMilliseconds -lt 900) { [Windows.Forms.Application]::DoEvents(); [Threading.Thread]::Sleep(10) }
+        if ($said.Count) { throw 'A folder was answered during the run' }
+        Invoke-UiMethod 'SetBusy' @($false)
+        while ($wait.Elapsed.TotalSeconds -lt 20 -and (Get-UiField $form 'waiting').Enabled) { [Windows.Forms.Application]::DoEvents(); [Threading.Thread]::Sleep(10) }
+        if ($said.Count -ne 3) { throw "$($said.Count) of 3 waiting folders answered" }
+        foreach ($i in 0..2) { if (-not $said[$i].Contains($missing[$i])) { throw "Wrong order: $($said[$i])" } }
+    }
+    finally {
+        $timer.Dispose()
+        $form.Dispose()
+        foreach ($suffix in @('', '.protection.json', '.lock')) { [IO.File]::Delete($file + $suffix) }
+    }
+    'Folders sent during a run are answered one by one.'
+}
+Test-RomReduxFolderQueue

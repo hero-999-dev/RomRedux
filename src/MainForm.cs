@@ -224,7 +224,7 @@ public sealed partial class MainForm : Form
         focus(next).Focus();
         HandOver();
         if (memoryFile == null) ShellMenu.Refresh();
-        if (folderAsked is { } folder) next.OpenFolder(folder);
+        foreach (string folder in foldersAsked) next.OpenFolder(folder);
         // What was on its way to this window just now.
         foreach (string path in sizesAsked.ToArray())
             if (FolderSizes.Pending([path]).Length == 0) next.ShowProtectedSize(path);
@@ -1846,32 +1846,40 @@ public sealed partial class MainForm : Form
 
     /// <summary>The folder this program was started for.</summary>
     internal static string? Asked { get; set; }
-    string? folderAsked;
+    readonly Queue<string> foldersAsked = new();
+    bool answering;
     List<TargetResult>? measured;
     readonly System.Windows.Forms.Timer waiting = new() { Interval = 300 };
 
-    /// <summary>Takes the folder now, or as soon as the running work or an open question is done. The last one asked for counts.</summary>
+    /// <summary>Takes the folder now, or as soon as the running work or an open question is done. Several are answered one after another.</summary>
     void OpenFolder(string folder)
     {
-        folderAsked = folder;
-        if (busy) result.Text = L.F("{0} sırada: süren iş bitince ölçülecek.", folder);
+        if (!foldersAsked.Contains(folder, StringComparer.OrdinalIgnoreCase)) foldersAsked.Enqueue(folder);
+        if (busy) result.Text = foldersAsked.Count == 1 ? L.F("{0} sırada: süren iş bitince ölçülecek.", folder)
+            : L.F("{0} klasör sırada: süren iş bitince teker teker ölçülecek.", foldersAsked.Count);
         waiting.Start();
     }
 
     void TakeFolder()
     {
         // Disabled: a dialog of this window is open.
-        if (busy || looking || idle.Checking || !Tray.Enabled(Handle)) return;
-        waiting.Stop();
-        if (folderAsked is not { } folder) return;
-        folderAsked = null;
-        _ = AnswerFolder(folder);
+        if (answering || busy || looking || idle.Checking || !Tray.Enabled(Handle)) return;
+        if (!foldersAsked.TryDequeue(out string? folder)) waiting.Stop();
+        else _ = AnswerNext(folder);
+    }
+
+    async Task AnswerNext(string folder)
+    {
+        // The next folder waits for the answer to this one, also between its measurement and the question.
+        answering = true;
+        try { await AnswerFolder(folder); }
+        finally { answering = false; }
     }
 
     async Task AnswerFolder(string raw)
     {
         tabs.SelectedIndex = 0;
-        if (!memory.CanProcess) { ShowProtectionState(); Tell(memory.Warning); return; }
+        if (!memory.CanProcess) { foldersAsked.Clear(); ShowProtectionState(); Tell(memory.Warning); return; }
         string path;
         try { path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw)); }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return; }

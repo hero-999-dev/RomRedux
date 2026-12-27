@@ -387,6 +387,7 @@
  "{0} hedefte {1:N0} uygun dosya var. Toplam boyut {2}. Kazanç daha düşük olabilir.\n\n{3}\n\nYeniden sıkıştırılsın mı?": "Hay {1:N0} archivos aptos en {0} destinos con un tamaño total de {2}. El ahorro podría ser menor.\n\n{3}\n\n¿Recomprimir ahora?",
  "{0} işlem · ": "{0} operaciones · ",
  "{0} klasör Korunanlar'a alındı.": "{0} carpetas pasaron a Protegidos.",
+ "{0} klasör sırada: süren iş bitince teker teker ölçülecek.": "{0} carpetas están en espera: se medirán una por una cuando termine el trabajo en curso.",
  "{0} sırada: süren iş bitince ölçülecek.": "{0} está en espera: se medirá cuando termine el trabajo en curso.",
  "{0} yöntemiyle sıkıştırılsın mı?": "¿Comprimirla con {0}?",
  "{0} yöntemiyle yeniden sıkıştırılsın mı?": "¿Comprimirla de nuevo con {0}?",
