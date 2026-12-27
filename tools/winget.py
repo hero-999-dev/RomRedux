@@ -14,7 +14,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ID = "hero-999-dev.RomRedux"  # src/Winget.cs knows its copy by the same name
-SCHEMA = "1.10.0"
+SCHEMA = "1.28.0"
 HOME = "https://github.com/hero-999-dev/RomRedux"
 
 
