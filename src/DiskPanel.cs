@@ -7,7 +7,7 @@ public sealed class DiskPanel : Control
 {
     public int RowHeight => LogicalToDeviceUnits(30);
 
-    readonly List<(string Root, string Name, long Total, long Free)> rows = [];
+    readonly List<(string Root, string Name, long Total, long Free, string? Note)> rows = [];
     string[] preferred = [];
 
     internal void Prioritize(IEnumerable<string> paths)
@@ -36,6 +36,39 @@ public sealed class DiskPanel : Control
 
     float Dpi => DeviceDpi / 96f;
 
+    /// <summary>What stands in place of the bar when Windows cannot compress on a drive, or null when it can.</summary>
+    internal static string? Note(string format) => format == "NTFS" ? null : L.F("{0} biçiminde · sıkıştırılamaz", format);
+
+    /// <summary>Which drives a scan looked at, and why it left the others out.</summary>
+    internal static string ScanNote()
+    {
+        var drives = new List<(string Name, string Format, bool Fixed)>();
+        foreach (DriveInfo drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady)
+                    drives.Add((drive.Name.TrimEnd('\\'), drive.DriveFormat, drive.DriveType == DriveType.Fixed));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Pulled out meanwhile.
+            }
+        }
+        return ScanNote(drives);
+    }
+
+    /// <summary>The same rule as <see cref="Native.ScanRoots"/>: fixed NTFS drives are scanned.</summary>
+    internal static string ScanNote(IReadOnlyCollection<(string Name, string Format, bool Fixed)> drives)
+    {
+        string note = L.F("Taranan diskler: {0}.", string.Join(", ", drives.Where(d => d.Fixed && d.Format == "NTFS").Select(d => d.Name)));
+        string[] other = [.. drives.Where(d => d.Format != "NTFS").Select(d => $"{d.Name} ({d.Format})")];
+        if (other.Length > 0) note += " " + L.F("NTFS olmadığı için atlanan: {0}.", string.Join(", ", other));
+        string[] portable = [.. drives.Where(d => !d.Fixed && d.Format == "NTFS").Select(d => d.Name)];
+        if (portable.Length > 0) note += " " + L.F("Çıkarılabilir disk taranmaz, klasörünü elle ekle: {0}.", string.Join(", ", portable));
+        return note;
+    }
+
     public void Reload()
     {
         rows.Clear();
@@ -46,7 +79,7 @@ public sealed class DiskPanel : Control
             {
                 if (!drive.IsReady) continue;
                 string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "" : "  " + drive.VolumeLabel;
-                rows.Add((drive.Name, drive.Name.TrimEnd('\\') + label, drive.TotalSize, drive.AvailableFreeSpace));
+                rows.Add((drive.Name, drive.Name.TrimEnd('\\') + label, drive.TotalSize, drive.AvailableFreeSpace, Note(drive.DriveFormat)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -82,13 +115,16 @@ public sealed class DiskPanel : Control
 
         for (int i = 0; i < rows.Count; i++)
         {
-            var (_, name, total, free) = rows[i];
+            var (_, name, total, free, note) = rows[i];
             int y = i * rowHeight;
             TextRenderer.DrawText(g, name, bold, new Rectangle(0, y, nameWidth - gap, rowHeight), ForeColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
             var bar = new Rectangle(nameWidth, y + (int)(10 * s), Width - nameWidth - infoWidth - percentWidth - gap, rowHeight - (int)(20 * s));
-            if (bar.Width > 40)
+            if (note != null)
+                TextRenderer.DrawText(g, note, Font, new Rectangle(nameWidth, y, Width - nameWidth - infoWidth - gap, rowHeight), Theme.Warn,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            else if (bar.Width > 40)
             {
                 double used = total > 0 ? Math.Clamp(1.0 - (double)free / total, 0, 1) : 0;
                 Color fill = used >= 0.95 ? Color.FromArgb(0xD6, 0x45, 0x45)

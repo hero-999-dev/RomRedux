@@ -354,6 +354,74 @@ function Test-RomReduxGuide {
     $tabs.SelectedIndex = 0
 }
 
+# The tour: every step by the buttons and the keys, with its card inside the window and beside the part it is about.
+function Test-RomReduxTour {
+    $bits = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
+    $steps = @($asm.GetType('RomRedux.Tour').GetMethod('Steps', $bits).Invoke($null, @()))
+    $tabs.SelectedIndex = 4
+    [Windows.Forms.Application]::DoEvents()
+    $start = @(Get-UiLinks $form | Where-Object Text -eq ([RomRedux.L]::T('Turu başlat')))
+    if ($start.Count -ne 1 -or -not $start[0].Visible) { throw "$language $Theme - no button for the tour" }
+    $start[0].PerformClick()
+    [Windows.Forms.Application]::DoEvents()
+    $view = Get-UiField $form 'tour'
+    if (-not $view -or -not $view.Visible) { throw "$language $Theme - the tour did not open" }
+    $card = Get-UiField $view 'card'
+    $press = { param($key) $m = [Windows.Forms.Message]::new(); $null = $view.GetType().GetMethod('ProcessCmdKey', $bits).Invoke($view, @($m, [Windows.Forms.Keys]$key)); [Windows.Forms.Application]::DoEvents() }
+    $button = { param($name) (Get-UiField $view $name).PerformClick(); [Windows.Forms.Application]::DoEvents() }
+    $check = {
+        param([int]$i)
+        $where = "$language $Theme - tour step $($i + 1)"
+        if ((Get-UiField $view 'step') -ne $i -or $tabs.SelectedIndex -ne $steps[$i].Tab) { throw "$where - at $(Get-UiField $view 'step') on tab $($tabs.SelectedIndex)" }
+        if ((Get-UiField $view 'title').Text -cne $steps[$i].Title -or (Get-UiField $view 'text').Text -cne $steps[$i].Text) { throw "$where - wrong text" }
+        if (-not $view.ClientRectangle.Contains($card.Bounds)) { throw "$where - card outside: $($card.Bounds) in $($view.ClientSize)" }
+        foreach ($name in 'title', 'text', 'skip', 'back', 'next') {
+            $part = Get-UiField $view $name
+            if ($part.Visible -and -not $card.RectangleToScreen($card.ClientRectangle).Contains($part.Parent.RectangleToScreen($part.Bounds))) { throw "$where - $name is cut off" }
+        }
+        if ((Get-UiField $view 'back').Visible -ne ($i -gt 0) -or (Get-UiField $view 'skip').Visible -ne ($i -lt $steps.Count - 1)) { throw "$where - wrong buttons" }
+        $spot = Get-UiField $view 'to'
+        if (($i -gt 0) -eq $spot.IsEmpty) { throw "$where - nothing is shown: $spot" }
+        # A small part is never covered by its own explanation.
+        if ($spot.Height -gt 0 -and $spot.Height -lt $view.Height / 3 -and $spot.IntersectsWith([Drawing.RectangleF]$card.Bounds)) { throw "$where - the card covers it" }
+    }
+    & $check 0
+    for ($i = 1; $i -lt $steps.Count; $i++) { & $button 'next'; & $check $i }
+    & $press 'Right'; & $check ($steps.Count - 1)
+    & $button 'back'; & $check ($steps.Count - 2)
+    & $press 'Left'; & $check ($steps.Count - 3)
+    & $press 'Right'; & $check ($steps.Count - 2)
+    & $button 'next'
+    & $button 'next'
+    if ((Get-UiField $form 'tour') -or -not $view.IsDisposed -or $tabs.SelectedIndex -ne 4) { throw "$language $Theme - the tour did not end where it began" }
+    foreach ($end in 'skip', 'Escape') {
+        Invoke-UiMethod 'StartTour' @(,$null)
+        $view = Get-UiField $form 'tour'
+        if ($end -eq 'skip') { & $button 'skip' } else { & $press $end }
+        if ((Get-UiField $form 'tour') -or $tabs.SelectedIndex -ne 4) { throw "$language $Theme - $end did not close the tour" }
+    }
+    $tabs.SelectedIndex = 0
+}
+
+# What the drives and a result say about themselves.
+function Test-RomReduxNotes {
+    $bits = [Reflection.BindingFlags]'Static,Public,NonPublic'
+    $panel = $asm.GetType('RomRedux.DiskPanel')
+    if ($null -ne $panel.GetMethod('Note', $bits).Invoke($null, @('NTFS')) -or $panel.GetMethod('Note', $bits).Invoke($null, @('exFAT')) -notlike '*exFAT*') { throw "$language - drive note" }
+    $drive = [ValueTuple[string, string, bool]]
+    $scan = $panel.GetMethods($bits) | Where-Object { $_.Name -eq 'ScanNote' -and $_.GetParameters().Count -eq 1 }
+    $say = { param($drives) $scan.Invoke($null, @(,[ValueTuple[string, string, bool][]]$drives)) }
+    $all = & $say @($drive::new('C:', 'NTFS', $true), $drive::new('D:', 'exFAT', $true), $drive::new('E:', 'NTFS', $false))
+    $want = ([RomRedux.L]::T('Taranan diskler: {0}.') -f 'C:') + ' ' + ([RomRedux.L]::T('NTFS olmadığı için atlanan: {0}.') -f 'D: (exFAT)') + ' ' + ([RomRedux.L]::T('Çıkarılabilir disk taranmaz, klasörünü elle ekle: {0}.') -f 'E:')
+    if ($all -cne $want) { throw "$language - scan note: $all" }
+    if ((& $say @($drive::new('C:', 'NTFS', $true), $drive::new('D:', 'NTFS', $true))) -cne ([RomRedux.L]::T('Taranan diskler: {0}.') -f 'C:, D:')) { throw "$language - two NTFS drives" }
+    $hollow = $asm.GetType('RomRedux.SelectionPreview').GetMethod('HollowNote', $bits)
+    $result = { param([long]$before, [long]$after) $r = [RomRedux.TargetResult]::new(); $r.Path = 'D:\Example'; $r.DiskBefore = $before; $r.DiskAfter = $after; $r }
+    $note = { param($r) $hollow.Invoke($null, @(,[RomRedux.TargetResult[]]@($r))) }
+    if ((& $note (& $result 300MB 2MB)) -notlike "*$([RomRedux.Fmt]::Bytes(300MB))*$([RomRedux.Fmt]::Bytes(2MB))*") { throw "$language - a very large saving is not explained" }
+    if ((& $note (& $result 300MB 150MB)) -or (& $note (& $result 20MB 1MB))) { throw "$language - an ordinary saving is explained" }
+}
+
 # A question: the application's own font and buttons, inside the screen, and Esc answers no.
 function Test-RomReduxMessage([string]$text, [string]$shot, [switch]$Compress) {
     $seen = @{}
@@ -790,6 +858,8 @@ foreach ($item in [RomRedux.L]::Languages) {
         Test-RomReduxProgress
         Test-RomReduxNotices
         Test-RomReduxGuide
+        Test-RomReduxTour
+        Test-RomReduxNotes
         Test-RomReduxMessage ([RomRedux.L]::T('Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır.')) '13-question.png'
         Test-RomReduxMessage -Compress '' '15-compress.png'
         Test-RomReduxChoice

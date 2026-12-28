@@ -60,6 +60,13 @@ sealed class SelectionPreview
     readonly HashSet<string> missing = new(Paths);
     public int Missing => missing.Count;
     public bool IsMissing(string path) => missing.Contains(path);
+    /// <summary>Why a target shrank to almost nothing. Such a figure looks like a fault in the measuring, and is none.</summary>
+    internal static string? HollowNote(IEnumerable<TargetResult> results) =>
+        results.Where(r => r.DiskBefore >= 50L << 20 && r.DiskAfter * 20 <= r.DiskBefore).MaxBy(r => r.DiskBefore) is { } most
+            ? L.F("{0}: {1} → {2} doğru. İçindeki verinin neredeyse tamamı boşluk ya da tekrardı; dosyalar eksiksiz duruyor.",
+                Path.GetFileName(most.Path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : most.Path, Fmt.Bytes(most.DiskBefore), Fmt.Bytes(most.DiskAfter))
+            : null;
+
     public static string NotFound => L.T("Bulunamadı");
     public string? MissingNote => missing.Count == 0 ? null : L.F("Listedeki {0:N0} hedef bulunamadı, sayılara katılmıyor.", missing.Count);
 

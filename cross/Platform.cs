@@ -57,7 +57,7 @@ static class Platform
     ];
 
     public static string ScanIntro =>
-        L.T("Tarama sabit sürücülerdeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez.");
+        L.T("Tarama NTFS disklerindeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez.");
 
     public static string AdminNote => L.T("Yönetici değil: Program Files gibi korumalı klasörlerde bazı dosyalar atlanabilir.");
 

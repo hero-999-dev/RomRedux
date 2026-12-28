@@ -50,6 +50,8 @@ public sealed partial class MainForm : Form
     readonly Label selectedCount = new(), totalSize = new(), diskSize = new(), estimatedGain = new();
     readonly Label diskShare = Line();
     Button adminStrip = null!;
+    TourView? tour;
+    Button scanButton = null!, guideButton = null!;
     Control welcome = null!, toolbar = null!, selectionBar = null!;
     Button measure = null!, compress = null!, decompress = null!, remove = null!, removeMissing = null!;
     readonly TextBox result = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = SystemColors.Window };
@@ -435,9 +437,10 @@ public sealed partial class MainForm : Form
         Chosen(theme, ChangeTheme);
         Put(L.T("Dil:"), language, true);
         Put(L.T("Tema:"), theme, false);
-        Button guide = Btn(Guide.Title, ShowGuide, idleOnly: false);
+        Button guide = guideButton = Btn(Guide.Title, ShowGuide, idleOnly: false);
         guide.Margin = guide.Margin with { Left = 14 };
         bar.Controls.Add(guide);
+        bar.Controls.Add(Btn(Tour.Start, () => StartTour(), idleOnly: false));
         return bar;
     }
 
@@ -592,7 +595,7 @@ public sealed partial class MainForm : Form
     // The empty list has its own drop area. Keep the first decision independent of the compression method.
     Control BuildWelcome()
     {
-        var center = Grid(new RowStyle(SizeType.Percent, 50), Auto, Auto, Auto, Auto, Auto, new RowStyle(SizeType.Percent, 50));
+        var center = Grid(new RowStyle(SizeType.Percent, 50), Auto, Auto, Auto, Auto, Auto, Auto, new RowStyle(SizeType.Percent, 50));
         center.AutoScroll = true;
         center.BackColor = Theme.Soft;
         center.Paint += (_, e) =>
@@ -618,23 +621,37 @@ public sealed partial class MainForm : Form
         }, 0, 2);
         center.Controls.Add(new Words
         {
-            Text = L.T("Klasör veya dosyaları buraya sürükle ya da aşağıdan seç."),
+            Text = L.T("Başlamak için birini seç. Klasör ve dosyaları buraya sürükleyebilirsin de."),
             Anchor = AnchorStyles.None, ForeColor = Theme.Muted,
         }, 0, 3);
-        var add = Bar();
-        add.Dock = DockStyle.None;
-        add.Anchor = AnchorStyles.None;
-        add.Margin = new Padding(0, 16, 0, 10);
-        add.Controls.Add(Btn(L.T("Klasör ekle"), AddFolder, primary: true));
-        add.Controls.Add(Btn(L.T("Dosya ekle"), AddFile));
-        add.Controls.Add(BuildAdminStrip());
-        foreach (Control button in add.Controls) button.Anchor = AnchorStyles.None;
-        center.Controls.Add(add, 0, 4);
+        // Each way to begin says beside it when it is the right one.
+        var ways = Building(new TableLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 3,
+            Anchor = AnchorStyles.None, Margin = new Padding(0, 16, 0, 8),
+        });
+        ways.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        ways.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        void Way(int row, Button button, string when)
+        {
+            button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            button.Margin = new Padding(0, 4, 12, 4);
+            ways.Controls.Add(button, 0, row);
+            ways.Controls.Add(new Words { Text = when, MaximumSize = new Size(440, 0), Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 0, 4) }, 1, row);
+        }
+        Way(0, Btn(L.T("Bilgisayarı tara"), () => { tabs.SelectedIndex = 1; _ = RunScanAsync(); }, primary: true),
+            L.T("Nereden başlayacağını bilmiyorsan bunu seç. Büyük klasörleri bulur ve ne kadar yer açacaklarını yazar."));
+        Way(1, Btn(L.T("Klasör ekle"), AddFolder), L.T("Sıkıştıracağın klasörü biliyorsan, örneğin bir oyun ya da program."));
+        Way(2, Btn(L.T("Dosya ekle"), AddFile), L.T("Yalnızca birkaç büyük dosya için."));
+        center.Controls.Add(ways, 0, 4);
         center.Controls.Add(new Words
         {
-            Text = L.T("RomRedux önce tahmini kazancı gösterir. Sıkıştırmayı sen başlatırsın."),
-            Anchor = AnchorStyles.None, ForeColor = Theme.Muted,
+            Text = L.F("Ardından kazancı görür, yöntem seçer ve “{0}” düğmesine basarsın. O ana kadar hiçbir dosya değişmez.", L.T("Sıkıştır")),
+            Anchor = AnchorStyles.None, ForeColor = Theme.Muted, Margin = new Padding(0, 4, 0, 12),
         }, 0, 5);
+        Button admin = BuildAdminStrip();
+        admin.Anchor = AnchorStyles.None;
+        center.Controls.Add(admin, 0, 6);
         return center;
     }
 
@@ -878,12 +895,12 @@ public sealed partial class MainForm : Form
         TableLayoutPanel page = Grid(Auto, Auto, Auto, Fill, Auto, Auto);
         page.Controls.Add(new Words
         {
-            Text = L.T("Tarama sabit sürücülerdeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez."),
+            Text = L.T("Tarama NTFS disklerindeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez."),
             Margin = new Padding(0, 0, 0, 6),
         }, 0, 0);
 
         FlowLayoutPanel bar = Bar();
-        Button scan = Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync());
+        Button scan = scanButton = Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync());
         scan.Font = new Font(Font, FontStyle.Bold);
         bar.Controls.Add(scan);
         bar.Controls.Add(stopScan);
@@ -1828,9 +1845,37 @@ public sealed partial class MainForm : Form
         {
             memory.GuideShown = true;
             SaveProfile();
-            ShowGuide();
+            StartTour(AskShellMenu);
+            return;
         }
         AskShellMenu();
+    }
+
+    void StartTour(Action? after = null)
+    {
+        if (IsDisposed || tour != null) return;
+        int page = after == null ? tabs.SelectedIndex : 0;
+        Control root = tabs.Parent!;
+        tour = new TourView(root, Font, step => tabs.SelectedIndex = step.Tab, spot => spot switch
+        {
+            Tour.Spot.Disks => disks.Parent,
+            Tour.Spot.Scan => scanButton,
+            Tour.Spot.Work => targets.Parent,
+            Tour.Spot.History or Tour.Spot.Protected => tabs,
+            Tour.Spot.Guide => guideButton.Parent,
+            _ => null,
+        }, () =>
+        {
+            tour?.Dispose();
+            tour = null;
+            tabs.SelectedIndex = page;
+            tabs.Focus();
+            // After the click is over: a question opened inside it would hold the pressed button.
+            if (after != null) BeginInvoke(after);
+        }) { Bounds = ClientRectangle, Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+        Controls.Add(tour);
+        tour.BringToFront();
+        ActiveControl = tour;
     }
 
     /// <summary>One question in the life of a copy; after that the switch in Settings is the place for it.</summary>
@@ -1863,7 +1908,7 @@ public sealed partial class MainForm : Form
     void TakeFolder()
     {
         // Disabled: a dialog of this window is open.
-        if (answering || busy || looking || idle.Checking || !Tray.Enabled(Handle)) return;
+        if (answering || busy || looking || tour != null || idle.Checking || !Tray.Enabled(Handle)) return;
         if (!foldersAsked.TryDequeue(out string? folder)) waiting.Stop();
         else _ = AnswerNext(folder);
     }
@@ -2192,6 +2237,7 @@ public sealed partial class MainForm : Form
             ? L.F("Diskte: {0} → {1} · kazanç {2} ({3})", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
             : L.F("Diskte: {0} → {1} · {2} geri doldu", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before)));
         text.AppendLine(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed));
+        if (compress && SelectionPreview.HollowNote(results) is { } hollow) text.AppendLine(hollow);
         foreach (var (drive, free, now) in report.Free)
             text.AppendLine(L.F("Boş alan ({0}): {1} → {2}", drive.TrimEnd('\\'), Fmt.Bytes(free), Fmt.Bytes(now)));
         if (compress && skipped > 0)
@@ -2248,7 +2294,7 @@ public sealed partial class MainForm : Form
         }
         scanning = false;
         SetBusy(false);
-        scanStatus.Text = found == null ? problem : L.F("Tarama bitti · {0:N0} dosyaya bakıldı.", eng.ScannedFiles);
+        scanStatus.Text = found == null ? problem : L.F("Tarama bitti · {0:N0} dosyaya bakıldı.", eng.ScannedFiles) + " " + DiskPanel.ScanNote();
         progressText.Text = found == null ? L.T("Durdu") : L.T("Hazır");
         engine = null;
         cts.Dispose();

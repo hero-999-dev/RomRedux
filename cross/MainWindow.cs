@@ -55,6 +55,9 @@ sealed partial class MainWindow : Window
     string recentCheck = "";
     readonly TextBlock selectedCount = new(), totalSize = new(), diskSize = new(), estimatedGain = new();
     readonly TextBlock diskShare = new() { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 2) };
+    readonly Panel layers = new();
+    TourView? tour;
+    Button scanButton = null!, guideButton = null!;
     Control welcome = null!, toolbar = null!, selectionBar = null!;
     Button measure = null!, compress = null!, decompress = null!, remove = null!, removeMissing = null!;
     readonly TextBox result = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 124 };
@@ -130,7 +133,9 @@ sealed partial class MainWindow : Window
         var root = Grid("Auto,Auto,Auto,Auto,*", diskStrip, BuildProtectionStrip(), BuildUpdateStrip(),
             BuildIdleStrip(), tabs);
         root.Margin = new Thickness(10);
-        Content = FitScreen(root);
+        // The tour lies over the whole window.
+        Content = layers;
+        layers.Children.Add(FitScreen(root));
 
         foreach (string path in memory.Targets) NewRow(path);
         if (from != null) (suggestSort, suggestDescending) = (from.suggestSort, from.suggestDescending);
@@ -440,9 +445,10 @@ sealed partial class MainWindow : Window
         Chosen(theme, ChangeTheme);
         Put(L.T("Dil:"), language);
         Put(L.T("Tema:"), theme);
-        Button guide = StyledButton(Guide.Title, () => _ = GuideDialog().ShowDialog(this));
+        Button guide = guideButton = StyledButton(Guide.Title, () => _ = GuideDialog().ShowDialog(this));
         guide.Margin = new Thickness(8, 0, 6, 6);
         bar.Children.Add(guide);
+        bar.Children.Add(StyledButton(Tour.Start, StartTour));
         return bar;
     }
 
@@ -591,17 +597,31 @@ sealed partial class MainWindow : Window
         using Stream stream = typeof(MainWindow).Assembly.GetManifestResourceStream("RomRedux.png")!;
         var cube = new Avalonia.Media.Imaging.Bitmap(stream);
         Closed += (_, _) => cube.Dispose();
-        var add = new StackPanel
+        // Each way to begin says beside it when it is the right one.
+        var ways = new Grid
         {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 16, 0, 8), Spacing = 3,
-            Children =
-            {
-                Btn(L.T("Klasör ekle"), () => _ = AddFolder(), primary: true),
-                Btn(L.T("Dosya ekle"), () => _ = AddFile()),
-                BuildAdminStrip(),
-            },
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
+            HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 640, Margin = new Thickness(0, 16, 0, 8),
         };
+        void Way(int row, Button button, string when)
+        {
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.Margin = new Thickness(0, 4, 12, 4);
+            var text = new SelectableTextBlock { Text = when, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
+            Avalonia.Controls.Grid.SetRow(button, row);
+            Avalonia.Controls.Grid.SetRow(text, row);
+            Avalonia.Controls.Grid.SetColumn(text, 1);
+            ways.Children.Add(button);
+            ways.Children.Add(text);
+        }
+        Way(0, Btn(L.T("Bilgisayarı tara"), () => { tabs.SelectedIndex = 1; _ = RunScanAsync(); }, primary: true),
+            L.T("Nereden başlayacağını bilmiyorsan bunu seç. Büyük klasörleri bulur ve ne kadar yer açacaklarını yazar."));
+        Way(1, Btn(L.T("Klasör ekle"), () => _ = AddFolder()), L.T("Sıkıştıracağın klasörü biliyorsan, örneğin bir oyun ya da program."));
+        Way(2, Btn(L.T("Dosya ekle"), () => _ = AddFile()), L.T("Yalnızca birkaç büyük dosya için."));
+        Button admin = BuildAdminStrip();
+        admin.HorizontalAlignment = HorizontalAlignment.Center;
+        admin.Margin = new Thickness(0, 12, 0, 0);
         var intro = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
@@ -616,15 +636,16 @@ sealed partial class MainWindow : Window
                 },
                 new SelectableTextBlock
                 {
-                    Text = L.T("Klasör veya dosyaları buraya sürükle ya da aşağıdan seç."),
+                    Text = L.T("Başlamak için birini seç. Klasör ve dosyaları buraya sürükleyebilirsin de."),
                     TextAlignment = TextAlignment.Center, Foreground = Gray, TextWrapping = TextWrapping.Wrap,
                 },
-                add,
+                ways,
                 new SelectableTextBlock
                 {
-                    Text = L.T("RomRedux önce tahmini kazancı gösterir. Sıkıştırmayı sen başlatırsın."),
+                    Text = L.F("Ardından kazancı görür, yöntem seçer ve “{0}” düğmesine basarsın. O ana kadar hiçbir dosya değişmez.", L.T("Sıkıştır")),
                     TextAlignment = TextAlignment.Center, Foreground = Gray, TextWrapping = TextWrapping.Wrap,
                 },
+                admin,
             },
         };
         return new ScrollViewer
@@ -869,7 +890,7 @@ sealed partial class MainWindow : Window
         var scan = new StackPanel { Orientation = Orientation.Horizontal };
         var pick = new WrapPanel { Orientation = Orientation.Horizontal };
         var bar = new StackPanel { Children = { scan, pick } };
-        scan.Children.Add(Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
+        scan.Children.Add(scanButton = Btn(L.T("Bilgisayarı tara"), () => _ = RunScanAsync(), bold: true));
         scan.Children.Add(stopScan);
         pick.Children.Add(Btn(L.T("Tüm önerilenleri seç"), () => _ = CheckAdvised()));
         pick.Children.Add(Btn(L.T("Seçimi temizle"), UncheckSuggestions));
@@ -1589,13 +1610,36 @@ sealed partial class MainWindow : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return 0; }
     }
 
-    /// <summary>The guide by itself, once: at the first start of a new copy, or of the first version that has it.</summary>
+    /// <summary>The tour by itself, once: at the first start of a new copy, or of the first version that has it.</summary>
     void ShowFirstGuide()
     {
         if (!IsVisible || memory.GuideShown || !memory.CanProcess) return;
         memory.GuideShown = true;
         SaveProfile();
-        _ = GuideDialog().ShowDialog(this);
+        tabs.SelectedIndex = 0;
+        StartTour();
+    }
+
+    void StartTour()
+    {
+        if (tour != null) return;
+        int page = tabs.SelectedIndex;
+        tour = new TourView(step => tabs.SelectedIndex = step.Tab, spot => spot switch
+        {
+            Tour.Spot.Disks => disks.FindAncestorOfType<ScrollViewer>(),
+            Tour.Spot.Scan => scanButton,
+            Tour.Spot.Work => welcome.IsVisible ? welcome : targets,
+            Tour.Spot.History or Tour.Spot.Protected => tabs,
+            Tour.Spot.Guide => guideButton.Parent as Control,
+            _ => null,
+        }, () =>
+        {
+            layers.Children.Remove(tour!);
+            tour = null;
+            tabs.SelectedIndex = page;
+            tabs.Focus();
+        });
+        layers.Children.Add(tour);
     }
 
     Window GuideDialog()
@@ -1860,6 +1904,7 @@ sealed partial class MainWindow : Window
             ? L.F("Diskte: {0}{1} → {2} · kazanç {3} ({4})", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
             : L.F("Diskte: {0}{1} → {2} · {3} geri doldu", Approx, Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before)));
         text.AppendLine(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed));
+        if (compress && SelectionPreview.HollowNote(results) is { } hollow) text.AppendLine(hollow);
         foreach (var (drive, free, now) in report.Free)
             text.AppendLine(L.F("Boş alan ({0}): {1} → {2}", DriveName(drive), Fmt.Bytes(free), Fmt.Bytes(now)));
         if (Platform.FreeNote is { } note) text.AppendLine(note);

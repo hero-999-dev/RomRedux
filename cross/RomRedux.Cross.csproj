@@ -52,6 +52,7 @@
     <Compile Include="..\src\Update.cs" Link="Shared\Update.cs" />
     <Compile Include="..\src\UpdateReceipt.cs" Link="Shared\UpdateReceipt.cs" />
     <Compile Include="..\src\Lang.cs" Link="Shared\Lang.cs" />
+    <Compile Include="..\src\Tour.cs" Link="Shared\Tour.cs" />
     <Compile Include="..\src\Guide.cs" Link="Shared\Guide.cs" />
     <Compile Include="..\src\FileKinds.cs" Link="Shared\FileKinds.cs" />
     <Compile Include="..\src\Uninstall.cs" Link="Shared\Uninstall.cs" />

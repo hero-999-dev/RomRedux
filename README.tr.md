@@ -130,7 +130,7 @@ Bilinmesi gerekenler:
 - Uygulama her açılışta kendi exe'sine ve dll'lerine bir kez, sessizce LZX uygular (zip'ten çıkan dosya
   düz gelir, sıkıştırma arşivde taşınmaz). Sürümdeki exe böylece 107 MB'tan diskte 42 MB'a iner.
   NTFS değilse ya da Windows izin vermezse olduğu gibi kalır, uygulama aynı çalışır.
-- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. İlk açılışta rehber kendiliğinden gelir.
+- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. İlk açılışta kısa bir tur kendiliğinden gelir.
 - Kaldırmak için `Ayarlar`daki `RomRedux’u kaldır` düğmesini kullan; Windows'ta exe'nin yanındaki
   `Uninstall RomRedux.cmd`, Linux'ta `./uninstall.sh` aynı işi yapar. Önce sorar; sonra programı, ayarları, geçmişi,
   raporları, otomatik tekrarı, arka plan başlatmasını ve kısayolları siler. Klasördeki kendi dosyalarına dokunmaz.
@@ -352,7 +352,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 
 ## Bilinmesi gerekenler
 
-- Yalnızca NTFS sürücülerde çalışır; ağ yolları kabul edilmez.
+- Yalnızca NTFS sürücülerde çalışır (başka biçimdeki sürücü bunu pencerenin üstünde yazar); ağ yolları kabul edilmez.
 - Windows’ta salt okunur aramalar özgün baytları [WOF üzerinden alır](https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation).
   Yerel NTFS testinde dosyayı yazma yetkisiyle açmak, içeriği ve değişiklik zamanı aynı kalsa bile
   sıkıştırmayı kaldırabildi. Arama araçları kendi indekslerini ve önbelleklerini de yazabilir.
@@ -381,7 +381,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - `Duraklat` işi, ölçümü de, elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
 - Windows’ta `Ayarlar` Windows’un ne kadarını silinebilir gösterdiğini yazar. `Windows’ta temizle` Windows’un temizleme sayfasını açar;
   neyin silineceğini orada sen seçersin. Bu değere ve listeye İndirilenler klasörün de girer. RomRedux bu dosyaların hiçbirini silmez.
-- `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır.
+- `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır. Yanındaki `Turu başlat` ana bölümleri adım adım yeniden gösterir.
 - `Ayarlar`daki `Tema:` Sistem, Açık ya da Koyu, `Dil:` sekiz dilden birini seçer. İkisi de hemen uygulanır; uygulama yeniden başlamaz.
 - Seçilen klasörlerin diskleri üstte görünür. Diğer diskler için listeyi kaydır. Kısaltılmış klasör
   yollarını ve durum açıklamalarını tam okumak için imleci satırın üzerinde beklet.

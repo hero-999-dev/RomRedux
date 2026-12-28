@@ -130,7 +130,7 @@ Good to know:
 - On every launch the app quietly applies LZX to its own exe and dlls, once (a file unpacked from a zip
   arrives uncompressed; compression does not travel in an archive). The release exe goes from 107 MB to 42 MB
   on disk this way. On a non-NTFS drive, or if Windows refuses, it stays as it is and the app works the same.
-- The app needs no installation; it runs wherever you put the folder. The guide opens by itself on the first launch.
+- The app needs no installation; it runs wherever you put the folder. A short tour opens by itself on the first launch.
 - To remove it, use `Remove RomRedux` in `Settings`, or `Uninstall RomRedux.cmd` beside the exe on Windows and
   `./uninstall.sh` on Linux. It asks first, then deletes the program, settings, history, reports, automatic repeat,
   background start and shortcuts. Your own files in the folder are left alone. Compressed files stay compressed and open
@@ -352,7 +352,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 
 ## Good to know
 
-- Works only on NTFS drives; network paths are not accepted.
+- Works only on NTFS drives (a drive in another format says so at the top of the window); network paths are not accepted.
 - A read-only search gets the original bytes [through WOF](https://learn.microsoft.com/en-us/windows/win32/api/wofapi/nf-wofapi-wofsetfiledatalocation).
   In our NTFS tests, opening a file with write access could remove its compression even with unchanged
   content and modification time. A search tool may also store its own index or cache. Drive totals
@@ -380,7 +380,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
 - On Windows, `Settings` shows how much Windows lists as removable. `Clean up in Windows` opens the cleanup page of Windows,
   where you choose what is deleted. Your Downloads folder is part of that amount and of the list. RomRedux deletes none of these files.
-- `Guide` in `Settings` explains the whole app, topic by topic.
+- `Guide` in `Settings` explains the whole app, topic by topic. `Start tour` beside it shows the main parts again, step by step.
 - In `Settings`, `Theme:` picks System, Light or Dark, `Language:` one of eight languages. Both apply at once; the app does not restart.
 - Selected drives appear first. Scroll the drive list for the others. Hover over a shortened
   path or status to see its full text.

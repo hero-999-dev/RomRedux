@@ -224,10 +224,12 @@ try
         empty.UpdateLayout();
         var first = empty.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
         if (first.Any(c => c is Table or ProgressBar or TextBox) || first.OfType<ComboBox>().Any() ||
+            !first.OfType<Button>().Any(b => Equals(b.Content, L.T("Bilgisayarı tara")) && b.IsEnabled) ||
             !first.OfType<Button>().Any(b => Equals(b.Content, L.T("Klasör ekle")) && b.IsEnabled) ||
             !first.OfType<Button>().Any(b => Equals(b.Content, L.T("Dosya ekle")) && b.IsEnabled) ||
             first.OfType<Button>().Any(b => Equals(b.Content, L.T("Ölç")) || Equals(b.Content, L.T("Sıkıştır"))))
             throw new InvalidOperationException($"{language}: wrong first-use actions");
+        TourChecks.Run(empty, language);
         empty.Close();
         var window = new MainWindow(Path.Combine(folder, "memory.json"));
         T Field<T>(string name) => (T)typeof(MainWindow).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
