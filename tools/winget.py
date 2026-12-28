@@ -46,7 +46,7 @@ PublisherSupportUrl: {HOME}/issues
 PackageName: RomRedux
 PackageUrl: {HOME}
 License: MIT
-LicenseUrl: {HOME}/blob/main/LICENSE
+LicenseUrl: {HOME}/blob/v{version}/LICENSE
 ShortDescription: Frees disk space by compressing games and programs in place; they keep working as before.
 Description: >-
   RomRedux uses the compression built into Windows (WOF) to shrink games, programs and other folders where they are.
