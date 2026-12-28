@@ -174,6 +174,14 @@ public sealed partial class Memory
     public string Theme { get; set; } = "";
     /// <summary>In-window, metadata-only checks. Never enables the independent weekly task.</summary>
     public bool SuggestWhenIdle { get; set; } = true;
+    /// <summary>The background copy notices changes in compressed folders (Windows). Off until the user asks for it.</summary>
+    public bool WatchFolders { get; set; }
+    /// <summary>One of the two looks at folders by itself. Both only ever suggest.</summary>
+    internal bool Suggests => SuggestWhenIdle || WatchFolders;
+    /// <summary>Drives the user ticked or unticked for the scan, by root; the others follow <see cref="Scans"/>.</summary>
+    public Dictionary<string, bool> ScanDisks { get; set => field = value ?? []; } = [];
+    /// <summary>Whether a scan looks at this drive. Without a word from the user a fixed one is scanned and a removable one is not.</summary>
+    internal bool Scans(string root, bool isFixed) => ScanDisks.TryGetValue(root, out bool on) ? on : isFixed;
     /// <summary>Closing the window leaves the copy beside the clock running.</summary>
     public bool StayOpen { get; set; }
     /// <summary>The guide opened by itself once, at the first start.</summary>

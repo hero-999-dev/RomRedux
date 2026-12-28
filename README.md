@@ -244,8 +244,10 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   column shows when each row was last compressed. On Windows, drag the dividers between
   headers to resize columns. The right edge stays fixed in both the Compress and Suggestions
   tables. Changing the window width fits the columns to the available space again.
-- **Suggestions tab:** `Scan computer` looks at big folders on fixed NTFS drives and lists the ones worth
-  compressing with an estimated saving. Sampling gives more weight to larger files and leaves files unchanged.
+- **Suggestions tab:** `Scan computer` looks at big folders and lists the ones worth
+  compressing with an estimated saving. On Windows, tick the drives to scan at the top of the window; the choice is
+  remembered. Fixed NTFS drives start ticked, removable ones do not. A drive that is not NTFS cannot be ticked and says why.
+  After the scan the page names the drives it looked at, with the number of suggestions on each. Sampling gives more weight to larger files and leaves files unchanged.
   Folders qualify if any available method is estimated to save at least 200 MiB. A method with
   no expected savings will not be selected by **Select all recommended**.
   The `Suggestion` column gives the verdict first; it looks at how much of the folder changed in the last
@@ -312,6 +314,11 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   Choose **Review**, check the folders you want and confirm with **Recompress**.
   Newly added files in those folders may also qualify. The amount recovered can differ from
   the measured drop. **Remind me later** pauses suggestions for six hours in this session.
+- **Settings → Watch folders** (Windows) is off by default. Windows then tells RomRedux when a folder you compressed
+  changes, for example after a game update. Once the folder has been quiet for ten minutes and the computer idle for
+  five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
+  **Start in the background**. It never compresses by itself and does not watch removable drives. In a local
+  measurement the background copy used about 4 MB of private memory while watching 20 folders.
 - Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.
   **Settings** holds the automatic repeat: off (the default), once a week on Sunday at noon, or
@@ -431,7 +438,8 @@ RomRedux
 │  ├─ Store.cs             history, report verification, number formats
 │  ├─ Profile.cs           profile locking, saving and protection copy
 │  ├─ Protection.cs        path and file system identities
-│  ├─ DiskPanel.cs         disk bars
+│  ├─ DiskPanel.cs         disk bars and the choice of drives to scan
+│  ├─ FolderWatch.cs       notices changes in compressed folders (Windows)
 │  ├─ Update.cs            update from GitHub (shared by Windows, Mac and Linux)
 │  ├─ Lang.cs              the window's language: lang\xx.json tables (shared)
 │  ├─ SpaceReview.cs       compare protected measurements with recent history (shared)
@@ -469,6 +477,7 @@ folder of the first computer that opens it:
 | `History` | One row for every target of every run: time, operation, path, method, before and after (bytes), file counts, duration, whether it was cut short, and the run's name (`Run`). |
 | `History[].LogicalBytes`, `PackedFiles`, `Scope` | Optional totals and a fingerprint of the target and exclusions for comparison. No per-file list is stored for this feature. |
 | `ScanDate`, `Suggestions` | The date of the last scan and the candidates it found. |
+| `ScanDisks`, `WatchFolders` | The drives chosen for the scan and whether compressed folders are watched. |
 | `SuggestWhenIdle`, `Measurements.Idle` | Idle preference and aggregate baselines for old records. No child names or contents are stored here. |
 | `Language` | The window's language (`tr`, `en`, …); empty follows the system. |
 

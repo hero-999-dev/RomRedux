@@ -26,6 +26,25 @@ public sealed partial class MainForm
         return idleOption;
     }
 
+    readonly CheckBox watchOption = new ThemedCheck { AutoSize = true };
+
+    CheckBox BuildWatchOption()
+    {
+        watchOption.Text = FolderWatch.Option;
+        watchOption.Checked = memory.WatchFolders;
+        watchOption.CheckedChanged += (_, _) =>
+        {
+            bool on = watchOption.Checked;
+            if (on == memory.WatchFolders) return;
+            if (Locked || !memory.CanProcess) { watchOption.Checked = memory.WatchFolders; return; }
+            memory.WatchFolders = on;
+            if (!SaveProfile()) { watchOption.Checked = memory.WatchFolders = !on; return; }
+            // Only the background copy watches, so there has to be one.
+            if (on && !background.Checked) background.Checked = true;
+        };
+        return watchOption;
+    }
+
     Control BuildIdleStrip()
     {
         idleStrip.Visible = false;
@@ -38,14 +57,14 @@ public sealed partial class MainForm
 
     void UpdateIdleStrip()
     {
-        idleOption.Enabled = stayOpen.Enabled = memory.CanProcess && !Locked;
+        idleOption.Enabled = watchOption.Enabled = stayOpen.Enabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         idleTip.SetToolTip(idleOption, hint);
         idleOption.AccessibleDescription = hint;
         idleMessage.Text = idle.Checking ? IdleSavings.Scanning : idle.Notice;
         reviewIdle.Visible = laterIdle.Visible = !idle.Checking;
         stopIdle.Visible = idle.Checking;
-        idleStrip.Visible = memory.CanProcess && memory.SuggestWhenIdle &&
+        idleStrip.Visible = memory.CanProcess && memory.Suggests &&
             (idle.Checking || !busy && idle.Offers.Count > 0);
     }
 

@@ -262,9 +262,114 @@ static class IdleChecks
         Require(!await idle.CheckAsync(stale, Free, SetBusy) && stale.IsStale && !idle.Checking, "changed profile");
         memory.SuggestWhenIdle = true;
         Require(memory.Save(), "restore test preference");
+#if !UNIX_TESTS
+        await Watching(root, profile, clock, a, b, two, ReplacePlain);
+#endif
         await LegacyProfile(root, a, one, excluded, secret, ReplacePlain);
         return found;
     }
+
+#if !UNIX_TESTS
+    // Changes of real folders, with a clock that is moved by hand.
+    static async Task Watching(string root, string profile, Clock clock, string a, string b, string two, Action<string> replacePlain)
+    {
+        TimeSpan t = TimeSpan.Zero;
+        static void Arrive() => Thread.Sleep(300); // the flag is set by the file system, a moment after the write
+        string folder = Directory.CreateDirectory(Path.Combine(root, "Watched", "Deep")).Parent!.FullName;
+        string file = Path.Combine(folder, "Deep", "x.bin");
+        File.WriteAllText(file, "1");
+        Arrive();
+        using (var watch = new FolderWatch(() => t))
+        {
+            KeyValuePair<string, string>[] Key(string key) => [new(folder, key)];
+            // One write can reach the flag in two steps; the second is taken in at the same moment here.
+            void Settled() { for (int i = 0; i < 3; i++) { Arrive(); watch.Due(); } }
+            watch.Use([.. Key("1"), new(Path.Combine(root, "missing"), "1")]);
+            Require(watch.Count == 1 && watch.Due().Count == 0, "only a folder that is there is watched");
+            _ = File.ReadAllText(file);
+            Arrive();
+            t += FolderWatch.Rest;
+            Require(watch.Due().Count == 0, "reading is no change");
+            File.AppendAllText(file, "2");
+            Settled();
+            Require(watch.Due().Count == 0, "a folder is left alone while it changes");
+            t += FolderWatch.Settle - TimeSpan.FromSeconds(1);
+            Require(watch.Due().Count == 0, "not yet at rest");
+            t += TimeSpan.FromSeconds(1);
+            Require(watch.Due().SequenceEqual([folder]) && watch.Due().Count == 1, "a change below is noticed and kept until looked at");
+            watch.Done([folder]);
+            File.AppendAllText(file, "3");
+            Settled();
+            Require(watch.Due().Count == 0, "a new change");
+            t += FolderWatch.Settle;
+            Require(watch.Due().Count == 0, "no folder is looked at twice within the hour");
+            t += FolderWatch.Rest;
+            Require(watch.Due().Count == 1, "looked at again later");
+            watch.Use(Key("1"));
+            Require(watch.Due().Count == 1, "the same list keeps what was noticed");
+            watch.Use(Key("2"));
+            t += FolderWatch.Rest;
+            Require(watch.Count == 1 && watch.Due().Count == 0, "a new compression starts afresh");
+            for (int i = 0; i < 7; i++)
+            {
+                File.AppendAllText(file, "4");
+                Settled();
+                Require(watch.Due().Count == (i == 6 ? 1 : 0), "a folder that never rests is looked at after an hour");
+                t += TimeSpan.FromMinutes(i == 5 ? 11 : 9.9);
+            }
+            string moved = folder + " gone";
+            Directory.Move(folder, moved); // possible although it is watched
+            watch.Use([]);
+            Require(watch.Count == 0, "nothing left to watch");
+        }
+
+        var memory = Memory.Load(profile);
+        (memory.SuggestWhenIdle, memory.WatchFolders) = (false, false);
+        Require(memory.Save() && !Memory.Load(profile).WatchFolders, "watching is off until asked for");
+        TimeSpan quiet = IdleSavings.ShortQuiet - TimeSpan.FromSeconds(1);
+        int probes = 0, found = 0;
+        using var folders = new FolderWatch(() => t);
+        var check = new BackgroundCheck(Memory.Load(profile),
+            new IdleSavings(clock, () => { probes++; return Task.FromResult<TimeSpan?>(quiet); }), () => true, () => false, folders);
+        check.Found += () => found++;
+        async Task Look()
+        {
+            for (int i = 0; i < 3; i++) { Arrive(); folders.Due(); }
+            t += FolderWatch.Rest;
+            clock.Now += TimeSpan.FromSeconds(31);
+            int before = probes;
+            Require(check.Beat(), "the copy stays");
+            for (int i = 0; i < 100 && (check.Looking || i < 5); i++) await Task.Delay(100);
+            Require(!check.Looking && probes > before == memory.WatchFolders, "looked only when asked to");
+        }
+        replacePlain(two);
+        await Look();
+        Require(folders.Count == 0 && found == 0, "switched off, nothing is watched");
+        memory.WatchFolders = true;
+        Require(memory.Save(), "switch watching on");
+        Require(check.Beat() && folders.Count == 3 && probes == 0, "a new setting is followed without a restart");
+        string harmless = Path.Combine(a, "harmless.txt");
+        File.WriteAllText(harmless, "1");
+        await Look();
+        Require(folders.Due().Count == 1 && found == 0, "the user is still there");
+        quiet = IdleSavings.ShortQuiet;
+        await Look();
+        Require(folders.Due().Count == 0 && check.Offers.Count == 0 && found == 0, "only the changed folder is checked");
+        replacePlain(two);
+        await Look();
+        Require(check.Offers.Single().Path == b && found == 1 && !Packed(two), "a changed folder is reported, not compressed");
+        replacePlain(two);
+        t += FolderWatch.Rest;
+        await Look();
+        Require(check.Offers.Count == 1 && found == 1, "the same loss is reported once");
+        check.Stop();
+        Require(folders.Count == 0, "the end lets go of the folders");
+        File.Delete(harmless);
+        memory = Memory.Load(profile);
+        (memory.SuggestWhenIdle, memory.WatchFolders) = (true, false);
+        Require(memory.Save(), "restore the settings");
+    }
+#endif
 
     static async Task LegacyProfile(string root, string target, string file, string excluded, string secret,
         Action<string> replacePlain)

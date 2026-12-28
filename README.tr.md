@@ -244,8 +244,11 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   Windows’ta başlıklar arasındaki ayraçları sürükleyerek sütunları ayarlayabilirsin.
   Sıkıştır ve Öneriler tablolarında sağ dış kenar sabit kalır. Pencere genişliğini
   değiştirdiğinde sütunlar yeni alana uyum sağlar.
-- **Öneriler sekmesi:** `Bilgisayarı tara` sabit NTFS sürücülerdeki büyük klasörlere bakar ve
-  sıkıştırmaya değer olanları tahmini kazançla sıralar. Örneklemede büyük dosyalara daha çok
+- **Öneriler sekmesi:** `Bilgisayarı tara` büyük klasörlere bakar ve
+  sıkıştırmaya değer olanları tahmini kazançla sıralar. Windows’ta taranacak diskleri pencerenin üstünden
+  işaretlersin; seçimin hatırlanır. Sabit NTFS diskler işaretli, çıkarılabilir olanlar işaretsiz başlar.
+  NTFS olmayan disk işaretlenemez ve nedenini yazar. Tarama bitince hangi disklere bakıldığı ve
+  her birinde kaç öneri bulunduğu yazar. Örneklemede büyük dosyalara daha çok
   ağırlık verilir. Dosyalar değişmez. En az bir yöntemle 200 MiB kazanç bekleniyorsa klasör
   listelenir. Seçili yöntemle hiç kazanç beklenmeyenler otomatik işaretlenmez. `Öneri` sütunundaki
   karar, klasörün son 14 günde değişen payına bakar, çünkü yazılan dosya kendiliğinden açılır:
@@ -313,6 +316,11 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   **İncele** ile listeyi yenile, istediğin klasörleri işaretle ve **Yeniden sıkıştır** ile onayla.
   Seçtiğin klasörlerde yeni dosyalar da işleme girebilir. Önceki kayıp kadar yer açılacağı
   garanti edilemez. **Ertele** aynı oturumda 6 saat bekletir. Seçeneği kapatarak kontrolleri durdurabilirsin.
+- **Ayarlar → Klasörleri izle** (Windows) başlangıçta kapalıdır. Açarsan sıkıştırdığın bir klasör değişince,
+  örneğin bir oyun güncellenince, Windows bunu RomRedux’a haber verir. Klasör on dakika değişmez ve bilgisayar beş dakika
+  boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
+  **Arka planda başlat** da açılır. Kendiliğinden sıkıştırmaz, çıkarılabilir diskleri izlemez. Yerel ölçümde
+  arka plandaki kopya 20 klasörü izlerken yaklaşık 4 MB özel bellek kullandı.
 - Yeniden sıkıştırmayı boştayken çıkan öneri ve otomatik tekrar yapar; kendin başlatmak için **Sıkıştır** düğmesini kullan. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.
   Otomatik tekrar **Ayarlar** sekmesindedir: kapalı (başlangıçta), pazar öğlen haftada bir ya da her
@@ -432,7 +440,8 @@ RomRedux
 │  ├─ Store.cs             geçmiş, rapor doğrulama ve sayı biçimleri
 │  ├─ Profile.cs           ayar kilidi, kayıt ve koruma kopyası
 │  ├─ Protection.cs        yol ve dosya sistemi kimlikleri
-│  ├─ DiskPanel.cs         disk çubukları
+│  ├─ DiskPanel.cs         disk çubukları ve taranacak disklerin seçimi
+│  ├─ FolderWatch.cs       sıkıştırılmış klasörlerdeki değişikliği fark eder (Windows)
 │  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
 │  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
 │  ├─ SpaceReview.cs       güncel ölçümü geçmiş kayıtlarla karşılaştırma (ortak)
@@ -470,6 +479,7 @@ yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörü
 | `History` | Her işlemin her hedefi için bir satır: zaman, işlem, yol, yöntem, önce ve sonra (bayt), dosya sayıları, süre, yarıda kalıp kalmadığı ve işlemin adı (`Run`). |
 | `History[].LogicalBytes`, `PackedFiles`, `Scope` | Karşılaştırma için boyut, sıkıştırılmış görünen dosya sayısı ve kapsamın özeti. Bu özellik tek tek dosya adlarını saklamaz. Eski kayıtlarda bu alanlar olmayabilir. |
 | `ScanDate`, `Suggestions` | Son taramanın tarihi ve bulduğu adaylar. |
+| `ScanDisks`, `WatchFolders` | Tarama için seçilen diskler ve sıkıştırılmış klasörlerin izlenip izlenmediği. |
 | `SuggestWhenIdle`, `Measurements.Idle` | Boşta kontrol tercihi ve eski kayıtlara ait ilk başarılı ölçüm özetleri. Alt dosya adları veya içerikleri kaydedilmez. |
 
 `memory.json.protection.json` korunan yolların ve klasör kimliklerinin ayrı kopyasıdır.

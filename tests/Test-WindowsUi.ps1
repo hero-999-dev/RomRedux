@@ -408,13 +408,39 @@ function Test-RomReduxNotes {
     $bits = [Reflection.BindingFlags]'Static,Public,NonPublic'
     $panel = $asm.GetType('RomRedux.DiskPanel')
     if ($null -ne $panel.GetMethod('Note', $bits).Invoke($null, @('NTFS')) -or $panel.GetMethod('Note', $bits).Invoke($null, @('exFAT')) -notlike '*exFAT*') { throw "$language - drive note" }
-    $drive = [ValueTuple[string, string, bool]]
-    $scan = $panel.GetMethods($bits) | Where-Object { $_.Name -eq 'ScanNote' -and $_.GetParameters().Count -eq 1 }
-    $say = { param($drives) $scan.Invoke($null, @(,[ValueTuple[string, string, bool][]]$drives)) }
-    $all = & $say @($drive::new('C:', 'NTFS', $true), $drive::new('D:', 'exFAT', $true), $drive::new('E:', 'NTFS', $false))
-    $want = ([RomRedux.L]::T('Taranan diskler: {0}.') -f 'C:') + ' ' + ([RomRedux.L]::T('NTFS olmadığı için atlanan: {0}.') -f 'D: (exFAT)') + ' ' + ([RomRedux.L]::T('Çıkarılabilir disk taranmaz, klasörünü elle ekle: {0}.') -f 'E:')
+    $drive = [ValueTuple[string, string]]
+    $scan = $panel.GetMethods($bits) | Where-Object { $_.Name -eq 'ScanNote' -and $_.GetParameters().Count -eq 3 }
+    $idea = { param($path) $s = [RomRedux.Suggestion]::new(); $s.Path = $path; $s }
+    $say = { param($drives, $roots, $found) $scan.Invoke($null, @([ValueTuple[string, string][]]$drives, [string[]]$roots, [RomRedux.Suggestion[]]$found)) }
+    $all = & $say @($drive::new('C:\', 'NTFS'), $drive::new('D:\', 'exFAT'), $drive::new('E:\', 'NTFS'), $drive::new('F:\', 'NTFS')) @('C:\', 'F:\') @((& $idea 'C:\Games\A'), (& $idea 'C:\Games\B'), (& $idea 'F:\C'))
+    $each = [RomRedux.L]::T('{0} ({1:N0} öneri)')
+    $want = ([RomRedux.L]::T('Taranan diskler: {0}.') -f "$($each -f 'C:', 2), $($each -f 'F:', 1)") + ' ' + ([RomRedux.L]::T('NTFS olmadığı için atlanan: {0}.') -f 'D: (exFAT)') + ' ' + ([RomRedux.L]::T('İşaretli olmadığı için taranmayan: {0}.') -f 'E:')
     if ($all -cne $want) { throw "$language - scan note: $all" }
-    if ((& $say @($drive::new('C:', 'NTFS', $true), $drive::new('D:', 'NTFS', $true))) -cne ([RomRedux.L]::T('Taranan diskler: {0}.') -f 'C:, D:')) { throw "$language - two NTFS drives" }
+    # The boxes of the drives: what is ticked is what a scan looks at, and the choice is remembered.
+    $disks = Get-UiField $form 'disks'
+    $memory = Get-UiField $form 'memory'
+    $inside = [Reflection.BindingFlags]'Instance,Public,NonPublic'
+    $scans = { ,[string[]]$panel.GetMethod('ToScan', $inside).Invoke($disks, @()) }
+    $boxes = (Get-UiField $disks 'boxes')
+    $root = [IO.Path]::GetPathRoot([Environment]::SystemDirectory)
+    $box = $boxes[$root]
+    if (!$box -or !$box.Enabled -or !$box.Checked -or (& $scans) -notcontains $root) { throw "$language - the system drive is not chosen by itself" }
+    if (!$disks.ClientRectangle.Contains($box.Bounds) -or $box.PreferredSize.Height -gt $box.Height) { throw "$language - the drive's box does not fit" }
+    $box.Checked = $false
+    if ((& $scans) -contains $root -or $memory.ScanDisks[$root] -ne $false) { throw "$language - an unticked drive is scanned" }
+    $tall = $disks.Height # other checks here stand in for a computer with many drives
+    $disks.Reload()
+    $disks.Height = $tall
+    if ($box.IsDisposed -or $box.Checked) { throw "$language - reading the drives again lost the choice" }
+    $click = [Windows.Forms.MouseEventArgs]::new('Left', 1, $disks.Width - 5, $box.Top + 5, 0)
+    $null = $panel.GetMethod('OnMouseClick', $inside).Invoke($disks, @($click))
+    if (!$box.Checked -or !$memory.ScanDisks[$root]) { throw "$language - a click on the row did not choose the drive" }
+    Invoke-UiMethod 'SetBusy' @($true)
+    if ($box.Enabled) { throw "$language - the drives can be changed during a run" }
+    Invoke-UiMethod 'SetBusy' @($false)
+    if (!$box.Enabled) { throw "$language - the drives stayed locked" }
+    $watch = Get-UiField $form 'watchOption'
+    if ($watch.Checked -or $memory.WatchFolders) { throw "$language - watching folders is not off by default" }
     $hollow = $asm.GetType('RomRedux.SelectionPreview').GetMethod('HollowNote', $bits)
     $result = { param([long]$before, [long]$after) $r = [RomRedux.TargetResult]::new(); $r.Path = 'D:\Example'; $r.DiskBefore = $before; $r.DiskAfter = $after; $r }
     $note = { param($r) $hollow.Invoke($null, @(,[RomRedux.TargetResult[]]@($r))) }

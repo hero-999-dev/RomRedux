@@ -365,7 +365,7 @@ static class Native
         return ((long)high << 32) | low;
     }
 
-    static string LongPath(string path)
+    internal static string LongPath(string path)
     {
         if (path.StartsWith(@"\\?\", StringComparison.Ordinal)) return path;
         if (path.StartsWith(@"\\", StringComparison.Ordinal)) return @"\\?\UNC\" + path[2..];

@@ -40,7 +40,7 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
     internal static Dictionary<string, IdleReference> Baselines(Memory memory, bool includeUnmeasured = false)
     {
         var result = new Dictionary<string, IdleReference>(Paths);
-        if (!memory.CanProcess || !memory.SuggestWhenIdle || memory.Targets.Count == 0) return result;
+        if (!memory.CanProcess || !memory.Suggests || memory.Targets.Count == 0) return result;
         var last = new Dictionary<string, int>(Paths);
         var history = memory.History;
         for (int i = 0; i < history.Count; i++)
@@ -154,10 +154,13 @@ internal sealed class IdleSavings
 {
     internal static readonly TimeSpan Quiet = TimeSpan.FromMinutes(30);
     internal static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+    /// <summary>Enough for a look at the few folders that are known to have changed.</summary>
+    internal static readonly TimeSpan ShortQuiet = TimeSpan.FromMinutes(5);
     static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
     readonly TimeProvider clock;
     readonly Func<Task<TimeSpan?>> input;
     DateTimeOffset next;
+    DateTimeOffset nextChanged;
     DateTimeOffset postponed;
     bool probing;
     int generation;
@@ -186,32 +189,36 @@ internal sealed class IdleSavings
         Offers = [];
         SignalMissing = false;
         if (postpone) postponed = clock.GetUtcNow() + Interval;
-        next = postponed;
+        next = nextChanged = postponed;
     }
 
     internal void Cancel() => active?.Cancel();
 
-    async Task<bool> IsIdle()
+    async Task<bool> IsIdle(TimeSpan quiet)
     {
         TimeSpan? idle = await Task.Run(input);
         SignalMissing = !idle.HasValue;
-        return idle >= Quiet;
+        return idle >= quiet;
     }
 
     // A review is an explicit click, so it can refresh an existing offer
     // while the user is active. Neither path invokes the compression engine.
-    internal async Task<bool> CheckAsync(Memory memory, Func<bool> free, Action<bool> setChecking, bool review = false)
+    // With changed folders only those are looked at, and the offers for the others stay.
+    internal async Task<bool> CheckAsync(Memory memory, Func<bool> free, Action<bool> setChecking, bool review = false,
+        IReadOnlyCollection<string>? changed = null)
     {
-        if (probing || Checking || !free() || !memory.SuggestWhenIdle || !memory.CanProcess ||
+        bool Wanted() => review ? memory.Suggests : changed != null ? memory.WatchFolders : memory.SuggestWhenIdle;
+        if (probing || Checking || !free() || !Wanted() || !memory.CanProcess ||
             memory.Targets.Count == 0 || memory.History.Count == 0 ||
-            (review ? Offers.Count == 0 : clock.GetUtcNow() < next)) return false;
+            (review ? Offers.Count == 0 : clock.GetUtcNow() < (changed != null ? nextChanged : next))) return false;
         probing = true;
         int version = generation;
-        next = clock.GetUtcNow() + ProbeInterval;
+        TimeSpan quiet = changed != null ? ShortQuiet : Quiet;
+        if (changed != null) nextChanged = clock.GetUtcNow() + ProbeInterval; else next = clock.GetUtcNow() + ProbeInterval;
         try
         {
-            if (!review && !await IsIdle()) return false;
-            if (version != generation || !free() || !memory.CanProcess || !memory.SuggestWhenIdle) return false;
+            if (!review && !await IsIdle(quiet)) return false;
+            if (version != generation || !free() || !memory.CanProcess || !Wanted()) return false;
             var baselines = IdleOffer.Baselines(memory, includeUnmeasured: !review);
             if (review)
             {
@@ -220,8 +227,12 @@ internal sealed class IdleSavings
                     if (!existing.TryGetValue(path, out var offer) || offer.Baseline != baselines[path])
                         baselines.Remove(path);
             }
+            if (changed != null)
+                foreach (string path in baselines.Keys.Except(changed, StringComparer.FromComparison(Native.PathComparison)).ToArray())
+                    baselines.Remove(path);
             if (baselines.Count == 0)
             {
+                if (changed != null) return true;
                 Offers = [];
                 next = clock.GetUtcNow() + Interval;
                 return true;
@@ -240,15 +251,20 @@ internal sealed class IdleSavings
                 while (!scan.IsCompleted && !source.IsCancellationRequested)
                 {
                     if (await Task.WhenAny(scan, Task.Delay(1500, source.Token)) == scan) break;
-                    if (!source.IsCancellationRequested && !await IsIdle()) source.Cancel();
+                    if (!source.IsCancellationRequested && !await IsIdle(quiet)) source.Cancel();
                 }
             }
             var found = await scan;
             source.Token.ThrowIfCancellationRequested();
-            if (!review && !await IsIdle()) return false;
+            if (!review && !await IsIdle(quiet)) return false;
             if (source.IsCancellationRequested || version != generation ||
-                !memory.CheckCurrentProfile() || !memory.SuggestWhenIdle) return false;
+                !memory.CheckCurrentProfile() || !Wanted()) return false;
             if (firstReadings.Count != 0 && !memory.RememberIdleReadings(firstReadings)) return false;
+            if (changed != null)
+            {
+                Offers = [.. found, .. Offers.Where(a => !changed.Contains(a.Path, StringComparer.FromComparison(Native.PathComparison)))];
+                return true;
+            }
             Offers = found;
             next = clock.GetUtcNow() + Interval;
             return true;

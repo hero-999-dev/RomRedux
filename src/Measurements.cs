@@ -92,7 +92,7 @@ public sealed partial class Memory
 
     internal bool RememberIdleReadings(List<IdleReference> first)
     {
-        if (!SuggestWhenIdle || !CheckCurrentProfile()) return false;
+        if (!Suggests || !CheckCurrentProfile()) return false;
         bool added = false;
         foreach (var item in first)
         {
@@ -139,7 +139,7 @@ public sealed partial class Memory
             }
             catch (JsonException) { }
         }
-        if (!SuggestWhenIdle || !obj.TryGetProperty("Idle", out var idle) || idle.ValueKind != JsonValueKind.Array ||
+        if (!Suggests || !obj.TryGetProperty("Idle", out var idle) || idle.ValueKind != JsonValueKind.Array ||
             idle.GetArrayLength() > Measurement.Limit || !obj.TryGetProperty("IdleChecksum", out var digest) ||
             digest.ValueKind != JsonValueKind.String || digest.GetString() != Digest(JsonSerializer.SerializeToUtf8Bytes(idle))) return;
         foreach (var element in idle.EnumerateArray())
@@ -158,7 +158,7 @@ public sealed partial class Memory
         if (reset) readings.Clear();
         var targets = new HashSet<string>(Targets, Paths);
         DateTime now = DateTime.UtcNow;
-        if (reset || !SuggestWhenIdle) idleReadings.Clear();
+        if (reset || !Suggests) idleReadings.Clear();
         if (idleReadings.Count > 0)
         {
             var latest = new Dictionary<string, HistoryEntry>(Paths);

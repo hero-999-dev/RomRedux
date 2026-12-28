@@ -16,7 +16,7 @@ internal static class Tour
     internal static Step[] Steps()
     {
         string disks = L.T("Her diskin ne kadar dolu olduğu burada yazar.");
-        if (OperatingSystem.IsWindows()) disks += " " + L.T("Windows yalnızca NTFS biçimli diskleri sıkıştırabilir. Diskin başka biçimdeyse satırında yazar.");
+        if (OperatingSystem.IsWindows()) disks += " " + L.T("Taranacak diskleri kutularından seçersin.") + " " + L.T("Windows yalnızca NTFS biçimli diskleri sıkıştırabilir. Diskin başka biçimdeyse satırında yazar.");
         return
         [
             new(L.T("RomRedux’a hoş geldin"), L.T("Bu kısa tur nereye basacağını pencerenin üzerinde gösterir. İstediğin an atlayabilirsin."), 0, Spot.None),

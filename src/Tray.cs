@@ -88,12 +88,14 @@ sealed class Tray : ApplicationContext
         icon.BalloonTipClicked += (_, _) => Open();
         check.Found += () => icon.ShowBalloonTip(10000, IdleSavings.Title, check.Notice, ToolTipIcon.None);
         // The start and a check leave memory behind that is not needed for waiting.
+        // The waiting itself collects a little as well, so what it gathered goes every five minutes.
         bool rested = false;
+        int beats = 0;
         clock.Tick += (_, _) =>
         {
             if (!check.Beat()) { End(); return; }
             if (check.Looking) rested = false;
-            else if (!rested) { rested = true; Ram.Release(asleep: true); }
+            else if (!rested || ++beats >= 60) { rested = true; beats = 0; Ram.Release(asleep: true); }
             clock.Interval = check.Looking ? 1000 : 5000; // a window that opens meanwhile waits no longer than this
         };
         clock.Start();

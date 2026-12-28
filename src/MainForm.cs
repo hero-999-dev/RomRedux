@@ -895,7 +895,7 @@ public sealed partial class MainForm : Form
         TableLayoutPanel page = Grid(Auto, Auto, Auto, Fill, Auto, Auto);
         page.Controls.Add(new Words
         {
-            Text = L.T("Tarama NTFS disklerindeki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez."),
+            Text = L.T("Yukarıdan taranacak diskleri işaretle. Tarama onlardaki büyük klasörlere bakar ve dosya örnekleriyle seçili yöntemin kazancını tahmin eder. Dosyaları değiştirmez, korunan klasörlere girmez."),
             Margin = new Padding(0, 0, 0, 6),
         }, 0, 0);
 
@@ -1094,6 +1094,7 @@ public sealed partial class MainForm : Form
         Setting(BuildAutoMeasure(), SelectionPreview.AutoHint);
         Section(L.T("Hafıza"));
         Setting(BuildIdleOption(), IdleSavings.Hint);
+        Setting(BuildWatchOption(), FolderWatch.Hint);
         Setting(repeat, Recompress.Hint);
         Section(TempFiles.Title);
         tempSize.Text = TempFiles.Text;
@@ -1226,6 +1227,16 @@ public sealed partial class MainForm : Form
         }
         Theme.Apply(this);
         base.OnLoad(e);
+        disks.Scans = memory.Scans;
+        disks.Chosen += (root, on) =>
+        {
+            var before = memory.ScanDisks;
+            memory.ScanDisks = new(before) { [root] = on };
+            if (SaveProfile()) return;
+            memory.ScanDisks = before;
+            disks.Reload();
+        };
+        disks.Choosable = !busy && memory.CanProcess;
         disks.Reload();
         if (StartPosition == FormStartPosition.CenterScreen) FitScreen(Screen.FromControl(this).WorkingArea);
         tick.Start();
@@ -1644,6 +1655,7 @@ public sealed partial class MainForm : Form
         autoMeasure.Enabled = !Locked && memory.CanProcess;
         if (on) activity = new Activity(); else Ram.Release();
         foreach (Button button in idleButtons) button.Enabled = !on;
+        disks.Choosable = !on && memory.CanProcess;
         algorithm.Enabled = !Locked;
         language.Enabled = theme.Enabled = !on;
         stop.Enabled = stopScan.Enabled = stopReview.Enabled = on;
@@ -2263,6 +2275,9 @@ public sealed partial class MainForm : Form
     async Task RunScanAsync()
     {
         if (busy) return;
+        disks.Reload();
+        string[] roots = disks.ToScan();
+        if (roots.Length == 0) { Tell(DiskPanel.NothingChosen); return; }
         using var lease = BeginChecked();
         if (lease == null) return;
         scanning = true;
@@ -2274,7 +2289,7 @@ public sealed partial class MainForm : Form
         string problem = L.T("Tarama durduruldu; önceki öneriler duruyor.");
         try
         {
-            found = await Task.Run(() => eng.Suggest(token));
+            found = await Task.Run(() => eng.Suggest(token, roots));
         }
         catch (OperationCanceledException)
         {
@@ -2294,7 +2309,7 @@ public sealed partial class MainForm : Form
         }
         scanning = false;
         SetBusy(false);
-        scanStatus.Text = found == null ? problem : L.F("Tarama bitti · {0:N0} dosyaya bakıldı.", eng.ScannedFiles) + " " + DiskPanel.ScanNote();
+        scanStatus.Text = found == null ? problem : L.F("Tarama bitti · {0:N0} dosyaya bakıldı.", eng.ScannedFiles) + " " + DiskPanel.ScanNote(roots, found);
         progressText.Text = found == null ? L.T("Durdu") : L.T("Hazır");
         engine = null;
         cts.Dispose();

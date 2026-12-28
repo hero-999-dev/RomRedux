@@ -213,7 +213,7 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <div class="eyebrow" data-k="nav2">Ne geri doldu?</div>
 <h2 data-k="why">Boş alan neden azalır?</h2>
 <p data-k="why1">Yeni dosyalar, güncellemeler, arama indeksleri ve geçici kopyalar yer kaplar. Windows’ta bir dosyayı yazma yetkisiyle açan uygulama sıkıştırmayı kaldırabilir.</p><p data-k="why2">Hafıza → Ne geri doldu? sıkıştırarak kazandığın yerin ne kadarının geri dolduğunu ve hangi klasörlerin büyüdüğünü gösterir. Yalnızca bakar, dosyaları değiştirmez.</p><p data-k="why3">Yeniden sıkıştırma adaylarının boyutu, dosyaların tamamını kapsar. Ne kadar yer kazanabileceğini görmek için Ölç’ü kullan.</p>
-<p data-k="whyIdle">Ayarlar → Boştayken öner açıkken RomRedux, bilgisayarı 30 dakika kullanmadığında listendeki eski sıkıştırmaları kontrol eder. Bir kayıp belirtisi görürsen İncele’ye bas, klasörleri seç ve Yeniden sıkıştır ile onayla. Ertele bu oturumda 6 saat bekletir. Otomatik kontrol dosyalarını değiştirmez.</p>
+<p data-k="whyIdle">Ayarlar → Boştayken öner açıkken RomRedux, bilgisayarı 30 dakika kullanmadığında listendeki eski sıkıştırmaları kontrol eder. Bir kayıp belirtisi görürsen İncele’ye bas, klasörleri seç ve Yeniden sıkıştır ile onayla. Ertele bu oturumda 6 saat bekletir. Otomatik kontrol dosyalarını değiştirmez. Windows’ta Ayarlar → Klasörleri izle açılırsa değişen klasör, bilgisayar beş dakika boş kalınca kontrol edilir ve gerekirse bildirilir. Başlangıçta kapalıdır, kendiliğinden sıkıştırmaz.</p>
 </div>
 <div class="paper">
 <div class="kicker" data-k="sim">Windows · LZX deneyi</div>
@@ -247,7 +247,7 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <div><div class="eyebrow">RomRedux</div><h2 data-k="nav4">Sık sorulanlar</h2></div>
 <div>
 <details><summary data-k="q1">Geri açarsam ne olur?</summary><p data-k="a1">Geri aç, uygun dosyaların sıkıştırmasını kaldırır. Önce yeterli boş alan bırak. Bir hedefi listeden kaldırmak dosyaları geri açmaz.</p></details>
-<details><summary data-k="q2">Neleri sıkıştırmalıyım?</summary><p data-k="a2">Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak. DirectStorage kullanan oyunlar sıkıştırılınca daha yavaş yüklenebilir; Windows’ta RomRedux böyle bir oyun bulursa önce sorar.</p></details>
+<details><summary data-k="q2">Neleri sıkıştırmalıyım?</summary><p data-k="a2">Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak. DirectStorage kullanan oyunlar sıkıştırılınca daha yavaş yüklenebilir; Windows’ta RomRedux böyle bir oyun bulursa önce sorar. Windows’ta taranacak diskleri pencerenin üstündeki kutulardan seç.</p></details>
 <details><summary data-k="q3">Hangi dosyalar korunur?</summary><p data-k="a3">RomRedux korunan yolları, bağlantıları ve uygun olmayan dosyaları atlar. Kullanımdaki dosyalar için kısa süre bekler. Önemli verilerinin ayrı bir yedeğini sakla.</p></details>
 <details><summary data-k="q4">Yapay zekâ araması dosyaları geri açar mı?</summary><p data-k="a4">Salt okunur aramada işletim sistemi içeriği okuma sırasında açar. Araç ayrıca indeks, önbellek veya kopya yazarsa bunlar alan kullanır. Boyut ve tarihler hangi programın yazdığını kanıtlamaz.</p></details>
 <details><summary data-k="q5">Güncellemeler ve kayıtlar nerede?</summary><p data-k="a5">Güncellemeye bak ile resmî GitHub sürümünü kontrol edebilirsin. Geçmiş ve raporlar cihazında kalır. Geçmişteki toplam kazanç yalnızca o işlemlerin sonuçlarını gösterir.</p></details>
@@ -316,7 +316,7 @@ const texts = {
     "why1": "Yeni dosyalar, güncellemeler, arama indeksleri ve geçici kopyalar yer kaplar. Windows’ta bir dosyayı yazma yetkisiyle açan uygulama sıkıştırmayı kaldırabilir.",
     "why2": "Hafıza → Ne geri doldu? sıkıştırarak kazandığın yerin ne kadarının geri dolduğunu ve hangi klasörlerin büyüdüğünü gösterir. Yalnızca bakar, dosyaları değiştirmez.",
     "why3": "Yeniden sıkıştırma adaylarının boyutu, dosyaların tamamını kapsar. Ne kadar yer kazanabileceğini görmek için Ölç’ü kullan.",
-    "whyIdle": "Ayarlar → Boştayken öner açıkken RomRedux, bilgisayarı 30 dakika kullanmadığında listendeki eski sıkıştırmaları kontrol eder. Bir kayıp belirtisi görürsen İncele’ye bas, klasörleri seç ve Yeniden sıkıştır ile onayla. Ertele bu oturumda 6 saat bekletir. Otomatik kontrol dosyalarını değiştirmez.",
+    "whyIdle": "Ayarlar → Boştayken öner açıkken RomRedux, bilgisayarı 30 dakika kullanmadığında listendeki eski sıkıştırmaları kontrol eder. Bir kayıp belirtisi görürsen İncele’ye bas, klasörleri seç ve Yeniden sıkıştır ile onayla. Ertele bu oturumda 6 saat bekletir. Otomatik kontrol dosyalarını değiştirmez. Windows’ta Ayarlar → Klasörleri izle açılırsa değişen klasör, bilgisayar beş dakika boş kalınca kontrol edilir ve gerekirse bildirilir. Başlangıçta kapalıdır, kendiliğinden sıkıştırmaz.",
     "sim": "Windows · LZX deneyi",
     "read": "Salt okuma",
     "index": "İndeks ekleme",
@@ -329,7 +329,7 @@ const texts = {
     "q1": "Geri açarsam ne olur?",
     "a1": "Geri aç, uygun dosyaların sıkıştırmasını kaldırır. Önce yeterli boş alan bırak. Bir hedefi listeden kaldırmak dosyaları geri açmaz.",
     "q2": "Neleri sıkıştırmalıyım?",
-    "a2": "Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak. DirectStorage kullanan oyunlar sıkıştırılınca daha yavaş yüklenebilir; Windows’ta RomRedux böyle bir oyun bulursa önce sorar.",
+    "a2": "Seyrek değişen oyunlar ve program klasörleri iyi başlangıç noktalarıdır. Fotoğraf, video ve arşivler zaten sıkıştırılmış olabilir. Canlı veritabanlarını, geçici klasörleri ve sanal diskleri dışarıda bırak. DirectStorage kullanan oyunlar sıkıştırılınca daha yavaş yüklenebilir; Windows’ta RomRedux böyle bir oyun bulursa önce sorar. Windows’ta taranacak diskleri pencerenin üstündeki kutulardan seç.",
     "q3": "Hangi dosyalar korunur?",
     "a3": "RomRedux korunan yolları, bağlantıları ve uygun olmayan dosyaları atlar. Kullanımdaki dosyalar için kısa süre bekler. Önemli verilerinin ayrı bir yedeğini sakla.",
     "q4": "Yapay zekâ araması dosyaları geri açar mı?",
@@ -411,7 +411,7 @@ const texts = {
     "why1": "New files, updates, search indexes and temporary copies use space. On Windows, opening a file with write access can remove its compression.",
     "why2": "History → What filled up again? shows how much of the saved space has gone and which folders have grown. It only looks and changes no files.",
     "why3": "The candidate size covers entire files. Select Measure to estimate how much space you might recover.",
-    "whyIdle": "With Settings → Suggest when idle enabled, RomRedux checks previously compressed folders still on your list after 30 minutes without input. If savings appear to have dropped, choose Review, select folders and confirm with Recompress. Remind me later waits 6 hours in this session. The automatic check leaves your files untouched.",
+    "whyIdle": "With Settings → Suggest when idle enabled, RomRedux checks previously compressed folders still on your list after 30 minutes without input. If savings appear to have dropped, choose Review, select folders and confirm with Recompress. Remind me later waits 6 hours in this session. The automatic check leaves your files untouched. On Windows, Settings → Watch folders checks a changed folder once the computer has been idle for five minutes and notifies you if needed. It is off by default and never compresses by itself.",
     "sim": "Windows · LZX test",
     "read": "Read only",
     "index": "Add an index",
@@ -424,7 +424,7 @@ const texts = {
     "q1": "What happens when I decompress?",
     "a1": "Decompress restores eligible files to their uncompressed state. Leave enough free space first. Removing an item from the list leaves compression in place.",
     "q2": "What should I compress?",
-    "a2": "Start with games and apps that rarely change. Photos, videos and archives may already be compressed. Leave out live databases, temporary folders and virtual disks. Games that use DirectStorage may load more slowly once compressed; on Windows, RomRedux asks first when it finds one.",
+    "a2": "Start with games and apps that rarely change. Photos, videos and archives may already be compressed. Leave out live databases, temporary folders and virtual disks. Games that use DirectStorage may load more slowly once compressed; on Windows, RomRedux asks first when it finds one. On Windows, choose the drives to scan with the boxes at the top of the window.",
     "q3": "Which files are protected?",
     "a3": "RomRedux skips protected paths, links and unsuitable files. It waits briefly for busy files. Keep a separate backup of important data.",
     "q4": "Does an AI search decompress files?",
@@ -506,7 +506,7 @@ const texts = {
     "why1": "Neue Dateien, Updates, Suchindizes und temporäre Kopien belegen Platz. Unter Windows kann schon das Öffnen mit Schreibzugriff die Komprimierung aufheben.",
     "why2": "Verlauf → Was ist wieder belegt? zeigt, wie viel des gewonnenen Platzes wieder belegt ist und welche Ordner gewachsen sind. Es wird nur geprüft, keine Datei wird geändert.",
     "why3": "Die Größe der Kandidaten umfasst die ganzen Dateien. Mit Messen schätzt du die mögliche Ersparnis.",
-    "whyIdle": "Unter Einstellungen → Im Leerlauf vorschlagen prüft das geöffnete RomRedux nach 30 Minuten ohne Eingabe die bereits komprimierten Ordner in deiner Liste. Bei einem Hinweis wähle Prüfen, markiere die Ordner und bestätige mit Erneut komprimieren. Später verschiebt den Hinweis in dieser Sitzung um 6 Stunden. Die automatische Prüfung verändert keine Dateien.",
+    "whyIdle": "Unter Einstellungen → Im Leerlauf vorschlagen prüft das geöffnete RomRedux nach 30 Minuten ohne Eingabe die bereits komprimierten Ordner in deiner Liste. Bei einem Hinweis wähle Prüfen, markiere die Ordner und bestätige mit Erneut komprimieren. Später verschiebt den Hinweis in dieser Sitzung um 6 Stunden. Die automatische Prüfung verändert keine Dateien. Unter Windows prüft Einstellungen → Ordner überwachen einen geänderten Ordner, sobald der Computer fünf Minuten nicht benutzt wurde, und meldet sich bei Bedarf. Die Option ist anfangs aus und komprimiert nie von selbst.",
     "sim": "Windows · LZX-Test",
     "read": "Nur lesen",
     "index": "Index hinzufügen",
@@ -519,7 +519,7 @@ const texts = {
     "q1": "Was passiert beim Dekomprimieren?",
     "a1": "Dekomprimieren stellt geeignete Dateien unkomprimiert wieder her. Sorge zuerst für freien Platz. Das Entfernen aus der Liste ändert die Komprimierung nicht.",
     "q2": "Was sollte ich komprimieren?",
-    "a2": "Starte mit selten geänderten Spielen und Programmen. Bilder, Videos und Archive sind oft schon komprimiert. Lasse aktive Datenbanken, temporäre Ordner und virtuelle Festplatten aus. Spiele mit DirectStorage laden komprimiert eventuell langsamer. Findet RomRedux unter Windows ein solches Spiel, fragt es vorher nach.",
+    "a2": "Starte mit selten geänderten Spielen und Programmen. Bilder, Videos und Archive sind oft schon komprimiert. Lasse aktive Datenbanken, temporäre Ordner und virtuelle Festplatten aus. Spiele mit DirectStorage laden komprimiert eventuell langsamer. Findet RomRedux unter Windows ein solches Spiel, fragt es vorher nach. Unter Windows wählst du die zu durchsuchenden Laufwerke mit den Kästchen oben im Fenster.",
     "q3": "Welche Dateien sind geschützt?",
     "a3": "RomRedux lässt geschützte Pfade, Verknüpfungen und ungeeignete Dateien aus und wartet bei belegten Dateien kurz. Bewahre wichtige Daten separat als Sicherung auf.",
     "q4": "Hebt eine KI-Suche die Komprimierung auf?",
@@ -601,7 +601,7 @@ const texts = {
     "why1": "Nouveaux fichiers, mises à jour, index et copies temporaires prennent de la place. Sous Windows, ouvrir un fichier en écriture peut supprimer sa compression.",
     "why2": "Historique → Qu’est-ce qui s’est rempli ? montre l’espace gagné qui est de nouveau occupé et les dossiers qui ont grossi. Simple vérification, aucun fichier n’est modifié.",
     "why3": "La taille des candidats comprend les fichiers entiers. Cliquez sur Mesurer pour estimer le gain possible.",
-    "whyIdle": "Si Réglages → Suggérer en cas d’inactivité est activé, RomRedux vérifie les dossiers déjà compressés de votre liste après 30 minutes sans interaction. En cas de baisse possible du gain, cliquez sur Examiner, sélectionnez les dossiers et confirmez avec Recompresser. Plus tard reporte le rappel de 6 heures dans cette session. La vérification automatique laisse vos fichiers intacts.",
+    "whyIdle": "Si Réglages → Suggérer en cas d’inactivité est activé, RomRedux vérifie les dossiers déjà compressés de votre liste après 30 minutes sans interaction. En cas de baisse possible du gain, cliquez sur Examiner, sélectionnez les dossiers et confirmez avec Recompresser. Plus tard reporte le rappel de 6 heures dans cette session. La vérification automatique laisse vos fichiers intacts. Sous Windows, Réglages → Surveiller les dossiers vérifie un dossier modifié après cinq minutes d’inactivité et vous avertit si besoin. L’option est désactivée au départ et ne compresse jamais d’elle-même.",
     "sim": "Windows · Essai LZX",
     "read": "Lecture seule",
     "index": "Ajout d’un index",
@@ -614,7 +614,7 @@ const texts = {
     "q1": "Que fait la restauration ?",
     "a1": "Restaurer décompresse les fichiers admissibles. Prévoyez assez d’espace libre. Retirer un dossier de la liste conserve sa compression.",
     "q2": "Que faut-il compresser ?",
-    "a2": "Commencez par des jeux et des applications qui changent peu. Photos, vidéos et archives sont souvent déjà compressées. Évitez les bases actives, les dossiers temporaires et les disques virtuels. Les jeux qui utilisent DirectStorage peuvent se charger plus lentement une fois compressés. Sous Windows, RomRedux demande d’abord s’il en trouve un.",
+    "a2": "Commencez par des jeux et des applications qui changent peu. Photos, vidéos et archives sont souvent déjà compressées. Évitez les bases actives, les dossiers temporaires et les disques virtuels. Les jeux qui utilisent DirectStorage peuvent se charger plus lentement une fois compressés. Sous Windows, RomRedux demande d’abord s’il en trouve un. Sous Windows, choisissez les disques à analyser avec les cases en haut de la fenêtre.",
     "q3": "Quels fichiers sont protégés ?",
     "a3": "RomRedux ignore les chemins protégés, les liens et les fichiers incompatibles. Il attend brièvement si un fichier est occupé. Gardez une sauvegarde séparée des données importantes.",
     "q4": "Une recherche par IA décompresse-t-elle les fichiers ?",
@@ -696,7 +696,7 @@ const texts = {
     "why1": "Los archivos nuevos, las actualizaciones, los índices y las copias temporales ocupan espacio. En Windows, abrir un archivo con permiso de escritura puede quitar la compresión.",
     "why2": "Historial → ¿Qué se ha vuelto a llenar? muestra cuánto espacio ahorrado se ha vuelto a ocupar y qué carpetas han crecido. Solo comprueba, no modifica archivos.",
     "why3": "El tamaño de los candidatos incluye los archivos completos. Pulsa Medir para estimar el ahorro posible.",
-    "whyIdle": "Con Ajustes → Sugerir durante la inactividad, RomRedux comprueba las carpetas ya comprimidas de la lista tras 30 minutos sin actividad. Si parece que has perdido espacio, pulsa Revisar, elige las carpetas y confirma con Recomprimir. Más tarde aplaza el aviso 6 horas en esta sesión. La comprobación automática deja intactos tus archivos.",
+    "whyIdle": "Con Ajustes → Sugerir durante la inactividad, RomRedux comprueba las carpetas ya comprimidas de la lista tras 30 minutos sin actividad. Si parece que has perdido espacio, pulsa Revisar, elige las carpetas y confirma con Recomprimir. Más tarde aplaza el aviso 6 horas en esta sesión. La comprobación automática deja intactos tus archivos. En Windows, Ajustes → Vigilar las carpetas revisa una carpeta modificada tras cinco minutos de inactividad y te avisa si hace falta. Está desactivada al principio y nunca comprime por sí sola.",
     "sim": "Windows · Prueba LZX",
     "read": "Solo lectura",
     "index": "Añadir índice",
@@ -709,7 +709,7 @@ const texts = {
     "q1": "¿Qué ocurre al descomprimir?",
     "a1": "Descomprimir devuelve los archivos aptos a su estado sin comprimir. Deja espacio libre suficiente. Quitar una carpeta de la lista conserva la compresión.",
     "q2": "¿Qué conviene comprimir?",
-    "a2": "Empieza por juegos y programas que cambien poco. Las fotos, vídeos y archivos empaquetados pueden estar ya comprimidos. Evita bases de datos activas, carpetas temporales y discos virtuales. Los juegos que usan DirectStorage pueden cargar más despacio al comprimirlos. En Windows, RomRedux pregunta antes si encuentra uno.",
+    "a2": "Empieza por juegos y programas que cambien poco. Las fotos, vídeos y archivos empaquetados pueden estar ya comprimidos. Evita bases de datos activas, carpetas temporales y discos virtuales. Los juegos que usan DirectStorage pueden cargar más despacio al comprimirlos. En Windows, RomRedux pregunta antes si encuentra uno. En Windows, elige las unidades que se analizan con las casillas de la parte superior de la ventana.",
     "q3": "¿Qué archivos están protegidos?",
     "a3": "RomRedux omite rutas protegidas, enlaces y archivos no aptos. Espera un poco si están en uso. Guarda una copia de seguridad independiente de los datos importantes.",
     "q4": "¿Una búsqueda con IA descomprime los archivos?",
@@ -791,7 +791,7 @@ const texts = {
     "why1": "Nuovi file, aggiornamenti, indici di ricerca e copie temporanee occupano spazio. Su Windows l’apertura in scrittura può rimuovere la compressione.",
     "why2": "Cronologia → Cosa si è riempito? mostra quanto dello spazio risparmiato è di nuovo occupato e quali cartelle sono cresciute. Controlla soltanto, non modifica i file.",
     "why3": "La dimensione dei candidati comprende i file interi. Premi Misura per stimare il possibile risparmio.",
-    "whyIdle": "Con Impostazioni → Suggerisci durante l’inattività, dopo 30 minuti senza attività RomRedux controlla le cartelle già compresse nell’elenco. Se il risparmio sembra diminuito, scegli Esamina, seleziona le cartelle e conferma con Ricomprimi. Più tardi rinvia l’avviso di 6 ore nella sessione attuale. Il controllo automatico lascia intatti i file.",
+    "whyIdle": "Con Impostazioni → Suggerisci durante l’inattività, dopo 30 minuti senza attività RomRedux controlla le cartelle già compresse nell’elenco. Se il risparmio sembra diminuito, scegli Esamina, seleziona le cartelle e conferma con Ricomprimi. Più tardi rinvia l’avviso di 6 ore nella sessione attuale. Il controllo automatico lascia intatti i file. Su Windows, Impostazioni → Controlla le cartelle controlla una cartella modificata dopo cinque minuti di inattività e ti avvisa se serve. All’inizio è disattivata e non comprime mai da sola.",
     "sim": "Windows · Prova LZX",
     "read": "Sola lettura",
     "index": "Aggiungi indice",
@@ -804,7 +804,7 @@ const texts = {
     "q1": "Cosa succede se decomprimo?",
     "a1": "Decomprimi ripristina i file idonei in forma non compressa. Assicurati di avere spazio libero. Rimuovere una voce dalla lista conserva la compressione.",
     "q2": "Cosa conviene comprimere?",
-    "a2": "Inizia con giochi e programmi che cambiano poco. Foto, video e archivi sono spesso già compressi. Evita i database in uso, le cartelle temporanee e i dischi virtuali. I giochi che usano DirectStorage possono caricarsi più lentamente una volta compressi. Su Windows, RomRedux chiede prima se ne trova uno.",
+    "a2": "Inizia con giochi e programmi che cambiano poco. Foto, video e archivi sono spesso già compressi. Evita i database in uso, le cartelle temporanee e i dischi virtuali. I giochi che usano DirectStorage possono caricarsi più lentamente una volta compressi. Su Windows, RomRedux chiede prima se ne trova uno. Su Windows, scegli i dischi da analizzare con le caselle in alto nella finestra.",
     "q3": "Quali file sono protetti?",
     "a3": "RomRedux salta percorsi protetti, collegamenti e file non idonei. Se un file è in uso attende brevemente. Conserva una copia separata dei dati importanti.",
     "q4": "Una ricerca con IA decomprime i file?",
@@ -886,7 +886,7 @@ const texts = {
     "why1": "Nowe pliki, aktualizacje, indeksy wyszukiwania i kopie tymczasowe zajmują miejsce. W Windows samo otwarcie pliku do zapisu może usunąć kompresję.",
     "why2": "Pamięć → Co się zapełniło? pokazuje, ile zaoszczędzonego miejsca znów zajęto i które foldery urosły. Tylko sprawdza, nie zmienia plików.",
     "why3": "Rozmiar kandydatów obejmuje całe pliki. Kliknij Zmierz, aby oszacować możliwą oszczędność.",
-    "whyIdle": "Gdy opcja Ustawienia → Sugeruj w bezczynności jest włączona, po 30 minutach bezczynności RomRedux sprawdza wcześniej skompresowane foldery z listy. Jeśli oszczędność mogła się zmniejszyć, kliknij Sprawdź, wybierz foldery i potwierdź przyciskiem Kompresuj ponownie. Przypomnij później odracza komunikat o 6 godzin w tej sesji. Automatyczna kontrola nie zmienia plików.",
+    "whyIdle": "Gdy opcja Ustawienia → Sugeruj w bezczynności jest włączona, po 30 minutach bezczynności RomRedux sprawdza wcześniej skompresowane foldery z listy. Jeśli oszczędność mogła się zmniejszyć, kliknij Sprawdź, wybierz foldery i potwierdź przyciskiem Kompresuj ponownie. Przypomnij później odracza komunikat o 6 godzin w tej sesji. Automatyczna kontrola nie zmienia plików. W systemie Windows Ustawienia → Obserwuj foldery sprawdza zmieniony folder po pięciu minutach bezczynności i w razie potrzeby powiadamia. Opcja jest początkowo wyłączona i nigdy nie kompresuje sama.",
     "sim": "Windows · Test LZX",
     "read": "Tylko odczyt",
     "index": "Dodanie indeksu",
@@ -899,7 +899,7 @@ const texts = {
     "q1": "Co się stanie po rozpakowaniu?",
     "a1": "Rozpakuj usuwa kompresję z odpowiednich plików. Najpierw zapewnij wystarczająco dużo wolnego miejsca. Usunięcie pozycji z listy pozostawia kompresję.",
     "q2": "Co warto kompresować?",
-    "a2": "Zacznij od rzadko zmienianych gier i programów. Zdjęcia, filmy i archiwa często są już skompresowane. Pomiń aktywne bazy danych, foldery tymczasowe i dyski wirtualne. Gry korzystające z DirectStorage mogą po kompresji wczytywać się wolniej. W systemie Windows RomRedux najpierw zapyta, jeśli znajdzie taką grę.",
+    "a2": "Zacznij od rzadko zmienianych gier i programów. Zdjęcia, filmy i archiwa często są już skompresowane. Pomiń aktywne bazy danych, foldery tymczasowe i dyski wirtualne. Gry korzystające z DirectStorage mogą po kompresji wczytywać się wolniej. W systemie Windows RomRedux najpierw zapyta, jeśli znajdzie taką grę. W systemie Windows wybierz dyski do skanowania polami u góry okna.",
     "q3": "Które pliki są chronione?",
     "a3": "RomRedux pomija chronione ścieżki, łącza i nieodpowiednie pliki. Przy zajętych plikach krótko czeka. Zachowaj osobną kopię zapasową ważnych danych.",
     "q4": "Czy wyszukiwanie przez AI rozpakowuje pliki?",
@@ -981,7 +981,7 @@ const texts = {
     "why1": "Novos ficheiros, atualizações, índices de pesquisa e cópias temporárias ocupam espaço. No Windows, abrir para escrita pode remover a compressão.",
     "why2": "Memória → O que voltou a encher? mostra quanto do espaço poupado voltou a ser ocupado e que pastas cresceram. Só verifica, não altera ficheiros.",
     "why3": "O tamanho dos candidatos inclui os ficheiros inteiros. Clique em Medir para estimar a poupança possível.",
-    "whyIdle": "Com Definições → Sugerir quando inativo, após 30 minutos de inatividade o RomRedux verifica as pastas da lista já comprimidas. Se a poupança parecer ter diminuído, escolha Analisar, selecione as pastas e confirme com Recomprimir. Mais tarde adia o aviso 6 horas nesta sessão. A verificação automática mantém os ficheiros intactos.",
+    "whyIdle": "Com Definições → Sugerir quando inativo, após 30 minutos de inatividade o RomRedux verifica as pastas da lista já comprimidas. Se a poupança parecer ter diminuído, escolha Analisar, selecione as pastas e confirme com Recomprimir. Mais tarde adia o aviso 6 horas nesta sessão. A verificação automática mantém os ficheiros intactos. No Windows, Definições → Vigiar pastas verifica uma pasta alterada após cinco minutos de inatividade e avisa se for preciso. Começa desativada e nunca comprime sozinha.",
     "sim": "Windows · Teste LZX",
     "read": "Só leitura",
     "index": "Adicionar índice",
@@ -994,7 +994,7 @@ const texts = {
     "q1": "O que acontece se descomprimir?",
     "a1": "Descomprimir repõe os ficheiros elegíveis sem compressão. Garanta espaço livre suficiente. Remover uma pasta da lista mantém a compressão.",
     "q2": "O que devo comprimir?",
-    "a2": "Comece por jogos e programas que mudem pouco. Fotos, vídeos e arquivos podem já estar comprimidos. Evite bases de dados ativas, pastas temporárias e discos virtuais. Os jogos que usam DirectStorage podem carregar mais devagar depois de comprimidos. No Windows, o RomRedux pergunta primeiro se encontrar um.",
+    "a2": "Comece por jogos e programas que mudem pouco. Fotos, vídeos e arquivos podem já estar comprimidos. Evite bases de dados ativas, pastas temporárias e discos virtuais. Os jogos que usam DirectStorage podem carregar mais devagar depois de comprimidos. No Windows, o RomRedux pergunta primeiro se encontrar um. No Windows, escolha os discos a analisar com as caixas no topo da janela.",
     "q3": "Que ficheiros ficam protegidos?",
     "a3": "O RomRedux ignora caminhos protegidos, ligações e ficheiros inadequados. Aguarda brevemente por ficheiros em uso. Guarde uma cópia separada dos dados importantes.",
     "q4": "Uma pesquisa com IA descomprime os ficheiros?",

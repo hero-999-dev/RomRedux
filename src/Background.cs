@@ -74,12 +74,47 @@ internal static class Background
     }
 
     /// <summary>How many other copies of this program run, windows and scheduled runs alike.</summary>
-    internal static int Others()
+    internal static
+#if !MAC && !LINUX
+        unsafe
+#endif
+        int Others()
     {
+#if !MAC && !LINUX
+        // Asked every few seconds for days: this way costs no managed memory.
+        string own = Path.GetFileName(Environment.ProcessPath ?? "RomRedux.exe");
+        IntPtr list = CreateToolhelp32Snapshot(2, 0);
+        if (list != -1)
+            try
+            {
+                int found = 0;
+                var entry = new ProcessEntry { Size = sizeof(ProcessEntry) };
+                for (bool more = Process32FirstW(list, ref entry); more; more = Process32NextW(list, ref entry))
+                    if (MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.Name).Equals(own, StringComparison.OrdinalIgnoreCase)) found++;
+                return found - 1;
+            }
+            finally { CloseHandle(list); }
+#endif
         Process[] all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "RomRedux"));
         foreach (Process p in all) p.Dispose();
         return all.Length - 1;
     }
+
+#if !MAC && !LINUX
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    unsafe struct ProcessEntry
+    {
+        public int Size, Usage, Id;
+        public nint Heap;
+        public int Module, Threads, Parent, Priority, Flags;
+        public fixed char Name[260];
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, int process);
+    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool Process32FirstW(IntPtr list, ref ProcessEntry entry);
+    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool Process32NextW(IntPtr list, ref ProcessEntry entry);
+    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool CloseHandle(IntPtr handle);
+#endif
 
     /// <summary>The started copy, or null when it could not start. The caller disposes it.</summary>
     internal static Process? Start(string? argument)
@@ -246,12 +281,25 @@ internal sealed class BackgroundCheck
     readonly string profile;
     readonly IdleSavings idle;
     readonly Func<bool> wanted, others;
+#if !MAC && !LINUX
+    readonly FolderWatch watch;
+    // Folders the user was told about, each with the compression it was about: once is enough.
+    readonly HashSet<string> told = new(StringComparer.OrdinalIgnoreCase);
+    bool watched;
+#endif
     readonly (DateTime, long) image = Stamp(Environment.ProcessPath!);
     (DateTime, long) read;
     Memory memory;
 
-    internal BackgroundCheck(Memory memory, IdleSavings? idle = null, Func<bool>? wanted = null, Func<bool>? others = null)
+    internal BackgroundCheck(Memory memory, IdleSavings? idle = null, Func<bool>? wanted = null, Func<bool>? others = null
+#if !MAC && !LINUX
+        , FolderWatch? watch = null
+#endif
+        )
     {
+#if !MAC && !LINUX
+        this.watch = watch ?? new FolderWatch();
+#endif
         this.memory = memory;
         profile = memory.ProfileFile;
         read = Stamp(profile);
@@ -272,7 +320,13 @@ internal sealed class BackgroundCheck
     }
 
     internal bool Looking => idle.Checking;
-    internal void Stop() => idle.Reset();
+    internal void Stop()
+    {
+        idle.Reset();
+#if !MAC && !LINUX
+        watch.Dispose();
+#endif
+    }
 
     /// <summary>False when this copy has to end: both settings that keep it were turned off, an update put another program in its place, or RomRedux is being removed.</summary>
     internal bool Beat()
@@ -296,10 +350,38 @@ internal sealed class BackgroundCheck
             memory = Memory.Load(profile);
             L.Use(memory.Language);
             idle.Reset();
+#if !MAC && !LINUX
+            watched = false;
+#endif
         }
+#if !MAC && !LINUX
+        if (!watched)
+        {
+            watched = true;
+            watch.Use(memory.WatchFolders
+                ? IdleOffer.Baselines(memory, includeUnmeasured: true).Select(b => KeyValuePair.Create(b.Key, b.Value.Key)) : []);
+        }
+        if (watch.Due() is { Count: > 0 } due)
+        {
+            _ = CheckChanged(due); // the check below then waits for this one, or goes on while this one may not start
+        }
+#endif
         _ = Check();
         return true;
     }
+
+#if !MAC && !LINUX
+    async Task CheckChanged(List<string> due)
+    {
+        if (!await idle.CheckAsync(memory, () => !others(), _ => { }, changed: due)) return;
+        read = Stamp(profile);
+        watch.Done(due);
+        bool news = false;
+        foreach (IdleOffer offer in idle.Offers.Where(o => due.Contains(o.Path, StringComparer.OrdinalIgnoreCase)))
+            news |= told.Add(offer.Baseline.Key);
+        if (news) Found?.Invoke();
+    }
+#endif
 
     async Task Check()
     {

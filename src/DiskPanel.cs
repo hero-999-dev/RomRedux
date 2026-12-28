@@ -2,12 +2,91 @@ using System.Drawing.Drawing2D;
 
 namespace RomRedux;
 
-/// <summary>One row per ready drive: name, a bar of how full it is, free and total space.</summary>
+/// <summary>One row per ready drive: a box that takes it into the scan, a bar of how full it is, free and total space.</summary>
 public sealed class DiskPanel : Control
 {
     public int RowHeight => LogicalToDeviceUnits(30);
 
     readonly List<(string Root, string Name, long Total, long Free, string? Note)> rows = [];
+    readonly Dictionary<string, ThemedCheck> boxes = new(StringComparer.OrdinalIgnoreCase);
+    readonly ToolTip tip = new();
+    bool choosable, filling;
+
+    /// <summary>Whether a scan looks at this drive, given its root and whether it is a fixed one.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Func<string, bool, bool> Scans { get; set; } = (_, isFixed) => isFixed;
+    /// <summary>The user ticked or unticked a drive.</summary>
+    internal event Action<string, bool>? Chosen;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool Choosable
+    {
+        get => choosable;
+        set
+        {
+            choosable = value;
+            foreach (var (root, box) in boxes) box.Enabled = value && Compressible(root);
+        }
+    }
+
+    bool Compressible(string root) => rows.Any(r => r.Note == null && r.Root.Equals(root, StringComparison.OrdinalIgnoreCase));
+
+    internal static string NothingChosen => L.T("Taranacak disk seçilmedi. Pencerenin üstünden en az bir diski işaretle.");
+    static string ChooseHint => L.F("İşaretli diskler “{0}” düğmesiyle taranır.", L.T("Bilgisayarı tara"));
+
+    /// <summary>The roots of the ticked drives, in the order they are shown.</summary>
+    internal string[] ToScan() => [.. rows.Where(r => r.Note == null && boxes[r.Root].Checked).Select(r => r.Root)];
+
+    // The boxes outlive a reload, so that one keeps the focus while the free space is read again.
+    void PlaceBoxes(Dictionary<string, bool> isFixed)
+    {
+        filling = true;
+        foreach (string gone in boxes.Keys.Where(k => !isFixed.ContainsKey(k)).ToArray())
+        {
+            boxes[gone].Dispose();
+            boxes.Remove(gone);
+        }
+        foreach (var (root, name, _, _, note) in rows)
+        {
+            if (!boxes.TryGetValue(root, out ThemedCheck? box))
+            {
+                box = boxes[root] = new ThemedCheck { AutoEllipsis = true, UseMnemonic = false, Font = new Font(Font, FontStyle.Bold) };
+                box.CheckedChanged += (_, _) => { if (!filling) Chosen?.Invoke(root, box.Checked); };
+                Controls.Add(box);
+            }
+            box.Text = name;
+            box.Checked = note == null && Scans(root, isFixed[root]);
+            box.Enabled = choosable && note == null;
+            box.AccessibleDescription = note ?? ChooseHint;
+            tip.SetToolTip(box, note ?? ChooseHint);
+        }
+        filling = false;
+        MoveBoxes();
+    }
+
+    void MoveBoxes()
+    {
+        for (int i = 0; i < rows.Count; i++)
+            if (boxes.TryGetValue(rows[i].Root, out ThemedCheck? box))
+            {
+                box.Bounds = new Rectangle(LogicalToDeviceUnits(2), i * RowHeight, LogicalToDeviceUnits(158), RowHeight);
+                box.TabIndex = i;
+            }
+    }
+
+    /// <summary>The whole row answers, not only the small box.</summary>
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        int row = e.Y / RowHeight;
+        if (e.Button == MouseButtons.Left && row >= 0 && row < rows.Count && boxes[rows[row].Root] is { Enabled: true } box) box.Checked = !box.Checked;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) tip.Dispose();
+        base.Dispose(disposing);
+    }
     string[] preferred = [];
 
     internal void Prioritize(IEnumerable<string> paths)
@@ -17,6 +96,7 @@ public sealed class DiskPanel : Control
         preferred = volumes;
         if (Parent is Panel strip) strip.AutoScrollPosition = Point.Empty;
         SortRows();
+        MoveBoxes();
         Invalidate();
     }
 
@@ -39,39 +119,43 @@ public sealed class DiskPanel : Control
     /// <summary>What stands in place of the bar when Windows cannot compress on a drive, or null when it can.</summary>
     internal static string? Note(string format) => format == "NTFS" ? null : L.F("{0} biçiminde · sıkıştırılamaz", format);
 
-    /// <summary>Which drives a scan looked at, and why it left the others out.</summary>
-    internal static string ScanNote()
+    /// <summary>What a scan found on each drive, and why it left the others out.</summary>
+    internal static string ScanNote(IReadOnlyCollection<string> scanned, IReadOnlyCollection<Suggestion>? found)
     {
-        var drives = new List<(string Name, string Format, bool Fixed)>();
+        var drives = new List<(string Name, string Format)>();
         foreach (DriveInfo drive in DriveInfo.GetDrives())
         {
             try
             {
                 if (drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady)
-                    drives.Add((drive.Name.TrimEnd('\\'), drive.DriveFormat, drive.DriveType == DriveType.Fixed));
+                    drives.Add((drive.Name, drive.DriveFormat));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Pulled out meanwhile.
             }
         }
-        return ScanNote(drives);
+        return ScanNote(drives, scanned, found);
     }
 
-    /// <summary>The same rule as <see cref="Native.ScanRoots"/>: fixed NTFS drives are scanned.</summary>
-    internal static string ScanNote(IReadOnlyCollection<(string Name, string Format, bool Fixed)> drives)
+    internal static string ScanNote(IReadOnlyCollection<(string Name, string Format)> drives, IReadOnlyCollection<string> scanned,
+        IReadOnlyCollection<Suggestion>? found)
     {
-        string note = L.F("Taranan diskler: {0}.", string.Join(", ", drives.Where(d => d.Fixed && d.Format == "NTFS").Select(d => d.Name)));
-        string[] other = [.. drives.Where(d => d.Format != "NTFS").Select(d => $"{d.Name} ({d.Format})")];
+        static string Short(string root) => Path.TrimEndingDirectorySeparator(root).TrimEnd(Path.DirectorySeparatorChar);
+        var ignore = StringComparer.OrdinalIgnoreCase;
+        string note = L.F("Taranan diskler: {0}.", string.Join(", ", scanned.Select(root =>
+            L.F("{0} ({1:N0} öneri)", Short(root), found?.Count(s => ignore.Equals(Native.VolumeOf(s.Path), root)) ?? 0))));
+        string[] other = [.. drives.Where(d => d.Format != "NTFS").Select(d => $"{Short(d.Name)} ({d.Format})")];
         if (other.Length > 0) note += " " + L.F("NTFS olmadığı için atlanan: {0}.", string.Join(", ", other));
-        string[] portable = [.. drives.Where(d => !d.Fixed && d.Format == "NTFS").Select(d => d.Name)];
-        if (portable.Length > 0) note += " " + L.F("Çıkarılabilir disk taranmaz, klasörünü elle ekle: {0}.", string.Join(", ", portable));
+        string[] left = [.. drives.Where(d => d.Format == "NTFS" && !scanned.Contains(d.Name, ignore)).Select(d => Short(d.Name))];
+        if (left.Length > 0) note += " " + L.F("İşaretli olmadığı için taranmayan: {0}.", string.Join(", ", left));
         return note;
     }
 
     public void Reload()
     {
         rows.Clear();
+        var isFixed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (DriveInfo drive in DriveInfo.GetDrives())
         {
             if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
@@ -80,6 +164,7 @@ public sealed class DiskPanel : Control
                 if (!drive.IsReady) continue;
                 string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "" : "  " + drive.VolumeLabel;
                 rows.Add((drive.Name, drive.Name.TrimEnd('\\') + label, drive.TotalSize, drive.AvailableFreeSpace, Note(drive.DriveFormat)));
+                isFixed[drive.Name] = drive.DriveType == DriveType.Fixed;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -87,6 +172,7 @@ public sealed class DiskPanel : Control
             }
         }
         SortRows();
+        PlaceBoxes(isFixed);
         int height = Math.Max(1, rows.Count) * RowHeight;
         if (Height != height) Height = height;
         Invalidate();
@@ -111,15 +197,11 @@ public sealed class DiskPanel : Control
         float s = Dpi;
         int rowHeight = RowHeight, nameWidth = (int)(170 * s), infoWidth = (int)(212 * s), gap = (int)(10 * s);
         int percentWidth = Math.Max(LogicalToDeviceUnits(90), TextRenderer.MeasureText(g, L.F("{0} dolu", Fmt.Pct(100)), Font).Width + gap);
-        using var bold = new Font(Font, FontStyle.Bold);
 
         for (int i = 0; i < rows.Count; i++)
         {
-            var (_, name, total, free, note) = rows[i];
+            var (_, _, total, free, note) = rows[i];
             int y = i * rowHeight;
-            TextRenderer.DrawText(g, name, bold, new Rectangle(0, y, nameWidth - gap, rowHeight), ForeColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-
             var bar = new Rectangle(nameWidth, y + (int)(10 * s), Width - nameWidth - infoWidth - percentWidth - gap, rowHeight - (int)(20 * s));
             if (note != null)
                 TextRenderer.DrawText(g, note, Font, new Rectangle(nameWidth, y, Width - nameWidth - infoWidth - gap, rowHeight), Theme.Warn,
