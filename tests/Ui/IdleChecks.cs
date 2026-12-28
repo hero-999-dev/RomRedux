@@ -317,6 +317,12 @@ static class IdleChecks
                 Require(watch.Due().Count == (i == 6 ? 1 : 0), "a folder that never rests is looked at after an hour");
                 t += TimeSpan.FromMinutes(i == 5 ? 11 : 9.9);
             }
+            using (var plugged = new FolderWatch(() => t, _ => true))
+            {
+                plugged.Use([new(folder, "key")]);
+                Require(plugged.Count == 0, "an external drive is not held");
+            }
+            Require(new uint[] { 4, 7, 12 }.All(Native.IsExternalBus) && !new uint[] { 0, 3, 8, 11, 17 }.Any(Native.IsExternalBus), "which drives are external");
             string moved = folder + " gone";
             Directory.Move(folder, moved); // possible although it is watched
             watch.Use([]);

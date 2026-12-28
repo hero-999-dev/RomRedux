@@ -246,7 +246,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   tables. Changing the window width fits the columns to the available space again.
 - **Suggestions tab:** `Scan computer` looks at big folders and lists the ones worth
   compressing with an estimated saving. On Windows, tick the drives to scan at the top of the window; the choice is
-  remembered. Fixed NTFS drives start ticked, removable ones do not. A drive that is not NTFS cannot be ticked and says why.
+  remembered. NTFS drives start ticked, external ones too; a drive you plug in appears within seconds. A drive that is not NTFS cannot be ticked and says why.
   After the scan the page names the drives it looked at, with the number of suggestions on each. Sampling gives more weight to larger files and leaves files unchanged.
   Folders qualify if any available method is estimated to save at least 200 MiB. A method with
   no expected savings will not be selected by **Select all recommended**.
@@ -317,7 +317,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - **Settings → Watch folders** (Windows) is off by default. Windows then tells RomRedux when a folder you compressed
   changes, for example after a game update. Once the folder has been quiet for ten minutes and the computer idle for
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
-  **Start in the background**. It never compresses by itself and does not watch removable drives. In a local
+  **Start in the background**. It never compresses by itself and does not watch external drives, so that they can be ejected. In a local
   measurement the background copy used about 4 MB of private memory while watching 20 folders.
 - Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.

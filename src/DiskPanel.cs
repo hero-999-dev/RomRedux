@@ -7,14 +7,14 @@ public sealed class DiskPanel : Control
 {
     public int RowHeight => LogicalToDeviceUnits(30);
 
-    readonly List<(string Root, string Name, long Total, long Free, string? Note)> rows = [];
+    readonly List<(string Root, string Name, long Total, long Free, string? Note, bool External)> rows = [];
     readonly Dictionary<string, ThemedCheck> boxes = new(StringComparer.OrdinalIgnoreCase);
     readonly ToolTip tip = new();
     bool choosable, filling;
 
-    /// <summary>Whether a scan looks at this drive, given its root and whether it is a fixed one.</summary>
+    /// <summary>Whether a scan looks at this drive, given its root.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    internal Func<string, bool, bool> Scans { get; set; } = (_, isFixed) => isFixed;
+    internal Func<string, bool> Scans { get; set; } = _ => true;
     /// <summary>The user ticked or unticked a drive.</summary>
     internal event Action<string, bool>? Chosen;
 
@@ -38,15 +38,15 @@ public sealed class DiskPanel : Control
     internal string[] ToScan() => [.. rows.Where(r => r.Note == null && boxes[r.Root].Checked).Select(r => r.Root)];
 
     // The boxes outlive a reload, so that one keeps the focus while the free space is read again.
-    void PlaceBoxes(Dictionary<string, bool> isFixed)
+    void PlaceBoxes()
     {
         filling = true;
-        foreach (string gone in boxes.Keys.Where(k => !isFixed.ContainsKey(k)).ToArray())
+        foreach (string gone in boxes.Keys.Where(k => !rows.Any(r => r.Root.Equals(k, StringComparison.OrdinalIgnoreCase))).ToArray())
         {
             boxes[gone].Dispose();
             boxes.Remove(gone);
         }
-        foreach (var (root, name, _, _, note) in rows)
+        foreach (var (root, name, _, _, note, external) in rows)
         {
             if (!boxes.TryGetValue(root, out ThemedCheck? box))
             {
@@ -55,10 +55,11 @@ public sealed class DiskPanel : Control
                 Controls.Add(box);
             }
             box.Text = name;
-            box.Checked = note == null && Scans(root, isFixed[root]);
+            box.Checked = note == null && Scans(root);
             box.Enabled = choosable && note == null;
+            string hint = (external ? name + "\n" : "") + (note ?? ChooseHint); // a long name may be cut off in the row
             box.AccessibleDescription = note ?? ChooseHint;
-            tip.SetToolTip(box, note ?? ChooseHint);
+            if (tip.GetToolTip(box) != hint) tip.SetToolTip(box, hint);
         }
         filling = false;
         MoveBoxes();
@@ -155,7 +156,6 @@ public sealed class DiskPanel : Control
     public void Reload()
     {
         rows.Clear();
-        var isFixed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (DriveInfo drive in DriveInfo.GetDrives())
         {
             if (drive.DriveType is not (DriveType.Fixed or DriveType.Removable)) continue;
@@ -163,8 +163,9 @@ public sealed class DiskPanel : Control
             {
                 if (!drive.IsReady) continue;
                 string label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "" : "  " + drive.VolumeLabel;
-                rows.Add((drive.Name, drive.Name.TrimEnd('\\') + label, drive.TotalSize, drive.AvailableFreeSpace, Note(drive.DriveFormat)));
-                isFixed[drive.Name] = drive.DriveType == DriveType.Fixed;
+                bool external = Native.IsExternal(drive);
+                string kind = external ? "  " + L.T("harici") : "";
+                rows.Add((drive.Name, drive.Name.TrimEnd('\\') + kind + label, drive.TotalSize, drive.AvailableFreeSpace, Note(drive.DriveFormat), external));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -172,7 +173,7 @@ public sealed class DiskPanel : Control
             }
         }
         SortRows();
-        PlaceBoxes(isFixed);
+        PlaceBoxes();
         int height = Math.Max(1, rows.Count) * RowHeight;
         if (Height != height) Height = height;
         Invalidate();
@@ -200,7 +201,7 @@ public sealed class DiskPanel : Control
 
         for (int i = 0; i < rows.Count; i++)
         {
-            var (_, _, total, free, note) = rows[i];
+            var (_, _, total, free, note, _) = rows[i];
             int y = i * rowHeight;
             var bar = new Rectangle(nameWidth, y + (int)(10 * s), Width - nameWidth - infoWidth - percentWidth - gap, rowHeight - (int)(20 * s));
             if (note != null)

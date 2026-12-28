@@ -14,7 +14,7 @@ internal sealed class FolderWatch : IDisposable
     internal static readonly TimeSpan Rest = TimeSpan.FromHours(1);
 
     internal static string Option => L.T("Klasörleri izle");
-    internal static string Hint => L.F("Sıkıştırdığın bir klasör değişince, örneğin bir oyun güncellenince, RomRedux bunu fark eder. Bilgisayar 5 dakika boş kalınca yalnızca o klasörü kontrol eder ve gerekirse bildirir. Pencere kapalıyken çalıştığı için “{0}” ayarını da açar. Çok az RAM kullanır, kendiliğinden sıkıştırmaz. Çıkarılabilir diskleri izlemez.", Background.Option);
+    internal static string Hint => L.F("Sıkıştırdığın bir klasör değişince, örneğin bir oyun güncellenince, RomRedux bunu fark eder. Bilgisayar 5 dakika boş kalınca yalnızca o klasörü kontrol eder ve gerekirse bildirir. Pencere kapalıyken çalıştığı için “{0}” ayarını da açar. Çok az RAM kullanır, kendiliğinden sıkıştırmaz. Harici diskleri izlemez.", Background.Option);
 
     sealed class Item(string key, IntPtr handle)
     {
@@ -25,8 +25,13 @@ internal sealed class FolderWatch : IDisposable
 
     readonly Dictionary<string, Item> items = new(StringComparer.OrdinalIgnoreCase);
     readonly Func<TimeSpan> clock;
+    readonly Func<DriveInfo, bool> external;
 
-    internal FolderWatch(Func<TimeSpan>? clock = null) => this.clock = clock ?? (() => TimeSpan.FromMilliseconds(Environment.TickCount64));
+    internal FolderWatch(Func<TimeSpan>? clock = null, Func<DriveInfo, bool>? external = null)
+    {
+        this.clock = clock ?? (() => TimeSpan.FromMilliseconds(Environment.TickCount64));
+        this.external = external ?? Native.IsExternal;
+    }
 
     internal int Count => items.Count;
 
@@ -46,13 +51,13 @@ internal sealed class FolderWatch : IDisposable
         }
     }
 
-    // An open handle would keep Windows from ejecting a removable drive.
-    static bool Watchable(string path)
+    // An open handle would keep Windows from ejecting an external drive.
+    bool Watchable(string path)
     {
         try
         {
             var drive = new DriveInfo(Native.VolumeOf(path));
-            return drive.DriveType == DriveType.Fixed && drive.IsReady && drive.DriveFormat == "NTFS" && Directory.Exists(path);
+            return drive.DriveType == DriveType.Fixed && drive.IsReady && drive.DriveFormat == "NTFS" && !external(drive) && Directory.Exists(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }

@@ -55,17 +55,36 @@ static class Native
 
     public static bool IsNeverSuggested(string path) => NeverSuggested.IsMatch(path);
 
-    /// <summary>Where a scan of the whole computer starts: the fixed NTFS drives.</summary>
+    /// <summary>Where a scan of the whole computer starts: every NTFS drive in or on it.</summary>
     public static IEnumerable<string> ScanRoots()
     {
         foreach (DriveInfo drive in DriveInfo.GetDrives())
         {
             bool ntfs = false;
-            try { ntfs = drive.DriveType == DriveType.Fixed && drive.IsReady && drive.DriveFormat == "NTFS"; }
+            try { ntfs = drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady && drive.DriveFormat == "NTFS"; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             if (ntfs) yield return drive.Name;
         }
     }
+
+    /// <summary>
+    /// Whether a drive is one that gets plugged in and pulled out. Windows calls a USB hard disk or SSD "fixed", so the
+    /// connection itself is asked for. Needs no rights and opens nothing for reading; without an answer it is an inner one.
+    /// </summary>
+    public static unsafe bool IsExternal(DriveInfo drive)
+    {
+        if (drive.DriveType == DriveType.Removable) return true;
+        if (drive.DriveType != DriveType.Fixed) return false;
+        using var volume = CreateFileW(@"\\.\" + drive.Name.TrimEnd('\\'), 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (volume.IsInvalid) return false;
+        uint* query = stackalloc uint[3] { 0, 0, 0 }; // the standard description of the device
+        uint* answer = stackalloc uint[256];
+        return DeviceIoControl(volume, 0x2D1400, (IntPtr)query, 12, (IntPtr)answer, 1024, out uint got, IntPtr.Zero) && got >= 32
+            && IsExternalBus(answer[7]);
+    }
+
+    /// <summary>FireWire, USB and SD, in Windows' own numbers.</summary>
+    internal static bool IsExternalBus(uint bus) => bus is 4 or 7 or 12;
 
     /// <summary>The drive a path is on, as <see cref="DriveInfo"/> takes it.</summary>
     public static string VolumeOf(string path) => Path.GetPathRoot(path)!;

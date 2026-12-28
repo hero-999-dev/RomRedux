@@ -180,8 +180,8 @@ public sealed partial class Memory
     internal bool Suggests => SuggestWhenIdle || WatchFolders;
     /// <summary>Drives the user ticked or unticked for the scan, by root; the others follow <see cref="Scans"/>.</summary>
     public Dictionary<string, bool> ScanDisks { get; set => field = value ?? []; } = [];
-    /// <summary>Whether a scan looks at this drive. Without a word from the user a fixed one is scanned and a removable one is not.</summary>
-    internal bool Scans(string root, bool isFixed) => ScanDisks.TryGetValue(root, out bool on) ? on : isFixed;
+    /// <summary>Whether a scan looks at this drive. Every one is, external ones too, until the user unticks it.</summary>
+    internal bool Scans(string root) => !ScanDisks.TryGetValue(root, out bool on) || on;
     /// <summary>Closing the window leaves the copy beside the clock running.</summary>
     public bool StayOpen { get; set; }
     /// <summary>The guide opened by itself once, at the first start.</summary>

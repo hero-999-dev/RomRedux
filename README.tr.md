@@ -246,7 +246,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   değiştirdiğinde sütunlar yeni alana uyum sağlar.
 - **Öneriler sekmesi:** `Bilgisayarı tara` büyük klasörlere bakar ve
   sıkıştırmaya değer olanları tahmini kazançla sıralar. Windows’ta taranacak diskleri pencerenin üstünden
-  işaretlersin; seçimin hatırlanır. Sabit NTFS diskler işaretli, çıkarılabilir olanlar işaretsiz başlar.
+  işaretlersin; seçimin hatırlanır. NTFS diskler, harici olanlar da, işaretli başlar; taktığın disk birkaç saniyede görünür.
   NTFS olmayan disk işaretlenemez ve nedenini yazar. Tarama bitince hangi disklere bakıldığı ve
   her birinde kaç öneri bulunduğu yazar. Örneklemede büyük dosyalara daha çok
   ağırlık verilir. Dosyalar değişmez. En az bir yöntemle 200 MiB kazanç bekleniyorsa klasör
@@ -319,7 +319,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - **Ayarlar → Klasörleri izle** (Windows) başlangıçta kapalıdır. Açarsan sıkıştırdığın bir klasör değişince,
   örneğin bir oyun güncellenince, Windows bunu RomRedux’a haber verir. Klasör on dakika değişmez ve bilgisayar beş dakika
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
-  **Arka planda başlat** da açılır. Kendiliğinden sıkıştırmaz, çıkarılabilir diskleri izlemez. Yerel ölçümde
+  **Arka planda başlat** da açılır. Kendiliğinden sıkıştırmaz, güvenle çıkarılabilsinler diye harici diskleri izlemez. Yerel ölçümde
   arka plandaki kopya 20 klasörü izlerken yaklaşık 4 MB özel bellek kullandı.
 - Yeniden sıkıştırmayı boştayken çıkan öneri ve otomatik tekrar yapar; kendin başlatmak için **Sıkıştır** düğmesini kullan. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.

@@ -425,6 +425,7 @@ function Test-RomReduxNotes {
     $root = [IO.Path]::GetPathRoot([Environment]::SystemDirectory)
     $box = $boxes[$root]
     if (!$box -or !$box.Enabled -or !$box.Checked -or (& $scans) -notcontains $root) { throw "$language - the system drive is not chosen by itself" }
+    if (![RomRedux.Memory]::new().GetType().GetMethod('Scans', $inside).Invoke([RomRedux.Memory]::new(), @('Z:\'))) { throw "$language - a newly connected drive is not chosen by itself" }
     if (!$disks.ClientRectangle.Contains($box.Bounds) -or $box.PreferredSize.Height -gt $box.Height) { throw "$language - the drive's box does not fit" }
     $box.Checked = $false
     if ((& $scans) -contains $root -or $memory.ScanDisks[$root] -ne $false) { throw "$language - an unticked drive is scanned" }
