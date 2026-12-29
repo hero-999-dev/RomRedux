@@ -359,6 +359,9 @@ static class ReleaseChecks
         UninstallChecks.Run(Path.Combine(root, "uninstall"));
 #if !UNIX_TESTS
         MovingChecks.Run(Path.Combine(root, "moving"));
+        // Windows' own drive always has the filter: ready with rights, a clear refusal without, never a crash.
+        Check(Native.AttachWof(Native.VolumeOf(Environment.SystemDirectory)) ==
+            (Environment.IsPrivilegedProcess ? Native.WofAttach.Ready : Native.WofAttach.NeedsAdmin), "compression filter");
 #endif
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");

@@ -191,6 +191,7 @@ static class Native
         var retry = new BusyRetry();
         FileStamp? original = null;
         string name = LongPath(path);
+        bool attached = false;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -228,6 +229,16 @@ static class Native
                         if (error == NotExternallyBacked) return (Outcome.Skipped, null);
                     }
                     if (error == 0) return (Outcome.Changed, null);
+                }
+            }
+            // ERROR_INVALID_FUNCTION: nothing on this drive answers the request, because WOF is not attached to it.
+            if (error == 1 && algorithm != null && !attached)
+            {
+                attached = true;
+                switch (AttachWof(VolumeOf(path)))
+                {
+                    case WofAttach.Ready: continue;
+                    case WofAttach.NeedsAdmin: return (Outcome.Failed, Engine.DriveReason);
                 }
             }
             // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE.
@@ -331,6 +342,59 @@ static class Native
     {
         public uint Algorithm;
         public uint Flags;
+    }
+
+    internal enum WofAttach { Ready, NeedsAdmin, Failed }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct TokenPrivilege { public uint Count; public long Luid; public uint Attributes; }
+
+    [DllImport("FltLib.dll", CharSet = CharSet.Unicode)]
+    static extern int FilterAttach(string filter, string volume, string? instance, uint nameLength, IntPtr createdName);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(IntPtr process, uint access, out SafeAccessTokenHandle token);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool LookupPrivilegeValueW(string? system, string name, out long luid);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool AdjustTokenPrivileges(SafeAccessTokenHandle token, bool disableAll, ref TokenPrivilege state, uint length, IntPtr previous, IntPtr returned);
+
+    static readonly object attaching = new();
+
+    /// <summary>
+    /// Attaches Windows' compression filter to a drive. Windows may attach it only to its own drive until another
+    /// one holds a compressed file. Needs administrator rights; a drive that already has it counts as ready.
+    /// </summary>
+    internal static WofAttach AttachWof(string root)
+    {
+        const int nameCollision = unchecked((int)0x801F0012), altitudeCollision = unchecked((int)0x801F0011);
+        const int accessDenied = unchecked((int)0x80070005), privilegeNotHeld = unchecked((int)0x80070522);
+        lock (attaching)
+        {
+            try
+            {
+                AllowDriverLoad();
+                return FilterAttach("Wof", root.TrimEnd('\\'), null, 0, IntPtr.Zero) switch
+                {
+                    0 or nameCollision or altitudeCollision => WofAttach.Ready,
+                    accessDenied or privilegeNotHeld => WofAttach.NeedsAdmin,
+                    _ => WofAttach.Failed,
+                };
+            }
+            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return WofAttach.Failed; }
+        }
+    }
+
+    /// <summary>An administrator holds SeLoadDriverPrivilege switched off. Without it the attach below is refused, which is the answer.</summary>
+    static void AllowDriverLoad()
+    {
+        const uint adjustAndQuery = 0x28, enabled = 2;
+        if (!OpenProcessToken(new IntPtr(-1), adjustAndQuery, out var token)) return;
+        using (token)
+        {
+            var state = new TokenPrivilege { Count = 1, Attributes = enabled };
+            if (LookupPrivilegeValueW(null, "SeLoadDriverPrivilege", out state.Luid))
+                AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero);
+        }
     }
 
     [DllImport("WofUtil.dll")]

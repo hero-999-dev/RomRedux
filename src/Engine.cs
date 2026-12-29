@@ -102,6 +102,8 @@ public sealed class Engine
 
     /// <summary>The reason given for a file the system would not let this user change.</summary>
     public static readonly string DeniedReason = L.N("erişim reddedildi");
+    /// <summary>Windows only: the drive has no compression filter yet and attaching it takes an administrator.</summary>
+    public static readonly string DriveReason = L.N("bu diskte sıkıştırma için yönetici izni gerekiyor");
 
     // Reasons that pass by themselves: the file was open, had just been written or is gone.
     // Everything else (identity, access, disk, an unknown error) is a refusal.

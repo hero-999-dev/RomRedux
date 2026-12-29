@@ -2335,6 +2335,8 @@ public sealed partial class MainForm : Form
         {
             if (eng.AccessDenied > 0 && !elevated)
                 text.AppendLine(L.F("{0:N0} dosyaya erişim reddedildi: yönetici olarak yeniden başlatıp tekrar dene.", eng.AccessDenied));
+            if (!elevated && results.Any(r => r.Failures.Any(f => f.Reason == Engine.DriveReason)))
+                text.AppendLine(L.T("Windows bu diskte dosya sıkıştırmayı henüz açmamış: RomRedux’u yönetici olarak yeniden başlatıp yeniden sıkıştır."));
             text.AppendLine(L.T("Başarısız dosyalardan örnekler:"));
             foreach (string error in eng.Errors.Take(8)) text.AppendLine("  " + error);
             text.AppendLine(L.T("Hepsi sebebiyle birlikte Hafıza sekmesinde, bu işlemin raporunda."));
@@ -2676,6 +2678,8 @@ public sealed partial class MainForm : Form
         var groups = report.Failed.Where(g => run.Any(h => string.Equals(h.Path, g.Target, StringComparison.OrdinalIgnoreCase))).ToList();
         if (!report.Elevated && groups.Any(g => g.Files.Any(f => f.Reason == Engine.DeniedReason)))
             node.Nodes.Add(L.T("Erişimi reddedilenler için: yönetici olarak yeniden başlat ve aynı klasörleri yeniden sıkıştır."));
+        if (!report.Elevated && groups.Any(g => g.Files.Any(f => f.Reason == Engine.DriveReason)))
+            node.Nodes.Add(L.T("Windows bu diskte dosya sıkıştırmayı henüz açmamış: RomRedux’u yönetici olarak yeniden başlatıp yeniden sıkıştır."));
         foreach (var group in groups)
         {
             string reasons = string.Join(", ", group.Files.GroupBy(f => f.Reason).OrderByDescending(r => r.Count()).Select(r => $"{r.Count():N0} {L.Reason(r.Key)}"));
