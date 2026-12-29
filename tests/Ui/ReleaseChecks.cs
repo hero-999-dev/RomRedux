@@ -357,6 +357,9 @@ static class ReleaseChecks
         Cron();
         BackgroundStart(root);
         UninstallChecks.Run(Path.Combine(root, "uninstall"));
+#if !UNIX_TESTS
+        MovingChecks.Run(Path.Combine(root, "moving"));
+#endif
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");
         History(folder);

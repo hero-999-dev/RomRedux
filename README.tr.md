@@ -117,11 +117,12 @@ tutar. Rapor dosyaları her dilde Türkçe yazılır.
 Gerekenler: 64 bit Windows 10 ya da 11, NTFS bir sürücü. GitHub'daki sürümün iki indirmesi de .NET 10'u içinde taşır:
 
 - **`RomRedux-Setup.exe`** RomRedux'u yalnızca senin hesabına kurar, yönetici hakkı istemez. Başlat menüsüne ve Windows'un
-  yüklü uygulamalar listesine ekler; oradan kaldırabilirsin. Masaüstü kısayolu isteğe bağlıdır.
+  yüklü uygulamalar listesine ekler; oradan kaldırabilirsin. Masaüstüne kısayol isteyip istemediğini sorar.
 - **`RomRedux-Windows.zip`** kurulum istemez: yazabildiğin bir klasöre çıkar ve `RomRedux.exe`yi çalıştır.
 
-İkisi de uygulamanın içinden güncellenir. ZIP'ten kurulu sürüme listelerin ve geçmişinle geçmek için kurulumda ZIP kopyasının
-klasörünü seç ya da oradaki `RomRedux-Data` klasörünü kurulan `RomRedux.exe`nin yanına kopyala.
+İkisi de uygulamanın içinden güncellenir. ZIP kopyası, güncellemeden sonra bir kez kurulu sürüme geçmek isteyip istemediğini
+sorar. Kabul edersen program listeleri, geçmişi ve raporlarıyla taşınır, eski kopya silinir; kendi dosyaların kalır. Aynısını
+sonra **Ayarlar → Bilgisayara kur** ile de yapabilirsin. Harici diskteki kopya olduğu gibi kalır.
 
 Depodaki `app\` ise .NET 10 Desktop Runtime ister:
 

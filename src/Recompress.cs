@@ -279,6 +279,27 @@ public static class Schedule
         catch (IOException) { return null; } // no such task
     }
 
+    /// <summary>
+    /// Lets the task that starts the first program start the second one, with its days, hour and rights as they are.
+    /// The same program twice only asks whether Windows allows it. Null when it worked or there is no such task.
+    /// </summary>
+    internal static string? Move(string from, string to)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            if (TaskProgram() is not { } program || !program.Trim('"').Equals(from, StringComparison.OrdinalIgnoreCase)) return null;
+            dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+            service.Connect();
+            dynamic folder = service.GetFolder("\\");
+            dynamic task = folder.GetTask(TaskName).Definition;
+            task.Actions.Item(1).Path = program.StartsWith('"') ? $"\"{to}\"" : to;
+            folder.RegisterTaskDefinition(TaskName, task, 4, null, null, (int)task.Principal.LogonType, null); // 4: only change it
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { return e.Message; }
+    }
+
     internal readonly record struct CronResult(int Code, string Output, string Error);
     static string? CronLine(string exe, Repeat repeat) =>
         !exe.StartsWith('/') || exe.Contains('%') || exe.Any(char.IsControl) ? null :

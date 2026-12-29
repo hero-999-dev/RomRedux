@@ -147,7 +147,7 @@ internal static class Uninstall
     internal static bool NeedsAdmin(Place at, bool elevated) =>
         OperatingSystem.IsWindows() && !elevated && (!at.ByWinget && !CanWrite(at.Home) || at.Repeat() != null);
 
-    static bool CanWrite(string folder)
+    internal static bool CanWrite(string folder)
     {
         try
         {
@@ -170,16 +170,7 @@ internal static class Uninstall
         if (OperatingSystem.IsWindows())
         {
             foreach (string link in Links(at)) Erase(link, left);
-            Erase(Path.Combine(at.Home, Memory.DataFolder), left);
-            // The records of 0.2 and older, where they could not be moved.
-            if (string.Equals(Path.GetDirectoryName(at.Profile), at.Home, StringComparison.OrdinalIgnoreCase))
-            {
-                foreach (string file in Matching(at.Home, "^memory\\.json")) Erase(file, left);
-                Erase(Path.Combine(at.Home, "reports"), left);
-            }
-            foreach (string file in Matching(at.Home, @"^(\.romredux~update-|\.romredux[~-]probe-|RomRedux\.exe\.setup$|" + Regex.Escape(Path.GetFileName(at.Exe)) + @"\.([0-9a-f]{32}\.update-new|old)$)"))
-                Erase(file, left);
-            if (!at.ByWinget) Erase(Path.Combine(at.Home, WindowsFile), left);
+            EraseBeside(at, left);
         }
         else
         {
@@ -205,6 +196,21 @@ internal static class Uninstall
         foreach (string file in Matching(at.Temp, @"^romredux-[0-9a-f]{32}-RomRedux-")) Erase(file, left);
         Erase(at.Local, left);
         return left;
+    }
+
+    /// <summary>What lies beside the program on Windows: its records, what updates left and the uninstall file.</summary>
+    internal static void EraseBeside(Place at, List<string> left)
+    {
+        Erase(Path.Combine(at.Home, Memory.DataFolder), left);
+        // The records of 0.2 and older, where they could not be moved.
+        if (string.Equals(Path.GetDirectoryName(at.Profile), at.Home, StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (string file in Matching(at.Home, "^memory\\.json")) Erase(file, left);
+            Erase(Path.Combine(at.Home, "reports"), left);
+        }
+        foreach (string file in Matching(at.Home, @"^(\.romredux~update-|\.romredux[~-]probe-|RomRedux\.exe\.setup$|" + Regex.Escape(Path.GetFileName(at.Exe)) + @"\.([0-9a-f]{32}\.update-new|old)$)"))
+            Erase(file, left);
+        if (!at.ByWinget) Erase(Path.Combine(at.Home, WindowsFile), left);
     }
 
     /// <summary>The files of the program itself; empty when the package's own list cannot be read.</summary>
@@ -234,22 +240,23 @@ internal static class Uninstall
     /// <summary>
     /// Leaves a small command of the system waiting for this process to end; it then deletes the program. A folder
     /// goes only when it is empty and carries RomRedux's name. False when the program has to be deleted by hand.
+    /// <paramref name="unpacked"/>: also what Windows' copy unpacked into the temporary folder.
     /// </summary>
-    internal static bool Finish(Place at)
+    internal static bool Finish(Place at, bool unpacked = true)
     {
         if (at.ByWinget) return true; // winget deletes what it brought
         List<string> files = Program(at);
         if (files.Count == 0 || !CanWrite(at.Bundle is { } app ? Path.GetDirectoryName(app)! : at.Home)) return false;
         try
         {
-            using Process? waiting = Process.Start(OperatingSystem.IsWindows() ? WindowsCommand(at, files) : UnixCommand(at, files));
+            using Process? waiting = Process.Start(OperatingSystem.IsWindows() ? WindowsCommand(at, files, unpacked) : UnixCommand(at, files));
             return waiting != null;
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { return false; }
     }
 
     // The paths travel in environment variables, so no character in them can become part of the command.
-    static ProcessStartInfo WindowsCommand(Place at, List<string> files)
+    static ProcessStartInfo WindowsCommand(Place at, List<string> files, bool withUnpacked)
     {
         var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
         {
@@ -265,7 +272,7 @@ internal static class Uninstall
         info.Environment["RR_0"] = files[0];
         foreach (string file in files.Skip(1)) Step("del /f /q", file);
         string unpacked = Path.Combine(at.Temp, ".net", Path.GetFileNameWithoutExtension(at.Exe));
-        if (Directory.Exists(unpacked))
+        if (withUnpacked && Directory.Exists(unpacked))
         {
             Step("rd /s /q", unpacked);
             Step("rd", Path.GetDirectoryName(unpacked)!);
@@ -362,7 +369,7 @@ internal static class Uninstall
     }
 
     /// <summary>The shortcuts that open this copy or its uninstall file, whatever their names.</summary>
-    static List<string> Links(Place at)
+    internal static List<string> Links(Place at)
     {
         var found = new List<string>();
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
@@ -377,7 +384,7 @@ internal static class Uninstall
         return found;
     }
 
-    static string? Target(string link)
+    internal static string? Target(string link)
     {
         try
         {
@@ -390,6 +397,20 @@ internal static class Uninstall
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException or InvalidCastException) { return null; }
     }
 
+    /// <summary>Makes the shortcut, or lets one that is there open another program and keeps the rest of it.</summary>
+    internal static void Aim(string link, string target, string folder)
+    {
+        var shell = (IShellLink)new ShellLink();
+        if (File.Exists(link)) ((IPersistFile)shell).Load(link, 2); // to be read and written
+        var icon = new StringBuilder(4096);
+        shell.GetIconLocation(icon, icon.Capacity, out int number);
+        shell.SetPath(target);
+        shell.SetWorkingDirectory(folder);
+        if (icon.Length > 0 && Path.GetFileName(icon.ToString()).Equals(Path.GetFileName(target), StringComparison.OrdinalIgnoreCase))
+            shell.SetIconLocation(target, number);
+        ((IPersistFile)shell).Save(link, true);
+    }
+
     // The system's own interface: the script one (WScript.Shell) fails on letters outside the computer's code page.
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     internal class ShellLink { }
@@ -399,9 +420,12 @@ internal static class Uninstall
     {
         void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder file, int size, nint data, uint flags);
         // Unused, but they hold their places in the table.
-        void GetIDList(); void SetIDList(); void GetDescription(); void SetDescription(); void GetWorkingDirectory(); void SetWorkingDirectory();
+        void GetIDList(); void SetIDList(); void GetDescription(); void SetDescription(); void GetWorkingDirectory();
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string folder);
         void GetArguments(); void SetArguments(); void GetHotkey(); void SetHotkey(); void GetShowCmd(); void SetShowCmd();
-        void GetIconLocation(); void SetIconLocation(); void SetRelativePath(); void Resolve();
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder file, int size, out int number);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string file, int number);
+        void SetRelativePath(); void Resolve();
         void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
     }
 

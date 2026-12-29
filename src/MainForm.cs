@@ -154,18 +154,20 @@ public sealed partial class MainForm : Form
             if (!Updater.WindowReady()) { HandOver(); return; }
             if (Uninstall.Asked) { BeginInvoke(() => _ = RemoveSelf()); return; }
             Uninstall.Stay(memory.ProfileFile);
-            idleReady = true;
-            if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
-            if (Updater.JustUpdated && background.Checked) Background.StartCopy(elevated);
-            ShellMenu.Refresh();
-            if (Asked is { } folder)
+            if (memory.MovedIn)
             {
-                Asked = null;
-                OpenFolder(folder);
-                return;
+                memory.MovedIn = false;
+                SaveProfile();
+                result.Text = Moving.Done;
             }
-            _ = Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
-            if (!Background.Reviewing) BeginInvoke(ShowFirstGuide);
+            // Before anything else starts: the answer may be that this copy ends here.
+            if (Moving.Asked || Updater.JustUpdated && !Background.Reviewing && Asked == null && memory is { MoveAsked: false, CanProcess: true } && Moving.Possible(MovePlan))
+                BeginInvoke(async () =>
+                {
+                    await MoveIn(first: true);
+                    if (!IsDisposed) Begin();
+                });
+            else Begin();
         };
         if (memoryFile == null) Activated += (_, _) => _ = CheckMissing();
         tick.Tick += OnTick;
@@ -180,6 +182,23 @@ public sealed partial class MainForm : Form
         StartPosition = FormStartPosition.Manual;
         Bounds = from.WindowState == FormWindowState.Normal ? from.Bounds : from.RestoreBounds;
         if (from.WindowState == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    /// <summary>What the first window does once it is there.</summary>
+    void Begin()
+    {
+        idleReady = true;
+        if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
+        if (Updater.JustUpdated && background.Checked) Background.StartCopy(elevated);
+        ShellMenu.Refresh();
+        if (Asked is { } folder)
+        {
+            Asked = null;
+            OpenFolder(folder);
+            return;
+        }
+        _ = Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
+        if (!Background.Reviewing) BeginInvoke(ShowFirstGuide);
     }
 
     /// <summary>What the memory file does not hold: marks, figures, notes and the open tab of the window being replaced.</summary>
@@ -452,8 +471,9 @@ public sealed partial class MainForm : Form
         Hint(check, $"RomRedux {Updater.CurrentText}\n{Updater.ReleasesPage}");
         Button support = Btn(L.T("Geliştiriciyi destekle"), () => Updater.Open(Updater.SupportPage), idleOnly: false);
         Hint(support, Updater.SupportPage);
-        bar.Controls.AddRange([check, support, Btn(L.T("Lisanslar"), ShowNotices, idleOnly: false),
-            Btn(Uninstall.Option, () => _ = RemoveSelf())]);
+        bar.Controls.AddRange([check, support, Btn(L.T("Lisanslar"), ShowNotices, idleOnly: false)]);
+        if (memoryFile == null && Moving.Possible(MovePlan)) bar.Controls.Add(Btn(Moving.Option, () => _ = MoveIn(first: false)));
+        bar.Controls.Add(Btn(Uninstall.Option, () => _ = RemoveSelf()));
         checkNote.TextChanged += (_, _) => checkNote.Visible = checkNote.Text.Length > 0;
         return bar;
     }
@@ -1327,6 +1347,66 @@ public sealed partial class MainForm : Form
             return true;
         }
         catch (System.ComponentModel.Win32Exception) { return false; }
+    }
+
+    Moving.Plan MovePlan => new() { From = Uninstall.Here(memory.ProfileFile) };
+
+    /// <summary>
+    /// Turns this copy from the ZIP into the installed one, after one question. Returns only when it stays as it is;
+    /// otherwise the new copy has opened and this one ends.
+    /// </summary>
+    async Task MoveIn(bool first)
+    {
+        if (busy) return;
+        var plan = MovePlan;
+        bool asked = Moving.Asked && first, desktop = asked && Moving.AskedDesktop;
+        if (!asked)
+        {
+            bool yes = Ask(Moving.Question(plan.Home) + (first ? "\n\n" + Moving.Later : ""));
+            if (first)
+            {
+                memory.MoveAsked = true;
+                SaveProfile();
+            }
+            if (!yes) return;
+            desktop = Moving.AsksDesktop(plan) && Ask(Moving.DesktopQuestion);
+        }
+        if (busy) return;
+        engine = null;
+        idle.Reset();
+        updating = true; // the window cannot be closed half way
+        SetBusy(true);
+        stop.Enabled = stopScan.Enabled = stopReview.Enabled = false;
+        progressText.Text = Moving.Working;
+        await Updater.Settled; // the update that brought this version may still be putting its files away
+        string? why = await Task.Run(() => Uninstall.CloseOthers(plan.From));
+        if (why == null && await Task.Run(() => plan.Repeat(plan.From.Exe, plan.From.Exe)) is { } refused)
+        {
+            if (!elevated && RestartAsAdmin(desktop ? [Moving.Argument, Moving.DesktopArgument] : [Moving.Argument])) Environment.Exit(0);
+            why = elevated ? refused : Moving.Refused;
+        }
+        if (why == null)
+        {
+            memory.MovedIn = true;
+            why = !memory.Save() ? L.T("Kayıtlar taşınamadı.") : await Task.Run(() => Moving.Run(plan, Updater.CurrentText, desktop, (home, exe) =>
+            {
+                using var check = new Updater.StartupCheck();
+                check.Launch(Updater.Current, home, exe);
+            }));
+            if (why == null)
+            {
+                List<string> left = await Task.Run(() => Moving.Leave(plan));
+                if (left.Count > 0) Tell(Moving.Left(left));
+                Environment.Exit(0);
+            }
+            memory.MovedIn = false;
+            memory.Save();
+        }
+        Uninstall.Stay(memory.ProfileFile);
+        updating = false;
+        SetBusy(false);
+        progressText.Text = L.T("Hazır");
+        Tell(Moving.Failed(why));
     }
 
     /// <summary>

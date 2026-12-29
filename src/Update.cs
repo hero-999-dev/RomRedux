@@ -451,7 +451,7 @@ static class Updater
     {
         if (confirmation == null)
         {
-            _ = Task.Run(async () => { await SelfWork; CompletePending(); });
+            Settled = Task.Run(async () => { await SelfWork; CompletePending(); });
             return true;
         }
         try
@@ -466,7 +466,7 @@ static class Updater
             if (pipe.ReadAsync(answer.AsMemory(), timeout.Token).AsTask().GetAwaiter().GetResult() != 1 ||
                 answer[0] != 1) return false;
             confirmation = null;
-            _ = Task.Run(async () =>
+            Settled = Task.Run(async () =>
             {
                 WaitForPrevious(previousPid);
                 await SelfWork;
@@ -479,6 +479,9 @@ static class Updater
             return false;
         }
     }
+
+    /// <summary>The end of the last update: the old program has ended and its files are gone.</summary>
+    public static Task Settled { get; private set; } = Task.CompletedTask;
 
     /// <summary>Work the app does on its own files at start; an update waits for it before it swaps them.</summary>
     public static Task SelfWork { get; set; } = Task.CompletedTask;

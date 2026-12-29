@@ -26,6 +26,7 @@ static class Program
         }
         Background.Reviewing = args.Contains(Background.ReviewArgument);
         Uninstall.Read(args);
+        Moving.Read(args);
         Native.NameForTaskbar(TaskbarIcon.Id);
         Memory profile = Memory.Load();
         // A window that is open already answers for the folder; this copy ends.

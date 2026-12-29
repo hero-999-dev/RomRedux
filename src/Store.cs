@@ -188,6 +188,10 @@ public sealed partial class Memory
     public bool GuideShown { get; set; }
     /// <summary>The question about Windows' right-click menu was answered; Settings keeps the switch.</summary>
     public bool MenuAsked { get; set; }
+    /// <summary>The question whether a copy from the ZIP moves into the installed form was answered; Settings keeps the button.</summary>
+    public bool MoveAsked { get; set; }
+    /// <summary>This copy has just moved in; its first window says so once.</summary>
+    public bool MovedIn { get; set; }
     public List<string> Targets { get; set; } = [];
     public List<string> Excluded { get; set; } = [];
     public List<HistoryEntry> History { get; set; } = [];
@@ -288,6 +292,35 @@ public sealed partial class Memory
             return RunReport.Read(path);
         }
         catch (Exception e) when (StorageFailure(e)) { return null; }
+    }
+
+    /// <summary>The runs whose reports are still the files that were written; those can be proven again after a copy to another drive.</summary>
+    internal List<string> ProvenReports()
+    {
+        var found = new List<string>();
+        Engine guard = CreateEngine();
+        foreach (var (run, proof) in ReportProofs)
+            try { if (ReportFile(run, guard) is { } path && SafeFile(path) && Matches(path, proof)) found.Add(run); }
+            catch (Exception e) when (StorageFailure(e)) { }
+        return found;
+    }
+
+    /// <summary>Takes the copied reports of these runs for its own when they hold the same text. False when that could not be saved.</summary>
+    internal bool ProveReports(List<string> runs)
+    {
+        if (Unavailable) return false;
+        Engine guard = CreateEngine();
+        bool changed = false;
+        foreach (string run in runs)
+        {
+            if (!ReportProofs.TryGetValue(run, out var proof) || ReportFile(run, guard) is not { } path || !SafeFile(path) ||
+                Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) != proof.Hash ||
+                !Native.Identity(Path.GetDirectoryName(path)!, false, out var parent, out _, out _) ||
+                !Native.Identity(path, false, out var id, out _, out _)) continue;
+            ReportProofs[run] = new(parent, id, proof.Hash);
+            changed = true;
+        }
+        return !changed || Save();
     }
 
     static bool Matches(string path, ReportProof? proof)

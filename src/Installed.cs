@@ -23,6 +23,36 @@ internal static class Installed
         catch (Exception e) when (Refused(e)) { return false; }
     }
 
+    /// <summary>Whether an installed copy is there, in whatever folder.</summary>
+    internal static bool Somewhere()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            using RegistryKey? entry = Registry.CurrentUser.OpenSubKey(Key);
+            return entry?.GetValue("InstallLocation") is string { Length: > 0 } folder && File.Exists(Path.Combine(folder, "RomRedux.exe"));
+        }
+        catch (Exception e) when (Refused(e)) { return true; }
+    }
+
+    /// <summary>The same line the setup writes, for a copy that moves in by itself. Throws when Windows refuses.</summary>
+    internal static void Write(string folder, string version, long bytes)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string exe = Path.Combine(folder, "RomRedux.exe");
+        using RegistryKey entry = Registry.CurrentUser.CreateSubKey(Key);
+        entry.SetValue("DisplayName", "RomRedux");
+        entry.SetValue("DisplayVersion", version);
+        entry.SetValue("Publisher", "hero-999-dev");
+        entry.SetValue("DisplayIcon", exe);
+        entry.SetValue("InstallLocation", folder);
+        entry.SetValue("URLInfoAbout", "https://github.com/hero-999-dev/RomRedux");
+        entry.SetValue("UninstallString", $"\"{exe}\" {Uninstall.Argument}");
+        entry.SetValue("EstimatedSize", (int)(bytes / 1024), RegistryValueKind.DWord);
+        entry.SetValue("NoModify", 1, RegistryValueKind.DWord);
+        entry.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+    }
+
     /// <summary>After an update inside the app the list shows the new version.</summary>
     internal static void Refresh(string folder, string version)
     {

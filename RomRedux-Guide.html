@@ -234,7 +234,7 @@ footer .wrap{justify-content:space-between;gap:16px;flex-wrap:wrap}
 <section class="section" id="install">
 <div class="eyebrow" data-k="nav3">Kurulum</div>
 <h2 id="platform" data-k="pickSystem">Sistemine uygun paketi seç</h2>
-<noscript><h3>Windows · NTFS</h3><p>RomRedux-Setup.exe’yi çalıştır. Yalnızca senin hesabına kurar, yönetici hakkı istemez ve Başlat menüsüne ekler. Kurmadan kullanmak istersen ZIP’i yazabildiğin yeni bir klasöre çıkarıp RomRedux.exe’yi oradan aç. Kaynağın resmî GitHub deposu olduğunu doğrula. Windows paketinde yayıncı imzası yok. Güvenlik uyarısı alırsan kaynağı ve yayımlanmış dosya özetini doğrulamadan devam etme.</p><h3>macOS · APFS</h3><p>M serisi işlemciler için AppleSilicon, Intel işlemciler için Intel paketini seç. Arşivi aç ve RomRedux.app’i Uygulamalar’a taşı. Ücretsiz ad hoc imza geliştirici doğrulaması veya Apple noter onayı sağlamaz. “Hasarlı” uyarısı görürsen dur ve indirdiğin paketi kontrol et. 0.6.1’den geçişte uygulamayı kapat. Eski uygulamayı ayrı tut. Yeni paketi eskisiyle birleştirmeden kur. Uygulama verilerini silme.</p><h3>Linux · Btrfs</h3><p>İşlemcine uygun arşivi yeni bir klasöre çıkar. RomRedux klasöründe ./RomRedux komutuyla başlat. Hedeflerin Btrfs üzerinde olmalı. ext4 ve XFS desteklenmez. Btrfs’te dosya başına fiziksel kazanç her zaman ölçülemez. Anlık görüntüler ve paylaşılan veriler sonucu etkileyebilir.</p></noscript>
+<noscript><h3>Windows · NTFS</h3><p>RomRedux-Setup.exe’yi çalıştır. Yalnızca senin hesabına kurar, yönetici hakkı istemez ve Başlat menüsüne ekler. Kurmadan kullanmak istersen ZIP’i yazabildiğin yeni bir klasöre çıkarıp RomRedux.exe’yi oradan aç. ZIP kopyasını sonra Ayarlar’daki “Bilgisayara kur” düğmesiyle kurulu sürüme geçirebilirsin. Kaynağın resmî GitHub deposu olduğunu doğrula. Windows paketinde yayıncı imzası yok. Güvenlik uyarısı alırsan kaynağı ve yayımlanmış dosya özetini doğrulamadan devam etme.</p><h3>macOS · APFS</h3><p>M serisi işlemciler için AppleSilicon, Intel işlemciler için Intel paketini seç. Arşivi aç ve RomRedux.app’i Uygulamalar’a taşı. Ücretsiz ad hoc imza geliştirici doğrulaması veya Apple noter onayı sağlamaz. “Hasarlı” uyarısı görürsen dur ve indirdiğin paketi kontrol et. 0.6.1’den geçişte uygulamayı kapat. Eski uygulamayı ayrı tut. Yeni paketi eskisiyle birleştirmeden kur. Uygulama verilerini silme.</p><h3>Linux · Btrfs</h3><p>İşlemcine uygun arşivi yeni bir klasöre çıkar. RomRedux klasöründe ./RomRedux komutuyla başlat. Hedeflerin Btrfs üzerinde olmalı. ext4 ve XFS desteklenmez. Btrfs’te dosya başına fiziksel kazanç her zaman ölçülemez. Anlık görüntüler ve paylaşılan veriler sonucu etkileyebilir.</p></noscript>
 <div class="switch" id="systems" role="group" aria-labelledby="platform">
 <button type="button" aria-pressed="true">Windows</button><button type="button" aria-pressed="false">macOS</button><button type="button" aria-pressed="false">Linux</button>
 </div>
@@ -349,7 +349,7 @@ const texts = {
     "indexBody": "İndeks için ayrı bir 1 MiB dosya oluşturuldu. İlk dosya yine 20 KiB tuttu. Yeşil bölüm yeni dosyadır.",
     "writeBody": "Dosya yazma yetkisiyle açılıp kapatıldı. Bu sistemde içerik aynı kaldığı hâlde diskteki boyut 4 MiB’a döndü.",
     "packageHint": "0.7.3 için paketler",
-    "win": "RomRedux-Setup.exe’yi çalıştır. Yalnızca senin hesabına kurar, yönetici hakkı istemez ve Başlat menüsüne ekler. Kurmadan kullanmak istersen ZIP’i yazabildiğin yeni bir klasöre çıkarıp RomRedux.exe’yi oradan aç. Kaynağın resmî GitHub deposu olduğunu doğrula.",
+    "win": "RomRedux-Setup.exe’yi çalıştır. Yalnızca senin hesabına kurar, yönetici hakkı istemez ve Başlat menüsüne ekler. Kurmadan kullanmak istersen ZIP’i yazabildiğin yeni bir klasöre çıkarıp RomRedux.exe’yi oradan aç. ZIP kopyasını sonra Ayarlar’daki “Bilgisayara kur” düğmesiyle kurulu sürüme geçirebilirsin. Kaynağın resmî GitHub deposu olduğunu doğrula.",
     "winNote": "Windows paketinde yayıncı imzası yok. Güvenlik uyarısı alırsan kaynağı ve yayımlanmış dosya özetini doğrulamadan devam etme.",
     "mac": "M serisi işlemciler için AppleSilicon, Intel işlemciler için Intel paketini seç. Arşivi aç ve RomRedux.app’i Uygulamalar’a taşı.",
     "macNote": "Ücretsiz ad hoc imza geliştirici doğrulaması veya Apple noter onayı sağlamaz. “Hasarlı” uyarısı görürsen dur ve indirdiğin paketi kontrol et.",
@@ -444,7 +444,7 @@ const texts = {
     "indexBody": "A separate 1 MiB index was added. The original still occupied 20 KiB. Green shows the extra file.",
     "writeBody": "The file was opened with write access and closed. On this system it returned to 4 MiB on disk even though its contents stayed the same.",
     "packageHint": "Packages for 0.7.3",
-    "win": "Run RomRedux-Setup.exe. It installs for your account only, needs no administrator rights and adds RomRedux to the Start menu. To use it without installing, extract the ZIP into a new writable folder and open RomRedux.exe there. Check that the download is from the official GitHub repository.",
+    "win": "Run RomRedux-Setup.exe. It installs for your account only, needs no administrator rights and adds RomRedux to the Start menu. To use it without installing, extract the ZIP into a new writable folder and open RomRedux.exe there. You can turn that copy into the installed one later with “Install on this computer” in Settings. Check that the download is from the official GitHub repository.",
     "winNote": "The Windows package has no publisher signature. If you see a security warning, stop and check the source and published checksum.",
     "mac": "Choose AppleSilicon for M-series chips or Intel for Intel processors. Extract the archive and move RomRedux.app to Applications.",
     "macNote": "The free ad hoc signature provides no developer verification or Apple notarization. If you see a “damaged” warning, stop and check the download.",
@@ -539,7 +539,7 @@ const texts = {
     "indexBody": "Für den Index kam eine Datei von 1 MiB hinzu. Die erste Datei belegte weiter 20 KiB. Grün zeigt die neue Datei.",
     "writeBody": "Die Datei wurde mit Schreibzugriff geöffnet und geschlossen. Auf diesem System belegte sie bei gleichem Inhalt wieder 4 MiB.",
     "packageHint": "Pakete für 0.7.3",
-    "win": "Starte RomRedux-Setup.exe. Es installiert nur für dein Konto, braucht keine Administratorrechte und trägt RomRedux ins Startmenü ein. Ohne Installation: Entpacke die ZIP-Datei in einen neuen, beschreibbaren Ordner und öffne dort RomRedux.exe. Prüfe, ob die Datei aus dem offiziellen GitHub-Repository stammt.",
+    "win": "Starte RomRedux-Setup.exe. Es installiert nur für dein Konto, braucht keine Administratorrechte und trägt RomRedux ins Startmenü ein. Ohne Installation: Entpacke die ZIP-Datei in einen neuen, beschreibbaren Ordner und öffne dort RomRedux.exe. Diese Kopie kannst du später in den Einstellungen mit „Auf diesem Computer installieren“ zur installierten machen. Prüfe, ob die Datei aus dem offiziellen GitHub-Repository stammt.",
     "winNote": "Das Windows-Paket hat keine Herausgebersignatur. Halte bei einer Sicherheitswarnung an und prüfe Quelle und veröffentlichte Prüfsumme.",
     "mac": "Wähle AppleSilicon für die M-Serie oder Intel für Intel-Prozessoren. Entpacke das Archiv und verschiebe RomRedux.app nach Programme.",
     "macNote": "Die kostenlose Ad-hoc-Signatur beinhaltet weder Entwicklerprüfung noch Apple-Beglaubigung. Halte bei „beschädigt“ an und prüfe den Download.",
@@ -634,7 +634,7 @@ const texts = {
     "indexBody": "Un index séparé de 1 MiB a été ajouté en vert. Le fichier original occupe toujours 20 KiB.",
     "writeBody": "Le fichier a été ouvert en écriture, puis fermé. Sur ce système, il occupe de nouveau 4 MiB sans modification du contenu.",
     "packageHint": "Paquets de la version 0.7.3",
-    "win": "Lancez RomRedux-Setup.exe. L’installation ne concerne que votre compte, ne demande pas de droits d’administrateur et ajoute RomRedux au menu Démarrer. Pour l’utiliser sans installation, extrayez le ZIP dans un nouveau dossier accessible en écriture et ouvrez-y RomRedux.exe. Vérifiez la provenance du dépôt officiel GitHub.",
+    "win": "Lancez RomRedux-Setup.exe. L’installation ne concerne que votre compte, ne demande pas de droits d’administrateur et ajoute RomRedux au menu Démarrer. Pour l’utiliser sans installation, extrayez le ZIP dans un nouveau dossier accessible en écriture et ouvrez-y RomRedux.exe. Cette copie peut devenir la version installée plus tard avec « Installer sur cet ordinateur » dans les réglages. Vérifiez la provenance du dépôt officiel GitHub.",
     "winNote": "Le paquet Windows ne porte pas de signature d’éditeur. En cas d’alerte, arrêtez-vous et vérifiez la source et la somme de contrôle publiée.",
     "mac": "Choisissez AppleSilicon pour les puces de série M ou Intel pour les processeurs Intel. Décompressez l’archive et déplacez RomRedux.app dans Applications.",
     "macNote": "La signature ad hoc gratuite ne vérifie pas le développeur et ne fournit pas de notarisation Apple. En cas d’alerte « endommagé », arrêtez-vous et vérifiez le téléchargement.",
@@ -729,7 +729,7 @@ const texts = {
     "indexBody": "Se añadió un índice de 1 MiB en un archivo aparte. El original sigue ocupando 20 KiB. El verde muestra el archivo adicional.",
     "writeBody": "Se abrió el archivo con permiso de escritura y se cerró. En este sistema volvió a ocupar 4 MiB sin cambiar el contenido.",
     "packageHint": "Paquetes para 0.7.3",
-    "win": "Ejecuta RomRedux-Setup.exe. Se instala solo para tu cuenta, no pide permisos de administrador y añade RomRedux al menú Inicio. Para usarlo sin instalar, extrae el ZIP en una carpeta nueva con permiso de escritura y abre RomRedux.exe desde allí. Comprueba que procede del repositorio oficial de GitHub.",
+    "win": "Ejecuta RomRedux-Setup.exe. Se instala solo para tu cuenta, no pide permisos de administrador y añade RomRedux al menú Inicio. Para usarlo sin instalar, extrae el ZIP en una carpeta nueva con permiso de escritura y abre RomRedux.exe desde allí. Más tarde puedes convertir esa copia en la instalada con «Instalar en este equipo» en los ajustes. Comprueba que procede del repositorio oficial de GitHub.",
     "winNote": "El paquete de Windows no lleva firma de editor. Si hay una alerta de seguridad, detente y comprueba la fuente y el resumen de verificación publicado.",
     "mac": "Elige AppleSilicon para chips de la serie M o Intel para procesadores Intel. Extrae el archivo y mueve RomRedux.app a Aplicaciones.",
     "macNote": "La firma ad hoc gratuita no acredita al desarrollador ni incluye certificación de Apple. Si se indica que la app está dañada, detente y verifica la descarga.",
@@ -824,7 +824,7 @@ const texts = {
     "indexBody": "Un indice separato di 1 MiB è stato aggiunto in verde. L’originale occupa ancora 20 KiB.",
     "writeBody": "Il file è stato aperto in scrittura e chiuso. Su questo sistema è tornato a 4 MiB su disco anche se il contenuto è rimasto uguale.",
     "packageHint": "Pacchetti per la versione 0.7.3",
-    "win": "Avvia RomRedux-Setup.exe. Installa solo per il tuo account, non richiede diritti di amministratore e aggiunge RomRedux al menu Start. Per usarlo senza installazione, estrai lo ZIP in una nuova cartella con accesso in scrittura e apri RomRedux.exe da lì. Verifica che il file provenga dal repository ufficiale su GitHub.",
+    "win": "Avvia RomRedux-Setup.exe. Installa solo per il tuo account, non richiede diritti di amministratore e aggiunge RomRedux al menu Start. Per usarlo senza installazione, estrai lo ZIP in una nuova cartella con accesso in scrittura e apri RomRedux.exe da lì. Più tardi puoi far diventare quella copia la versione installata con “Installa su questo computer” nelle impostazioni. Verifica che il file provenga dal repository ufficiale su GitHub.",
     "winNote": "Il pacchetto Windows non ha una firma dell’editore. In caso di avviso di sicurezza fermati e verifica la fonte e il codice di controllo pubblicato.",
     "mac": "Scegli AppleSilicon per i chip della serie M o Intel per i processori Intel. Estrai l’archivio e sposta RomRedux.app in Applicazioni.",
     "macNote": "La firma ad hoc gratuita non verifica lo sviluppatore e non include l’autenticazione di Apple. Se compare un avviso di app danneggiata, fermati e verifica il download.",
@@ -919,7 +919,7 @@ const texts = {
     "indexBody": "Dodano osobny indeks o rozmiarze 1 MiB. Oryginał nadal zajmuje 20 KiB. Zielony kolor oznacza dodatkowy plik.",
     "writeBody": "Plik otwarto do zapisu i zamknięto. W tym systemie ponownie zajął 4 MiB mimo niezmienionej zawartości.",
     "packageHint": "Pakiety dla wersji 0.7.3",
-    "win": "Uruchom RomRedux-Setup.exe. Instaluje tylko dla twojego konta, nie wymaga uprawnień administratora i dodaje RomRedux do menu Start. Aby używać bez instalacji, rozpakuj ZIP do nowego folderu z prawem zapisu i otwórz tam RomRedux.exe. Sprawdź, czy plik pochodzi z oficjalnego repozytorium GitHub.",
+    "win": "Uruchom RomRedux-Setup.exe. Instaluje tylko dla twojego konta, nie wymaga uprawnień administratora i dodaje RomRedux do menu Start. Aby używać bez instalacji, rozpakuj ZIP do nowego folderu z prawem zapisu i otwórz tam RomRedux.exe. Tę kopię możesz później zamienić w zainstalowaną przyciskiem „Zainstaluj na tym komputerze” w ustawieniach. Sprawdź, czy plik pochodzi z oficjalnego repozytorium GitHub.",
     "winNote": "Pakiet Windows nie ma podpisu wydawcy. Jeśli pojawi się ostrzeżenie, zatrzymaj się i sprawdź źródło oraz opublikowaną sumę kontrolną.",
     "mac": "Wybierz AppleSilicon dla układów serii M lub Intel dla procesorów Intel. Rozpakuj archiwum i przenieś RomRedux.app do folderu Aplikacje.",
     "macNote": "Bezpłatny podpis ad hoc nie zapewnia weryfikacji twórcy ani notaryzacji Apple. W razie komunikatu o uszkodzeniu zatrzymaj się i sprawdź pobrany plik.",
@@ -1014,7 +1014,7 @@ const texts = {
     "indexBody": "Foi adicionado um índice separado de 1 MiB. O original continua a ocupar 20 KiB. A verde vê o ficheiro adicional.",
     "writeBody": "O ficheiro foi aberto para escrita e fechado. Neste sistema voltou a ocupar 4 MiB sem alterações no conteúdo.",
     "packageHint": "Pacotes para 0.7.3",
-    "win": "Execute o RomRedux-Setup.exe. Instala apenas para a sua conta, não pede direitos de administrador e adiciona o RomRedux ao menu Iniciar. Para usar sem instalar, extraia o ZIP para uma nova pasta com permissão de escrita e abra aí o RomRedux.exe. Confirme que a origem é o repositório oficial no GitHub.",
+    "win": "Execute o RomRedux-Setup.exe. Instala apenas para a sua conta, não pede direitos de administrador e adiciona o RomRedux ao menu Iniciar. Para usar sem instalar, extraia o ZIP para uma nova pasta com permissão de escrita e abra aí o RomRedux.exe. Mais tarde pode transformar essa cópia na instalada com “Instalar neste computador” nas definições. Confirme que a origem é o repositório oficial no GitHub.",
     "winNote": "O pacote Windows não tem assinatura do editor. Em caso de alerta de segurança, pare e verifique a origem e a soma de verificação publicada.",
     "mac": "Escolha AppleSilicon para chips da série M ou Intel para processadores Intel. Extraia o arquivo e mova RomRedux.app para Aplicações.",
     "macNote": "A assinatura ad hoc gratuita não verifica o programador nem inclui autenticação da Apple. Se vir um aviso de aplicação danificada, pare e verifique a transferência.",

@@ -117,11 +117,13 @@ first launch it picks the system language (English if that one is not in the lis
 Needs: 64-bit Windows 10 or 11 and an NTFS drive. Both downloads of the GitHub release carry .NET 10 with them:
 
 - **`RomRedux-Setup.exe`** installs RomRedux for your account, without administrator rights. It adds RomRedux to the Start menu
-  and to Windows' list of installed apps, where you can remove it again. The desktop shortcut is up to you.
+  and to Windows' list of installed apps, where you can remove it again. It asks whether you
+  want a desktop shortcut.
 - **`RomRedux-Windows.zip`** needs no installation: unzip it into a folder you can write to and run `RomRedux.exe`.
 
-Both update themselves from inside the app. To move from the ZIP to the installed one with your lists and history, choose the
-folder of the ZIP copy in the setup, or copy its `RomRedux-Data` folder next to the installed `RomRedux.exe`.
+Both update themselves from inside the app. After an update, a copy from the ZIP asks once whether it should become the
+installed one. If you agree, the program moves with its lists, history and reports, and the old copy is deleted; your own files
+stay. **Settings → Install on this computer** does the same later. A copy on an external drive stays as it is.
 
 The repository's own `app\` needs the .NET 10 Desktop Runtime:
 

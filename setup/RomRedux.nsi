@@ -2,9 +2,10 @@
 ;   makensis /INPUTCHARSET UTF8 /DVERSION=0.7.3 /DEXE=<RomRedux.exe> /DREMOVER=<uninstall.cmd> /DOUT=<RomRedux-Setup.exe> RomRedux.nsi
 ; For the current user only, so no administrator rights. There is no second uninstaller: Windows' list of apps starts
 ; RomRedux's own removal, and src/Installed.cs keeps the line in that list right after updates inside the app.
-; Silent: /S, with /D=<folder> last. Exit code 2: RomRedux was open, or a newer version is installed.
+; Silent: /S, with /D=<folder> last; it makes no desktop shortcut. Exit code 2: RomRedux was open, or a newer version is installed.
 Unicode true
 !include MUI2.nsh
+!include nsDialogs.nsh
 !include LogicLib.nsh
 !include FileFunc.nsh
 !include WordFunc.nsh
@@ -31,12 +32,9 @@ VIAddVersionKey LegalCopyright "MIT License"
 !define MUI_ICON "..\src\RomRedux.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\RomRedux.exe"
-!define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(Desktop)"
-!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopShortcut
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
+Page custom AskDesktop KeepDesktop
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 
@@ -50,14 +48,50 @@ VIAddVersionKey LegalCopyright "MIT License"
 !insertmacro MUI_LANGUAGE "Polish"
 !insertmacro MUI_LANGUAGE "Portuguese"
 
-LangString Desktop ${LANG_ENGLISH} "Create a desktop shortcut"
-LangString Desktop ${LANG_TURKISH} "Masaüstüne kısayol koy"
-LangString Desktop ${LANG_GERMAN} "Verknüpfung auf dem Desktop anlegen"
-LangString Desktop ${LANG_FRENCH} "Créer un raccourci sur le bureau"
-LangString Desktop ${LANG_ITALIAN} "Crea un collegamento sul desktop"
-LangString Desktop ${LANG_SPANISH} "Crear un acceso directo en el escritorio"
-LangString Desktop ${LANG_POLISH} "Utwórz skrót na pulpicie"
-LangString Desktop ${LANG_PORTUGUESE} "Criar um atalho no ambiente de trabalho"
+LangString DeskTitle ${LANG_ENGLISH} "Desktop shortcut"
+LangString DeskTitle ${LANG_TURKISH} "Masaüstü kısayolu"
+LangString DeskTitle ${LANG_GERMAN} "Desktopverknüpfung"
+LangString DeskTitle ${LANG_FRENCH} "Raccourci sur le bureau"
+LangString DeskTitle ${LANG_ITALIAN} "Collegamento sul desktop"
+LangString DeskTitle ${LANG_SPANISH} "Acceso directo en el escritorio"
+LangString DeskTitle ${LANG_POLISH} "Skrót na pulpicie"
+LangString DeskTitle ${LANG_PORTUGUESE} "Atalho no ambiente de trabalho"
+
+LangString DeskAsk ${LANG_ENGLISH} "Should RomRedux have a shortcut on the desktop?"
+LangString DeskAsk ${LANG_TURKISH} "Masaüstüne RomRedux kısayolu konsun mu?"
+LangString DeskAsk ${LANG_GERMAN} "Soll RomRedux eine Verknüpfung auf dem Desktop bekommen?"
+LangString DeskAsk ${LANG_FRENCH} "Faut-il créer un raccourci RomRedux sur le bureau ?"
+LangString DeskAsk ${LANG_ITALIAN} "Vuoi un collegamento a RomRedux sul desktop?"
+LangString DeskAsk ${LANG_SPANISH} "¿Quieres un acceso directo a RomRedux en el escritorio?"
+LangString DeskAsk ${LANG_POLISH} "Czy utworzyć skrót RomRedux na pulpicie?"
+LangString DeskAsk ${LANG_PORTUGUESE} "Quer um atalho do RomRedux no ambiente de trabalho?"
+
+LangString DeskYes ${LANG_ENGLISH} "Yes, put a shortcut on the desktop"
+LangString DeskYes ${LANG_TURKISH} "Evet, masaüstüne kısayol koy"
+LangString DeskYes ${LANG_GERMAN} "Ja, eine Verknüpfung auf dem Desktop anlegen"
+LangString DeskYes ${LANG_FRENCH} "Oui, créer un raccourci sur le bureau"
+LangString DeskYes ${LANG_ITALIAN} "Sì, crea un collegamento sul desktop"
+LangString DeskYes ${LANG_SPANISH} "Sí, crear un acceso directo en el escritorio"
+LangString DeskYes ${LANG_POLISH} "Tak, utwórz skrót na pulpicie"
+LangString DeskYes ${LANG_PORTUGUESE} "Sim, criar um atalho no ambiente de trabalho"
+
+LangString DeskNo ${LANG_ENGLISH} "No, the Start menu is enough"
+LangString DeskNo ${LANG_TURKISH} "Hayır, Başlat menüsü yeter"
+LangString DeskNo ${LANG_GERMAN} "Nein, das Startmenü genügt"
+LangString DeskNo ${LANG_FRENCH} "Non, le menu Démarrer suffit"
+LangString DeskNo ${LANG_ITALIAN} "No, basta il menu Start"
+LangString DeskNo ${LANG_SPANISH} "No, basta con el menú Inicio"
+LangString DeskNo ${LANG_POLISH} "Nie, wystarczy menu Start"
+LangString DeskNo ${LANG_PORTUGUESE} "Não, o menu Iniciar chega"
+
+LangString DeskNote ${LANG_ENGLISH} "RomRedux is added to the Start menu either way."
+LangString DeskNote ${LANG_TURKISH} "RomRedux her durumda Başlat menüsüne eklenir."
+LangString DeskNote ${LANG_GERMAN} "Ins Startmenü kommt RomRedux in jedem Fall."
+LangString DeskNote ${LANG_FRENCH} "RomRedux est ajouté au menu Démarrer dans tous les cas."
+LangString DeskNote ${LANG_ITALIAN} "RomRedux viene comunque aggiunto al menu Start."
+LangString DeskNote ${LANG_SPANISH} "RomRedux se añade al menú Inicio en cualquier caso."
+LangString DeskNote ${LANG_POLISH} "RomRedux i tak zostanie dodany do menu Start."
+LangString DeskNote ${LANG_PORTUGUESE} "O RomRedux é adicionado ao menu Iniciar em qualquer caso."
 
 LangString Open ${LANG_ENGLISH} "RomRedux is open. Close its window and quit its icon beside the clock, then choose Retry."
 LangString Open ${LANG_TURKISH} "RomRedux açık. Penceresini kapat, saatin yanındaki simgesinden de çık, sonra Yeniden Dene'yi seç."
@@ -95,6 +129,10 @@ LangString System ${LANG_SPANISH} "RomRedux necesita Windows 10 u 11 de 64 bits.
 LangString System ${LANG_POLISH} "RomRedux wymaga 64-bitowego systemu Windows 10 lub 11."
 LangString System ${LANG_PORTUGUESE} "O RomRedux precisa do Windows 10 ou 11 de 64 bits."
 
+Var Desk      ; the answer about the desktop; empty until it was asked
+Var DeskYes
+Var DeskNo
+
 Function .onInit
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
@@ -119,9 +157,45 @@ Function CheckFolder
   RMDir "$INSTDIR"      ; only when it is empty: nothing stays of a setup that is cancelled here
 FunctionEnd
 
-Function DesktopShortcut
-  SetOutPath "$INSTDIR"
-  CreateShortcut "$DESKTOP\RomRedux.lnk" "$INSTDIR\RomRedux.exe"
+; Asked before anything is copied. A shortcut that is already there stays as it is, so there is nothing to ask.
+Function AskDesktop
+  ${If} ${FileExists} "$DESKTOP\RomRedux.lnk"
+    StrCpy $Desk ""
+    Abort
+  ${EndIf}
+  ${If} $Desk == ""
+    StrCpy $Desk ${BST_CHECKED}
+    ${If} ${FileExists} "$INSTDIR\RomRedux.exe"      ; an update, and the user keeps none
+      StrCpy $Desk ${BST_UNCHECKED}
+    ${EndIf}
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "$(DeskTitle)" ""
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 20u "$(DeskAsk)"
+  Pop $0
+  ${NSD_CreateRadioButton} 8u 26u -8u 12u "$(DeskYes)"
+  Pop $DeskYes
+  ${NSD_AddStyle} $DeskYes ${WS_GROUP}
+  ${NSD_CreateRadioButton} 8u 42u -8u 12u "$(DeskNo)"
+  Pop $DeskNo
+  ${NSD_CreateLabel} 0 66u 100% 20u "$(DeskNote)"
+  Pop $0
+  ${If} $Desk == ${BST_CHECKED}
+    ${NSD_Check} $DeskYes
+    ${NSD_SetFocus} $DeskYes
+  ${Else}
+    ${NSD_Check} $DeskNo
+    ${NSD_SetFocus} $DeskNo
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function KeepDesktop
+  ${NSD_GetState} $DeskYes $Desk
 FunctionEnd
 
 Section
@@ -163,6 +237,9 @@ Section
   ${EndIf}
   File "/oname=Uninstall RomRedux.cmd" "${REMOVER}"
   CreateShortcut "$SMPROGRAMS\RomRedux.lnk" "$INSTDIR\RomRedux.exe"
+  ${If} $Desk == ${BST_CHECKED}
+    CreateShortcut "$DESKTOP\RomRedux.lnk" "$INSTDIR\RomRedux.exe"
+  ${EndIf}
 
   WriteRegStr HKCU "${KEY}" DisplayName "RomRedux"
   WriteRegStr HKCU "${KEY}" DisplayVersion "${VERSION}"
