@@ -33,6 +33,7 @@ static class Program
         if (folder != null && Tray.HandFolder(profile.ProfileFile, folder)) return;
         // Once per copy and update: a file the user deleted does not come back at every start.
         if (!Uninstall.Asked && (!profile.GuideShown || Updater.JustUpdated)) Uninstall.PutFile();
+        Installed.Refresh(Path.GetDirectoryName(Environment.ProcessPath!)!, Updater.CurrentText);
         Engine guard = profile.CreateEngine();
         Updater.SelfWork = Task.Run(() => CompressSelf(guard));
         Updater.Prepare = file =>

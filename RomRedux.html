@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RomRedux 0.7.2 · Kullanım ve test sonuçları</title>
-<meta name="description" content="Windows, macOS ve Linux için RomRedux 0.7.2. Klasör seçimi, tahmini kazanç, dosya koruması ve beş paketin test sonuçları.">
+<title>RomRedux 0.7.3 · Kullanım ve test sonuçları</title>
+<meta name="description" content="Windows, macOS ve Linux için RomRedux 0.7.3. Klasör seçimi, tahmini kazanç, dosya koruması ve paketlerin test sonuçları.">
 <style>
 :root {
   --bg: #f1f5fb; --surface: #ffffff; --surface-2: #eef5ff; --fg: #192d48; --muted: #545d66;
@@ -377,7 +377,7 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
   <div class="wrap">
     <svg id="cube" viewBox="0 0 16 16" role="img" aria-label="RomRedux simgesi: piksel bir küp"></svg>
     <div>
-      <p class="versionline">0.7.2 &nbsp;·&nbsp; Aralık 2026</p>
+      <p class="versionline">0.7.3 &nbsp;·&nbsp; Aralık 2026</p>
       <h1>RomRedux</h1>
       <p>Seçtiğin klasörlerin boyutunu ve ne kadar yer açabileceğini gör. İşlem sırasında kalan süreyi, sonrasında kazancını izle. Dosyaların aynı adla ve aynı konumda kalır.</p>
       <div class="tags"><span>Windows · NTFS</span><span>macOS · APFS</span><span>Linux · Btrfs</span></div>
@@ -406,6 +406,9 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <div class="card" style="--c: var(--b2)"><h3>Öneri sunar</h3><p>Taramayı başlattığında uygun disklerdeki klasörlerden örnekler okur. Tahmini kazanca ve son değişikliklere göre “Uygun”, “Kısmen” veya “Önerilmez” sonucunu gösterir.</p></div>
     <div class="card" style="--c: var(--b4)"><h3>Yaptığını hatırlar</h3><p>Hafıza sekmesinde açılan yeri ve varsa başarısız dosyaları inceleyebilirsin. Seçtiğin hedefi buradan geri açabilirsin.</p></div>
   </div>
+  <h3 id="yenilik-073">0.7.3’te ne geldi?</h3>
+  <p>Windows için kurulum dosyası var: <b>RomRedux-Setup.exe</b> programı yalnızca senin hesabına kurar, yönetici hakkı istemez, Başlat menüsüne ve Windows’un yüklü uygulamalar listesine ekler. Açık bir RomRedux’u kapatmaz, kapatmanı ister. ZIP ile kurulumsuz kullanım da sürüyor.</p>
+  <p>İlk ekranda iki seçenek kaldı: <b>Bilgisayarı tara</b> ve nereye basacağını pencerenin üzerinde sırayla gösteren <b>Adım adım rehber</b>. <b>Klasör ekle</b> ile <b>Dosya ekle</b> üstteki satırda. Konu konu anlatan <b>Rehber</b> Ayarlar’da.</p>
   <h3 id="yenilik-072">0.7.2’de ne değişti?</h3>
   <p>İlk açılışta kılavuz penceresi yerine yedi adımlık bir tur geliyor; ileri, geri gidebilir ya da atlayabilirsin. Başlangıç ekranı üç seçeneği açıklıyor. Uygun olmayan bir sürücü neden listede olmadığını, çok büyük bir kazanç da nedenini yazıyor.</p>
   <p>Windows’ta taranacak diskleri artık sen seçiyorsun: pencerenin üstünde her diskin bir kutusu var, seçim hatırlanıyor ve tarama hangi diskte kaç öneri bulduğunu yazıyor. NTFS biçimli harici diskler de tanınıyor ve taranıyor; program açıkken takılan disk birkaç saniyede görünüyor. <b>Ayarlar → Klasörleri izle</b> açılırsa RomRedux sıkıştırdığın bir klasörün değiştiğini fark ediyor ve gerekirse bildiriyor. Başlangıçta kapalı, kendiliğinden sıkıştırmıyor.</p>
@@ -762,7 +765,7 @@ C:\Örnek\Dokunma</div>
         <div class="chips" style="margin-top:10px"><span class="chip">Klasör ekle</span><span class="chip">Kaldır</span></div>
         <p class="say"><b>Korunanlar</b> listesindeki klasörler ölçülmez, önerilmez, sıkıştırılmaz ve geri açılmaz. Adını değiştirdiğin klasör, aynı birimdeki kimliği kaydedilmişse korunur. Başka diske kopyaladığın klasörü ayrıca ekle.</p>
       </div>
-      <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.7.2</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
+      <div class="demo-bottom"><a href="#sonuclar">RomRedux 0.7.3</a><span>Türkçe &nbsp;·&nbsp; Sistem teması</span></div>
     </div>
   </div>
   <p class="note">Bu etkileşimli örnekte boyutlar temsilîdir. <b>Listeyi temizle</b> örnek pencereyi ve grafiği başlangıç durumuna döndürür. Uygulamada sürüm numarası Ayarlar sekmesinin sonundadır. <b>Güncellemeye bak</b> yeni sürüm olup olmadığını denetler.</p>
@@ -889,7 +892,7 @@ C:\Örnek\Dokunma</div>
         <li>Unix.cs · dosya değişimi</li><li>RecoveryJournal.cs · kurtarma</li><li>PackageSwap.cs · uygulama güncellemesi</li></ul></li>
       <li>Test ve paketleme<ul>
         <li>Test-Engine.ps1 · motor ve pencere</li><li>Test-WindowsUi.ps1 · yerleşim</li>
-        <li>tests/Protection · koruma kontrolleri</li><li>tests/Ui · paket ve dosya denemeleri</li><li>package_release.py · beş arşiv</li></ul></li>
+        <li>tests/Protection · koruma kontrolleri</li><li>tests/Ui · paket ve dosya denemeleri</li><li>package_release.py · kurulum ve beş arşiv</li></ul></li>
     </ul>
     <figcaption>Zihin haritası 2 — kaynak dosyaları ve içlerindeki başlıca parçalar.</figcaption>
   </figure>
@@ -1013,7 +1016,7 @@ C:\Örnek\Dokunma</div>
 
 </main>
 
-<footer><div class="wrap">RomRedux 0.7.2 · Bu sayfa çevrimdışı okunabilir. İndirme bağlantısı GitHub'daki son yayımlanan sürümü açar.</div></footer>
+<footer><div class="wrap">RomRedux 0.7.3 · Bu sayfa çevrimdışı okunabilir. İndirme bağlantısı GitHub'daki son yayımlanan sürümü açar.</div></footer>
 
 <noscript><p style="text-align:center">Zihin haritaları ve simge çizimi için JavaScript gerekir; haritaların içeriği yukarıda liste olarak durur.</p></noscript>
 

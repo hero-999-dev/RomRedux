@@ -94,7 +94,7 @@ The pictures show the Windows version with example folders and numbers.
 
 ## Platforms and languages
 
-This source tree is **0.7.2**. The download link serves the latest published release.
+This source tree is **0.7.3**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See
@@ -114,9 +114,16 @@ first launch it picks the system language (English if that one is not in the lis
 
 ## Install (on another computer)
 
-Needs: Windows 10 or 11 and an NTFS drive. The easiest is `RomRedux-Windows.zip` from the GitHub release:
-the single `RomRedux.exe` inside carries .NET 10 with it, nothing gets installed. The repository's `app\`
-needs the .NET 10 Desktop Runtime.
+Needs: 64-bit Windows 10 or 11 and an NTFS drive. Both downloads of the GitHub release carry .NET 10 with them:
+
+- **`RomRedux-Setup.exe`** installs RomRedux for your account, without administrator rights. It adds RomRedux to the Start menu
+  and to Windows' list of installed apps, where you can remove it again. The desktop shortcut is up to you.
+- **`RomRedux-Windows.zip`** needs no installation: unzip it into a folder you can write to and run `RomRedux.exe`.
+
+Both update themselves from inside the app. To move from the ZIP to the installed one with your lists and history, choose the
+folder of the ZIP copy in the setup, or copy its `RomRedux-Data` folder next to the installed `RomRedux.exe`.
+
+The repository's own `app\` needs the .NET 10 Desktop Runtime:
 
 1. Get the repository, one of:
    - `git clone https://github.com/hero-999-dev/RomRedux`,
@@ -130,15 +137,15 @@ Good to know:
 - On every launch the app quietly applies LZX to its own exe and dlls, once (a file unpacked from a zip
   arrives uncompressed; compression does not travel in an archive). The release exe goes from 107 MB to 42 MB
   on disk this way. On a non-NTFS drive, or if Windows refuses, it stays as it is and the app works the same.
-- The app needs no installation; it runs wherever you put the folder. A short tour opens by itself on the first launch.
-- To remove it, use `Remove RomRedux` in `Settings`, or `Uninstall RomRedux.cmd` beside the exe on Windows and
+- A short tour opens by itself on the first launch.
+- To remove it, use `Remove RomRedux` in `Settings`, Windows' list of installed apps if you used the setup, or `Uninstall RomRedux.cmd` beside the exe on Windows and
   `./uninstall.sh` on Linux. It asks first, then deletes the program, settings, history, reports, automatic repeat,
   background start and shortcuts. Your own files in the folder are left alone. Compressed files stay compressed and open
   without RomRedux; `Decompress` them first if you want them back as they were.
 - Every computer gets its own memory: a `RomRedux-Data\<computer name>\` folder next to the exe is created on
   first launch and never goes into the repository. If the same copy (on a USB stick, say) is opened on several
   computers, each uses its own folder; lists, histories and reports don't mix.
-- The exe is not signed. If it was downloaded as a ZIP, Windows may say "Windows protected your PC" on first
+- Neither the setup nor the exe is signed. Windows may say "Windows protected your PC" on first
   launch (`More info > Run anyway`); a security program that watches behaviour may also stop it.
 - The repository's `app\` is built from the same version as the source; you can build it yourself too
   (`Build` below).
@@ -387,7 +394,8 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - `Pause` holds a run, a measurement too, after the files already in hand; `Resume` goes on from there. Paused time is not counted.
 - On Windows, `Settings` shows how much Windows lists as removable. `Clean up in Windows` opens the cleanup page of Windows,
   where you choose what is deleted. Your Downloads folder is part of that amount and of the list. RomRedux deletes none of these files.
-- `Guide` in `Settings` explains the whole app, topic by topic. `Start tour` beside it shows the main parts again, step by step.
+- `Guide` in `Settings` explains the whole app, topic by topic. `Start tour` beside it, and
+  `Step-by-step guide` on the first screen, show where to click, one step at a time.
 - In `Settings`, `Theme:` picks System, Light or Dark, `Language:` one of eight languages. Both apply at once; the app does not restart.
 - Selected drives appear first. Scroll the drive list for the others. Hover over a shortened
   path or status to see its full text.
@@ -541,7 +549,8 @@ The runner creates isolated fixtures and removes its own temporary directory. On
 
 From a clean source tree on Windows with .NET 10, Python 3.11+ and PowerShell 7, run
 `python tools/package_release.py <empty-output-folder>`. The version in the Windows and
-cross-platform projects must match. This produces five packages and `SHA256SUMS.txt` locally.
+cross-platform projects must match. This produces the Windows setup, five packages and `SHA256SUMS.txt` locally.
+The setup (`setup/RomRedux.nsi`) needs NSIS 3: put `makensis` on the PATH or set `ROMREDUX_MAKENSIS` to it.
 The Windows archive keeps `RomRedux/RomRedux.exe` for the 0.6.1 updater. Mac and Linux archives
 include a versioned `RomRedux.files.json` inventory. Only the two Mac bundles are ad hoc signed.
 Use the official apple-codesign 0.29.0 Windows x64 binary and set `ROMREDUX_RCODESIGN` to its path.

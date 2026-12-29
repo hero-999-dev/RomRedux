@@ -595,7 +595,7 @@ public sealed partial class MainForm : Form
     // The empty list has its own drop area. Keep the first decision independent of the compression method.
     Control BuildWelcome()
     {
-        var center = Grid(new RowStyle(SizeType.Percent, 50), Auto, Auto, Auto, Auto, Auto, Auto, new RowStyle(SizeType.Percent, 50));
+        var center = Grid(new RowStyle(SizeType.Percent, 50), Auto, Auto, Auto, Auto, Auto, new RowStyle(SizeType.Percent, 50));
         center.AutoScroll = true;
         center.BackColor = Theme.Soft;
         center.Paint += (_, e) =>
@@ -627,7 +627,7 @@ public sealed partial class MainForm : Form
         // Each way to begin says beside it when it is the right one.
         var ways = Building(new TableLayoutPanel
         {
-            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 3,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 2,
             Anchor = AnchorStyles.None, Margin = new Padding(0, 16, 0, 8),
         });
         ways.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -641,17 +641,13 @@ public sealed partial class MainForm : Form
         }
         Way(0, Btn(L.T("Bilgisayarı tara"), () => { tabs.SelectedIndex = 1; _ = RunScanAsync(); }, primary: true),
             L.T("Nereden başlayacağını bilmiyorsan bunu seç. Büyük klasörleri bulur ve ne kadar yer açacaklarını yazar."));
-        Way(1, Btn(L.T("Klasör ekle"), AddFolder), L.T("Sıkıştıracağın klasörü biliyorsan, örneğin bir oyun ya da program."));
-        Way(2, Btn(L.T("Dosya ekle"), AddFile), L.T("Yalnızca birkaç büyük dosya için."));
+        Way(1, Btn(Tour.Name, () => StartTour(), idleOnly: false), L.T("İlk kez kullanıyorsan bunu seç. Nereye basacağını pencerenin üzerinde sırayla gösterir."));
         center.Controls.Add(ways, 0, 4);
         center.Controls.Add(new Words
         {
             Text = L.F("Ardından kazancı görür, yöntem seçer ve “{0}” düğmesine basarsın. O ana kadar hiçbir dosya değişmez.", L.T("Sıkıştır")),
             Anchor = AnchorStyles.None, ForeColor = Theme.Muted, Margin = new Padding(0, 4, 0, 12),
         }, 0, 5);
-        Button admin = BuildAdminStrip();
-        admin.Anchor = AnchorStyles.None;
-        center.Controls.Add(admin, 0, 6);
         return center;
     }
 
@@ -1361,6 +1357,7 @@ public sealed partial class MainForm : Form
             {
                 Autostart.Forget(); // an administrator may be another user
                 ShellMenu.Forget();
+                Installed.Forget(place.Home);
                 Environment.Exit(0);
             }
             why = Uninstall.Refused;
@@ -1435,7 +1432,7 @@ public sealed partial class MainForm : Form
         if (changingList) return;
         bool any = targets.Items.Count != 0;
         welcome.Visible = !any;
-        targets.Visible = toolbar.Visible = methodPanel.Visible = any;
+        targets.Visible = remove.Visible = methodPanel.Visible = any; // the buttons that add stay above the empty list too
         selectionBar.Visible = any || busy && !scanning && !updating;
         var paths = CheckedPaths();
         disks.Prioritize(paths);

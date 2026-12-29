@@ -833,9 +833,15 @@ foreach ($item in [RomRedux.L]::Languages) {
         [Windows.Forms.Application]::DoEvents()
         if (-not $welcome.Visible -or -not $welcome.AllowDrop -or $selection.Visible -or $list.Visible -or
             (Get-UiField $form 'algorithm').Visible -or (Get-UiField $form 'progress').Visible -or
-            @(Get-UiLinks $welcome | Where-Object { $_.Visible -and $_.Text -eq (Get-UiField $form 'adminStrip').Text }).Count -ne [int](-not $elevated) -or $welcome.HorizontalScroll.Visible -or $welcome.VerticalScroll.Visible) {
+            $welcome.HorizontalScroll.Visible -or $welcome.VerticalScroll.Visible) {
             throw "$language - unexpected first run controls"
         }
+        # The first screen offers the scan and the step-by-step guide; the buttons that add stay in the row above it.
+        $first = @(Get-UiLinks $welcome | Where-Object Visible | ForEach-Object Text) -join '|'
+        if ($first -ne (@('Bilgisayarı tara', 'Adım adım rehber' | ForEach-Object { [RomRedux.L]::T($_) }) -join '|')) { throw "$language - first screen offers: $first" }
+        $above = @(Get-UiLinks (Get-UiField $form 'toolbar') | Where-Object { $_.Visible -and $_.Enabled } | ForEach-Object Text)
+        $wanted = @('Klasör ekle', 'Dosya ekle' | ForEach-Object { [RomRedux.L]::T($_) }) + @(if (-not $elevated) { (Get-UiField $form 'adminStrip').Text })
+        if (($above -join '|') -ne ($wanted -join '|')) { throw "$language - buttons above the first screen: $($above -join '|')" }
         Test-ControlBounds $form
         if ((Get-UiField $form 'algorithm').SelectedIndex -ne -1) { throw "$language - a method is marked at the start" }
         (Get-UiField $form 'algorithm').SelectedIndex = 0

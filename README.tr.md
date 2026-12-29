@@ -94,7 +94,7 @@ Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
 
 ## Sistemler ve diller
 
-Bu depodaki kaynak kod **0.7.2** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bu depodaki kaynak kod **0.7.3** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
@@ -114,9 +114,16 @@ tutar. Rapor dosyaları her dilde Türkçe yazılır.
 
 ## Kurulum (başka bir bilgisayara)
 
-Gerekenler: Windows 10 ya da 11, NTFS bir sürücü. En kolayı GitHub'daki sürümün `RomRedux-Windows.zip`
-dosyası: içindeki tek `RomRedux.exe` .NET 10'u içinde taşır, hiçbir şey kurulmaz. Depodaki `app\`
-ise .NET 10 Desktop Runtime ister.
+Gerekenler: 64 bit Windows 10 ya da 11, NTFS bir sürücü. GitHub'daki sürümün iki indirmesi de .NET 10'u içinde taşır:
+
+- **`RomRedux-Setup.exe`** RomRedux'u yalnızca senin hesabına kurar, yönetici hakkı istemez. Başlat menüsüne ve Windows'un
+  yüklü uygulamalar listesine ekler; oradan kaldırabilirsin. Masaüstü kısayolu isteğe bağlıdır.
+- **`RomRedux-Windows.zip`** kurulum istemez: yazabildiğin bir klasöre çıkar ve `RomRedux.exe`yi çalıştır.
+
+İkisi de uygulamanın içinden güncellenir. ZIP'ten kurulu sürüme listelerin ve geçmişinle geçmek için kurulumda ZIP kopyasının
+klasörünü seç ya da oradaki `RomRedux-Data` klasörünü kurulan `RomRedux.exe`nin yanına kopyala.
+
+Depodaki `app\` ise .NET 10 Desktop Runtime ister:
 
 1. Depoyu indir. İkisinden biri:
    - `git clone https://github.com/hero-999-dev/RomRedux`,
@@ -130,15 +137,15 @@ Bilinmesi gerekenler:
 - Uygulama her açılışta kendi exe'sine ve dll'lerine bir kez, sessizce LZX uygular (zip'ten çıkan dosya
   düz gelir, sıkıştırma arşivde taşınmaz). Sürümdeki exe böylece 107 MB'tan diskte 42 MB'a iner.
   NTFS değilse ya da Windows izin vermezse olduğu gibi kalır, uygulama aynı çalışır.
-- Uygulama kurulum istemez; klasörü nereye koyarsan orada çalışır. İlk açılışta kısa bir tur kendiliğinden gelir.
-- Kaldırmak için `Ayarlar`daki `RomRedux’u kaldır` düğmesini kullan; Windows'ta exe'nin yanındaki
+- İlk açılışta kısa bir tur kendiliğinden gelir.
+- Kaldırmak için `Ayarlar`daki `RomRedux’u kaldır` düğmesini, kurulumla yüklediysen Windows'un yüklü uygulamalar listesini kullan; Windows'ta exe'nin yanındaki
   `Uninstall RomRedux.cmd`, Linux'ta `./uninstall.sh` aynı işi yapar. Önce sorar; sonra programı, ayarları, geçmişi,
   raporları, otomatik tekrarı, arka plan başlatmasını ve kısayolları siler. Klasördeki kendi dosyalarına dokunmaz.
   Sıkıştırılmış dosyalar öyle kalır ve RomRedux olmadan da açılır; eski hallerine dönsünler istersen önce `Geri aç`.
 - Her bilgisayarın kendi hafızası olur: exe'nin yanında `RomRedux-Data\<bilgisayar adı>\` klasörü ilk
   açılışta oluşur ve depoya girmez. Aynı kopya (örneğin bir flash bellekte) birkaç bilgisayarda
   açılırsa her biri kendi klasörünü kullanır; listeler, geçmişler ve raporlar karışmaz.
-- Exe imzalı değildir. ZIP ile indirildiyse Windows ilk açılışta "Windows kişisel bilgisayarınızı
+- Kurulum dosyası da exe de imzalı değildir. Windows ilk açılışta "Windows kişisel bilgisayarınızı
   korudu" diyebilir (`Ek bilgi > Yine de çalıştır`); davranışa bakan bir güvenlik programı da
   durdurabilir.
 - Depodaki `app\` klasörü kaynakla aynı sürümden derlenmiştir; istersen kendin de derleyebilirsin
@@ -389,7 +396,8 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - `Duraklat` işi, ölçümü de, elindeki dosyalar bitince bekletir; `Devam et` kaldığı yerden sürdürür. Duraklatılan süre sayılmaz.
 - Windows’ta `Ayarlar` Windows’un ne kadarını silinebilir gösterdiğini yazar. `Windows’ta temizle` Windows’un temizleme sayfasını açar;
   neyin silineceğini orada sen seçersin. Bu değere ve listeye İndirilenler klasörün de girer. RomRedux bu dosyaların hiçbirini silmez.
-- `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır. Yanındaki `Turu başlat` ana bölümleri adım adım yeniden gösterir.
+- `Ayarlar`daki `Rehber` uygulamanın tamamını konu konu anlatır. Yanındaki `Turu başlat` ve ilk ekrandaki
+  `Adım adım rehber` nereye basacağını sırayla gösterir.
 - `Ayarlar`daki `Tema:` Sistem, Açık ya da Koyu, `Dil:` sekiz dilden birini seçer. İkisi de hemen uygulanır; uygulama yeniden başlamaz.
 - Seçilen klasörlerin diskleri üstte görünür. Diğer diskler için listeyi kaydır. Kısaltılmış klasör
   yollarını ve durum açıklamalarını tam okumak için imleci satırın üzerinde beklet.
@@ -543,7 +551,8 @@ kullan.
 
 Windows'ta .NET 10, Python 3.11+ ve PowerShell 7 ile temiz kaynak klasöründe
 `python tools/package_release.py <boş-çıktı-klasörü>` çalıştır. Windows ve ortak arayüz projelerinin
-sürümü aynı olmalı. Komut beş arşivi ve `SHA256SUMS.txt` dosyasını yerel olarak üretir. Windows ZIP'i
+sürümü aynı olmalı. Komut Windows kurulumunu, beş arşivi ve `SHA256SUMS.txt` dosyasını yerel olarak üretir.
+Kurulum (`setup/RomRedux.nsi`) için NSIS 3 gerekir: `makensis` PATH'te olsun ya da yolunu `ROMREDUX_MAKENSIS` değişkenine yaz. Windows ZIP'i
 0.6.1'in beklediği `RomRedux/RomRedux.exe` yolunu, Mac ve Linux paketleri sürümle birlikte dosya
 özetlerini içeren `RomRedux.files.json` kaydını taşır. Yalnızca iki Mac paketine ad hoc imza uygulanır.
 Resmî apple-codesign 0.29.0 Windows x64 programını indir ve yolunu `ROMREDUX_RCODESIGN` değişkenine yaz. Sertifika veya Apple hesabı

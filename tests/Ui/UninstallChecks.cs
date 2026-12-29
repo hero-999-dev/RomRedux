@@ -142,6 +142,36 @@ static class UninstallChecks
         Check(File.Exists(exe) && File.Exists(remover), "the program is left to winget");
     }
 
+    // The line of the setup in Windows' list of apps, under a key of its own.
+    static void Listed(string root)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        string before = Installed.Key, home = Path.Combine(root, "listed", "RomRedux"), test = @"Software\RomRedux-test-" + Guid.NewGuid().ToString("N");
+        Installed.Key = test;
+        try
+        {
+            Check(!Installed.Owns(home) && Installed.Forget(home) == null, "a copy from the ZIP has no line");
+            Installed.Refresh(home, "9.9.9");
+            using (var none = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(test)) Check(none == null, "and gets none");
+            using (var entry = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(test))
+            {
+                entry.SetValue("InstallLocation", home + "\\");
+                entry.SetValue("DisplayVersion", "0.0.1");
+                Installed.Refresh(root, "9.9.9");
+                Check(entry.GetValue("DisplayVersion") as string == "0.0.1", "another folder's copy leaves it alone");
+                Installed.Refresh(home, "9.9.9");
+                Check(entry.GetValue("DisplayVersion") as string == "9.9.9", "an update is shown in the list");
+            }
+            Check(Installed.Forget(root) == null && Installed.Owns(home), "another copy's removal keeps the line");
+            Check(Installed.Forget(home) == null && !Installed.Owns(home), "its own removal takes it away");
+        }
+        finally
+        {
+            Installed.Key = before;
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(test, false);
+        }
+    }
+
     static void Games(string root)
     {
         string shop = Path.Combine(root, "shop"), fast = Path.Combine(shop, "Fast game", "bin"), safe = Path.Combine(shop, "Kept game");
@@ -196,6 +226,7 @@ static class UninstallChecks
         root = Path.GetFullPath(root);
         Games(Path.Combine(root, "games"));
         if (OperatingSystem.IsWindows()) Temporary();
+        Listed(root);
         if (OperatingSystem.IsWindows()) ByWinget(Path.Combine(root, "winget"));
         string stale = Put(Path.Combine(root, "stale"), "memory.json.leaving");
         File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddMinutes(-3));

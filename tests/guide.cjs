@@ -97,7 +97,7 @@ async function main(){
           assert.deepEqual(checks.states.map(s=>s[0]),[0,28,12,8,48,40].map(n=>n+' GiB'))
           assert.deepEqual(checks.states.map(s=>s[1]),['0 GiB','≈ 9 GiB','≈ 3 GiB','≈ 0 GiB','≈ 12 GiB','≈ 12 GiB'])
           assert.deepEqual(checks.tests,[['0',true],['1024',true],['4076',true]])
-          assert.deepEqual(checks.packages,[[1,true,true],[2,false,true],[2,true,true]])
+          assert.deepEqual(checks.packages,[[2,true,true],[2,false,true],[2,true,true]])
           assert.equal(checks.open,8)
           actions++
         }

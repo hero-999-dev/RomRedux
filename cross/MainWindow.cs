@@ -600,7 +600,7 @@ sealed partial class MainWindow : Window
         // Each way to begin says beside it when it is the right one.
         var ways = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto"),
             HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 640, Margin = new Thickness(0, 16, 0, 8),
         };
         void Way(int row, Button button, string when)
@@ -617,11 +617,7 @@ sealed partial class MainWindow : Window
         }
         Way(0, Btn(L.T("Bilgisayarı tara"), () => { tabs.SelectedIndex = 1; _ = RunScanAsync(); }, primary: true),
             L.T("Nereden başlayacağını bilmiyorsan bunu seç. Büyük klasörleri bulur ve ne kadar yer açacaklarını yazar."));
-        Way(1, Btn(L.T("Klasör ekle"), () => _ = AddFolder()), L.T("Sıkıştıracağın klasörü biliyorsan, örneğin bir oyun ya da program."));
-        Way(2, Btn(L.T("Dosya ekle"), () => _ = AddFile()), L.T("Yalnızca birkaç büyük dosya için."));
-        Button admin = BuildAdminStrip();
-        admin.HorizontalAlignment = HorizontalAlignment.Center;
-        admin.Margin = new Thickness(0, 12, 0, 0);
+        Way(1, StyledButton(Tour.Name, StartTour), L.T("İlk kez kullanıyorsan bunu seç. Nereye basacağını pencerenin üzerinde sırayla gösterir."));
         var intro = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
@@ -645,7 +641,6 @@ sealed partial class MainWindow : Window
                     Text = L.F("Ardından kazancı görür, yöntem seçer ve “{0}” düğmesine basarsın. O ana kadar hiçbir dosya değişmez.", L.T("Sıkıştır")),
                     TextAlignment = TextAlignment.Center, Foreground = Gray, TextWrapping = TextWrapping.Wrap,
                 },
-                admin,
             },
         };
         return new ScrollViewer
@@ -1230,7 +1225,7 @@ sealed partial class MainWindow : Window
     {
         bool any = targets.Rows.Count != 0;
         welcome.IsVisible = !any;
-        targets.IsVisible = toolbar.IsVisible = methodPanel.IsVisible = any;
+        targets.IsVisible = remove.IsVisible = methodPanel.IsVisible = any; // the buttons that add stay above the empty list too
         selectionBar.IsVisible = any || busy && !scanning && !updating;
         var paths = CheckedPaths();
         disks.Prioritize(paths);

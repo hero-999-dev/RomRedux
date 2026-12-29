@@ -7,6 +7,8 @@ internal static class Tour
 
     internal sealed record Step(string Title, string Text, int Tab, Spot Spot);
 
+    /// <summary>On the first screen, where nobody knows yet what a tour is about.</summary>
+    internal static string Name => L.T("Adım adım rehber");
     internal static string Start => L.T("Turu başlat");
     internal static string Skip => L.T("Turu atla");
     internal static string Back => L.T("Geri");

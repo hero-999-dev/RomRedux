@@ -53,6 +53,8 @@ internal static class Uninstall
         public Func<string?> Repeat { get; init; } = Schedule.Forget;
         public Func<string?> SignIn { get; init; } = Autostart.Forget;
         public Func<string?> Menu { get; init; } = ShellMenu.Forget;
+        /// <summary>The line in Windows' list of apps; it names the folder it belongs to.</summary>
+        public Func<string, string?> Listed { get; init; } = Installed.Forget;
 
         public string Home => Path.GetDirectoryName(Exe)!;
         public bool ByWinget => Winget.Owns(Home);
@@ -163,6 +165,7 @@ internal static class Uninstall
         if (at.Repeat() is { } repeat) left.Add(L.T("Yeniden sıkıştır") + ": " + repeat);
         if (at.SignIn() is { } start) left.Add(Background.Option + ": " + start);
         if (at.Menu() is { } entry) left.Add(ShellMenu.Title + ": " + entry);
+        if (at.Listed(at.Home) is { } listed) left.Add(L.T("Windows’un uygulama listesi") + ": " + listed);
 
         if (OperatingSystem.IsWindows())
         {
@@ -174,7 +177,7 @@ internal static class Uninstall
                 foreach (string file in Matching(at.Home, "^memory\\.json")) Erase(file, left);
                 Erase(Path.Combine(at.Home, "reports"), left);
             }
-            foreach (string file in Matching(at.Home, @"^(\.romredux~update-|\.romredux[~-]probe-|" + Regex.Escape(Path.GetFileName(at.Exe)) + @"\.([0-9a-f]{32}\.update-new|old)$)"))
+            foreach (string file in Matching(at.Home, @"^(\.romredux~update-|\.romredux[~-]probe-|RomRedux\.exe\.setup$|" + Regex.Escape(Path.GetFileName(at.Exe)) + @"\.([0-9a-f]{32}\.update-new|old)$)"))
                 Erase(file, left);
             if (!at.ByWinget) Erase(Path.Combine(at.Home, WindowsFile), left);
         }

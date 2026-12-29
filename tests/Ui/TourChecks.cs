@@ -52,7 +52,18 @@ static class TourChecks
         view = Of<TourView>(window, "tour");
         Press(Key.Escape);
         Require(Of<TourView?>(window, "tour") == null, "Esc did not close it");
+        // The first screen offers the same steps and is there again afterwards.
         tabs.SelectedIndex = 0;
         Settle();
+        Button first = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, Tour.Name));
+        Require(first.IsEffectivelyVisible && first.IsEnabled, "no button on the first screen");
+        var welcome = Of<Control>(window, "welcome");
+        Require(!welcome.GetVisualDescendants().OfType<Button>().Any(b => Equals(b.Content, L.T("Klasör ekle")) || Equals(b.Content, L.T("Dosya ekle"))), "add buttons in the first screen");
+        Click(first);
+        view = Of<TourView>(window, "tour");
+        Check(0);
+        Click(Of<Button>(view, "next")); Check(1);
+        Click(Of<Button>(view, "skip"));
+        Require(Of<TourView?>(window, "tour") == null && tabs.SelectedIndex == 0 && welcome.IsEffectivelyVisible, "the first screen did not return");
     }
 }
