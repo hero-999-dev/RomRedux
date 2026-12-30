@@ -485,8 +485,8 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
 </section>
 
 <section id="sonuclar" aria-labelledby="test-heading">
-  <h2 id="test-heading">0.7.4 test sonuçları</h2>
-  <p class="lead">Altı paket 29 Aralık 2026’da son koddan yeniden derlendi, 30 Aralık’ta yayımlandı. Windows testlerinin tamamı yayın ZIP’iyle geçti. Mac ve Linux paketleri GitHub’dan indirilip dört makinede denendi.</p>
+  <h2 id="test-heading">0.7.5 test sonuçları</h2>
+  <p class="lead">Altı paket 30 Aralık 2026’da son koddan yeniden derlendi ve yayımlandı. Windows testlerinin tamamı yayın ZIP’iyle geçti. Mac ve Linux paketleri GitHub’dan indirilip dört makinede denendi.</p>
   <div class="facts">
     <div><strong>6</strong>yayımlanan paket</div>
     <div><strong>4 / 4</strong>Mac ve Linux makinesi geçti</div>
@@ -494,16 +494,16 @@ footer { margin-top: 48px; padding: 22px 0 40px; border-top: 1px solid var(--lin
     <div><strong>8</strong>dil</div>
   </div>
   <div class="release-data"><a href="#yedi-duzeltme">Koruma düzeltmeleri</a><a href="#tekrar-koruma">Yeniden sıkıştırma</a><a href="#yontem-sonuc">Yöntem deneyi</a></div>
-  <div class="tbl release-table"><table aria-label="0.7.4 paketleri ve test kapsamı">
+  <div class="tbl release-table"><table aria-label="0.7.5 paketleri ve test kapsamı">
     <thead><tr><th scope="col">Ortam</th><th scope="col">Nasıl sınandı?</th><th scope="col">Sonuç</th></tr></thead>
     <tbody>
       <tr><th scope="row">Windows 11 x64</th><td>Yayın ZIP’i · NTFS</td><td>Tam tur geçti: iki tema, koruma, kullanımdaki dosyalar, haftalık işlem ve paket güncelleme.</td></tr>
       <tr><th scope="row">Apple Silicon ve Intel Mac</th><td>GitHub’dan indirilen paket · APFS</td><td>Özetler eşleşti. Öz test üç yöntemle, Apple’ın <code>codesign</code> denetimi ve uygulamanın açılışı geçti.</td></tr>
       <tr><th scope="row">Linux x64 ve ARM64</th><td>GitHub’dan indirilen paket · Btrfs</td><td>Özetler eşleşti. Öz test Zstd (seviye 15 dahil), Zlib ve LZO ile geçti.</td></tr>
       <tr><th scope="row">Kaldırma</th><td>GitHub’dan indirilen paket · beş makine</td><td>Program ve kayıtlar silindi; Windows’ta otomatik tekrar görevi ve oturum kaydı, Linux’ta menü kısayolu da. Windows ve Linux’ta klasöre elle konan dosya yerinde kaldı. Yönetici yetkisi gelmediğinde kaldırma duruyor.</td></tr>
-      <tr><th scope="row">Arka planda çalışma</th><td>0.6.4 · iki Mac, Linux x64; 0.7.4 · Windows</td><td>Oturum kaydı programı arka planda başlattı.</td></tr>
+      <tr><th scope="row">Arka planda çalışma</th><td>0.6.4 · iki Mac, Linux x64; 0.7.5 · Windows</td><td>Oturum kaydı programı arka planda başlattı.</td></tr>
       <tr><th scope="row">İkinci disk</th><td>GitHub’dan indirilen paket · Windows Server, gerçek D diski</td><td>Tarama, listeye ekleme ve sıkıştırma geçti; dosya içerikleri aynı kaldı. İkinci diskli bir Windows 10/11 bilgisayarda henüz denenmedi.</td></tr>
-      <tr><th scope="row">Windows’ta güncelleme</th><td>0.7.2 ve 0.7.3’ten 0.7.4’e · uygulama içinden</td><td>Güncelleme, ardından kurulu sürüme geçiş ve kaldırma geçti.</td></tr>
+      <tr><th scope="row">Windows’ta güncelleme</th><td>0.7.3 ve 0.7.4’ten 0.7.5’e · uygulama içinden</td><td>Güncelleme, ardından kurulu sürüme geçiş ve kaldırma geçti.</td></tr>
       <tr><th scope="row">Mac’te güncelleme</th><td>0.6.3’ten 0.6.4’e · uygulama içinden</td><td>İki Mac türünde geçti; kayıtlar yerinde kaldı.</td></tr>
     </tbody>
   </table></div>
@@ -1008,6 +1008,7 @@ C:\Örnek\Dokunma</div>
     <li><h3>0.6.10 yayımlandı</h3><p>Toplu sıkıştırma sorusu ve sağ tık yanıtındaki iki yanıltıcı metin düzeltildi. Paketler Windows’ta, iki Mac türünde ve iki Linux mimarisinde denendi. <a href="#yenilik-0610">Ayrıntı</a>.</p></li>
     <li><h3>0.6.11 yayımlandı</h3><p>Ayarlar’daki “Hangi dosyalar?” iki çerçeve oldu: solda sıkıştırılanlar, sağda sıkıştırılmayanlar. Paketler Windows’ta, iki Mac türünde ve iki Linux mimarisinde denendi. <a href="#yenilik-0611">Ayrıntı</a>.</p></li>
     <li><h3>0.7.1 yayımlandı</h3><p>Sıkıştırma sürerken sağ tık menüsünden gönderilen klasörlerin hepsi sıraya giriyor, teker teker soruluyor. Paketler Windows’ta, iki Mac türünde ve iki Linux mimarisinde denendi. <a href="#yenilik-071">Ayrıntı</a>.</p></li>
+    <li><h3>0.7.5 yayımlandı</h3><p>Tahmini kazanç gerçek kazancın yanında yazıyor, bir oyun güncellemesinden sonra kaybolan sıkıştırma ayrı gösteriliyor. Yayımlanan paketler Windows’ta, iki Mac türünde ve iki Linux mimarisinde denendi. <a href="#yenilik-075">Ayrıntı</a>.</p></li>
     <li><h3>0.7.4 yayımlandı</h3><p>Windows’ta ikinci bir diskte “hata 1” veren sıkıştırma düzeldi. Yayımlanan paketler Windows’ta gerçek bir D diskiyle, iki Mac türünde ve iki Linux mimarisinde denendi. <a href="#yenilik-074">Ayrıntı</a>.</p></li>
     <li><h3>0.7.3 yayımlandı</h3><p>Windows için kurulum dosyası var; ZIP’teki kopya da güncellemeden sonra kurulu sürüme geçebiliyor. Kurulum, geçiş ve kaldırma GitHub’ın Windows makinesinde yayımlanan paketlerle denendi. <a href="#yenilik-073">Ayrıntı</a>.</p></li>
     <li><h3>0.7.2 yayımlandı</h3><p>Windows’ta taranacak diskler seçilebiliyor, harici diskler tanınıyor ve klasörler izlenebiliyor; ilk açılışta tur var. Paketler Windows’ta, iki Mac türünde ve iki Linux mimarisinde denendi. Gerçek bir harici diskle henüz denenmedi. <a href="#yenilik-072">Ayrıntı</a>.</p></li>
