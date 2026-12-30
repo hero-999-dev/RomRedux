@@ -71,8 +71,7 @@ sealed class SelectionPreview
     internal Dictionary<string, long> Expected(IEnumerable<string> paths, Algorithm method)
     {
         var found = new Dictionary<string, long>(Paths);
-        if (!Native.PerFileSizes) return found; // there is no real saving to put beside it
-        foreach (string path in paths)
+        foreach (string path in Native.PerFileSizes ? paths : []) // without sizes there is no real saving to put beside it
             if (readings.TryGetValue(path, out var r) && !r.LeftOut && r.Used == null && r.Disk is >= 0 and long disk && r.For(method) is long gain)
                 found[path] = Math.Clamp(gain, 0, disk);
         return found;
