@@ -13,11 +13,11 @@ internal static class Background
     internal const string Argument = "--background", ReviewArgument = "--review";
 
     internal static string Option => L.T("Arka planda başlat");
-    internal static string Hint => L.T("Oturum açılınca RomRedux penceresiz başlar ve saatin yanında durur. “Boştayken öner” açıksa listedeki klasörleri kontrol eder, bir şey bulursa bildirir. Kendiliğinden sıkıştırmaz.");
+    internal static string Hint => L.T("Oturum açılınca RomRedux penceresiz başlar ve saatin yanında durur. Kendiliğinden sıkıştırmaz.");
     internal static string OpenText => L.T("RomRedux’u aç");
     internal static string QuitText => L.T("Çıkış");
     internal static string StayOption => L.T("Kapatınca arka planda açık kal");
-    internal static string StayHint => L.T("Pencereyi X ile kapatınca RomRedux sağ altta, saatin yanındaki simgede açık kalır. Simgeye tıklayınca pencere açılır, sağ tıklayınca menüsü çıkar. Tamamen kapatmak için menüden “Çıkış”ı seç.");
+    internal static string StayHint => L.T("X’e basınca RomRedux saatin yanındaki simgede açık kalır. Tamamen kapatmak için simgeye sağ tıklayıp “Çıkış”ı seç.");
 
     /// <summary>True in a window opened from the notice, which goes straight to the question.</summary>
     internal static bool Reviewing { get; set; }

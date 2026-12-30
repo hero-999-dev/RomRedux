@@ -550,6 +550,33 @@ function Test-RomReduxGame {
     } finally { [IO.Directory]::Delete($base, $true) }
 }
 
+# Measures and compresses a real folder: the result and the history say what was estimated and what was saved.
+function Test-RomReduxEstimate {
+    $base = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+    $null = [IO.Directory]::CreateDirectory($base)
+    $context = [Threading.SynchronizationContext]::Current
+    try {
+        [IO.File]::WriteAllText((Join-Path $base 'sample.txt'), 'RomRedux ' * 500000)
+        Invoke-UiMethod 'AddTargets' @([string[]]@($base), $false)
+        foreach ($action in 'measure', 'compress') {
+            # Every wait below ends a message loop, and that takes the context away.
+            [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $task = Invoke-UiMethod 'RunChecked' @($action, [string[]]@($base), $null, $null)
+            while (!$task.IsCompleted -and $clock.Elapsed.TotalSeconds -lt 60) { [Windows.Forms.Application]::DoEvents(); [Threading.Thread]::Sleep(10) }
+            if (!$task.IsCompleted -or $task.IsFaulted) { throw "$language - $action for the estimate: $($task.Exception)" }
+        }
+        $flags = [Reflection.BindingFlags]'Public,NonPublic,Instance,Static'
+        $entry = @((Get-UiField $form 'memory').History)[-1]
+        if (!($entry.Estimated -gt 0) -or $entry.Before -le $entry.After) { throw "$language - estimate $($entry.Estimated), $($entry.Before) -> $($entry.After)" }
+        $run = [Array]::CreateInstance($entry.GetType(), 1); $run[0] = $entry
+        $note = [RomRedux.MainForm].Assembly.GetType('RomRedux.SelectionPreview').GetMethod('EstimateNote', $flags).Invoke($null, @(, $run))
+        $text = (Get-UiField $form 'result').Text
+        if (!$note -or !$text.Contains($note)) { throw "$language - estimate beside the saving: $text" }
+        "Windows $Theme - $note"
+    } finally { [Threading.SynchronizationContext]::SetSynchronizationContext($context); [IO.Directory]::Delete($base, $true) }
+}
+
 function Test-RomReduxMethods {
     $methods = Get-UiField $form 'algorithm'
     $end = $methods.PointToScreen([Drawing.Point]::Empty).Y + $methods.Height
@@ -978,6 +1005,7 @@ foreach ($item in [RomRedux.L]::Languages) {
         if (-not $area.Contains($form.Bounds) -or -not $form.VerticalScroll.Visible) { throw 'Window exceeds the work area' }
         $form.AutoScrollPosition = [Drawing.Point]::new(0, $form.Controls[0].Height)
         if ($form.Controls[0].Bottom -gt $form.ClientSize.Height + 1) { throw 'Settings are unreachable' }
+        Test-RomReduxEstimate
     }
     finally {
         $form.Dispose()

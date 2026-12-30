@@ -200,6 +200,19 @@ try
         preview.DiskShare([sibling, child], []) != "" || preview.DiskText([sibling, child]) != "–" || preview.DiskShare([], []) != "" ||
         preview.DiskShare([sibling], [Path.Combine(folder, "Never read")]) == preview.DiskShare([sibling], []))
         throw new InvalidOperationException("Disk share is not the space on the disk, or shown while something is unmeasured: " + preview.DiskText([sibling, parent, goneTarget]) + " | " + share);
+    // The estimate stands beside the real saving: only for measured targets, never after a stopped run.
+    Measured(4 * mib, 4 * mib);
+    var promised = preview.Expected([sibling, goneTarget], GainEstimates.Methods[0]);
+    HistoryEntry Ran(long? estimate, long saved, bool stopped = false) =>
+        new() { Action = "compress", Before = 4 * mib, After = 4 * mib - saved, Estimated = estimate, Cancelled = stopped };
+    string? One(params HistoryEntry[] run) => SelectionPreview.EstimateNote(run);
+    if (promised.Count != 1 || promised[sibling] != GainEstimates.From([4, 3, 2, 1])!.For(GainEstimates.Methods[0]) ||
+        One(Ran(2 * mib, mib)) != L.F("Tahmini kazanç ≈ {0} · gerçek kazanç {1}", Fmt.Bytes(2 * mib), Fmt.Bytes(mib)) ||
+        One(Ran(2 * mib, mib), Ran(null, 3 * mib)) != L.F("Tahmini kazanç ≈ {0} · gerçek kazanç {1} (önceden ölçülen {2:N0} hedefte)", Fmt.Bytes(2 * mib), Fmt.Bytes(mib), 1) ||
+        One(Ran(null, mib)) != null || One(Ran(2 * mib, mib, true)) != null || One() != null)
+        throw new InvalidOperationException("The estimate beside the real saving is wrong: " + One(Ran(2 * mib, mib)));
+    preview.Remember(new TargetResult { Path = sibling, Logical = 4 * mib, DiskAfter = mib }, "compress", false);
+    if (preview.Expected([sibling], GainEstimates.Methods[0]).Count != 0) throw new InvalidOperationException("A finished run was taken for an estimate.");
     Measured(1, long.MaxValue / 4);
     if (preview.DiskShare([sibling], []) != "") throw new InvalidOperationException("A share that does not add up was shown.");
     preview.Remember(kept, "measure", false);

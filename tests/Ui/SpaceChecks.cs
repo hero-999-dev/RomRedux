@@ -133,6 +133,16 @@ static class SpaceChecks
         Require(back.CanRecompress && (Native.PerFileSizes
             ? back.Headline == L.F("Son sıkıştırmadan beri {0} geri doldu.", Fmt.Bytes(1044480)) && back.Grown.EndsWith("   Library")
             : back.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.")), "the headline is the room that came back");
+        // Why it came back: compression that went, more data, or both. Never guessed for an older record.
+        string lostAll = L.T("Tamamı kaybolan sıkıştırma: yeniden yazılan dosyalar, örneğin bir oyun güncellemesinde, sıkıştırılmadan kaydedilir.");
+        Require(back.Note.StartsWith(lostAll) == Native.PerFileSizes, "all of it is lost compression");
+        var both = Tell(before, new TargetResult { Path = "Library", Files = 2, DiskBefore = 3 << 20, Logical = 3 << 20, Loose = 3 << 20, LooseFiles = 2 });
+        Require(both.Note.StartsWith(L.F("Bunun {0} kadarı kaybolan sıkıştırma, {1} kadarı yeni ya da büyüyen dosyalar.",
+            Fmt.Bytes(1044480), Fmt.Bytes(2 << 20))) == Native.PerFileSizes, "lost compression apart from new data");
+        string only = L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", 1, Fmt.Bytes(1 << 20));
+        Require(Tell(before, new TargetResult { Path = "Library", Files = 2, DiskBefore = (1 << 20) + 4096, Logical = 2 << 20, AlreadyCompressed = 1,
+            Loose = 1 << 20, LooseFiles = 1 }).Note == only, "new data alone is not called lost compression");
+        Require(Tell(new HistoryEntry { Files = 1, After = 4096, When = yesterday }, after).Note == only, "an old record gives no cause");
         var steady = Tell(before, new TargetResult { Path = "Library", Files = 1, DiskBefore = 4096, Logical = 1 << 20, AlreadyCompressed = 1 });
         Require(steady.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.") && steady.Grown == "" && !steady.CanRecompress &&
             steady.Note == L.T("Yeniden sıkıştırılacak dosya yok."), "nothing came back");

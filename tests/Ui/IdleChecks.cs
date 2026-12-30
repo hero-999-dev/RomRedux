@@ -446,6 +446,11 @@ static class IdleChecks
             Logical = 30 * GiB, DiskBefore = 30 * GiB, Loose = 24 * GiB, LooseFiles = 1, ReviewStamp = sample.Stamp };
         var lost = IdleOffer.From(r, h);
         Require(lost != null && (reportsBytes ? lost.Loss == 20 * GiB : lost.Loss == null), "20 GiB loss model");
+        string loss = L.F("Sıkıştırma kazancı {0} → {1} ({2} azaldı) · {3:N0} dosya yeniden sıkıştırılabilir", Fmt.Bytes(20 * GiB), Fmt.Bytes(0), Fmt.Bytes(20 * GiB), 1);
+        Require(lost!.Reason.EndsWith(loss) == reportsBytes, "the offer says what the saving was and is: " + lost.Reason);
+        Require(IdleOffer.From(r, h) is { } a && IdleSavings.NoticeOf([a, a]) == (reportsBytes
+            ? L.F("{0:N0} klasörde sıkıştırma kazancı toplam {1} azaldı.", 2, Fmt.Bytes(40 * GiB)) : L.F("{0:N0} klasörde sıkıştırma azalmış olabilir.", 2)) &&
+            IdleSavings.NoticeOf([a, a with { Loss = null }]) == L.F("{0:N0} klasörde sıkıştırma azalmış olabilir.", 2), "the notice adds up known figures only");
         r.Files = 6;
         r.AlreadyCompressed = 3;
         r.Logical = 50 * GiB;

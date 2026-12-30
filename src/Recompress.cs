@@ -28,7 +28,7 @@ public static class Recompress
     /// <summary>The measured targets that hold plain files worth compressing.</summary>
     public static List<TargetResult> Loose(IEnumerable<TargetResult> measured) => measured.Where(r => r.LooseFiles > 0).ToList();
 
-    internal static string Hint => L.T("Kimliği doğrulanamayan veya sonradan geri açılan hedefler atlanır. Yeniden dahil etmek için Sıkıştır sekmesinden elle sıkıştır.");
+    internal static string Hint => L.T("Geri açtığın ya da yerine başkası gelen klasörler atlanır. Yeniden dahil etmek için Sıkıştır sekmesinden elle sıkıştır.");
 
     internal static List<RepeatApproval> Prepare(Memory memory, Engine engine, CancellationToken ct, Algorithm? method = null)
     {

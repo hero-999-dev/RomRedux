@@ -19,7 +19,7 @@ sealed class SelectionPreview
     public static string ChooseFirst => L.T("Önce bir sıkıştırma yöntemi seç.");
 
     public static string CheckHint => L.T("Kutularla seçim yap. Üst klasör işaretliyse içindekiler de işlenir.");
-    public static string AutoHint => L.T("Açıksa kayıtlı hedefler açılışta yeniden ölçülür. Büyük klasörlerde bu işlem uzun sürebilir.");
+    public static string AutoHint => L.T("Listedeki klasörler açılışta yeniden ölçülür. Büyük klasörlerde uzun sürebilir.");
     public static string SavedHint => L.T("Önceki ölçümler gösteriliyor. Değişiklikleri denetlemek için Ölç’e bas.");
     public static string Status(Measurement item) => StatusAt(item.MeasuredUtc.ToLocalTime());
     public static string StatusAt(DateTime localTime) => L.F("Son ölçüm · {0}", Fmt.When(localTime));
@@ -66,6 +66,28 @@ sealed class SelectionPreview
             ? L.F("{0}: {1} → {2} doğru. İçindeki verinin neredeyse tamamı boşluk ya da tekrardı; dosyalar eksiksiz duruyor.",
                 Path.GetFileName(most.Path.TrimEnd('\\', '/')) is { Length: > 0 } name ? name : most.Path, Fmt.Bytes(most.DiskBefore), Fmt.Bytes(most.DiskAfter))
             : null;
+
+    /// <summary>What the window showed as the saving of each target for this method. Targets without an estimate are left out.</summary>
+    internal Dictionary<string, long> Expected(IEnumerable<string> paths, Algorithm method)
+    {
+        var found = new Dictionary<string, long>(Paths);
+        if (!Native.PerFileSizes) return found; // there is no real saving to put beside it
+        foreach (string path in paths)
+            if (readings.TryGetValue(path, out var r) && !r.LeftOut && r.Used == null && r.Disk is >= 0 and long disk && r.For(method) is long gain)
+                found[path] = Math.Clamp(gain, 0, disk);
+        return found;
+    }
+
+    /// <summary>The estimate beside what the run really saved, or null without an estimate or after a stopped run.</summary>
+    internal static string? EstimateNote(IReadOnlyList<HistoryEntry> run)
+    {
+        var known = run.Where(h => h is { Action: "compress", Estimated: >= 0 }).ToList();
+        if (known.Count == 0 || run.Any(h => h.Cancelled)) return null;
+        string expected = Fmt.Bytes(Savings.Clamp(known.Sum(h => (decimal)h.Estimated!.Value))),
+            real = Fmt.Bytes(Savings.Clamp(known.Sum(h => (decimal)h.Before - h.After)));
+        return known.Count == run.Count ? L.F("Tahmini kazanç ≈ {0} · gerçek kazanç {1}", expected, real)
+            : L.F("Tahmini kazanç ≈ {0} · gerçek kazanç {1} (önceden ölçülen {2:N0} hedefte)", expected, real, known.Count);
+    }
 
     public static string NotFound => L.T("Bulunamadı");
     public string? MissingNote => missing.Count == 0 ? null : L.F("Listedeki {0:N0} hedef bulunamadı, sayılara katılmıyor.", missing.Count);

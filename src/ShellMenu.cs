@@ -15,7 +15,7 @@ internal static class ShellMenu
     internal static string Label => L.T("RomRedux ile sıkıştır");
     internal static string Title => L.T("Sağ tık menüsü");
     internal static string Option => L.T("Sağ tık menüsüne ekle");
-    internal static string Hint => L.F("Dosya Gezgini’nde bir klasöre sağ tıklayınca “{0}” satırı çıkar. Windows 11’de önce “Diğer seçenekleri göster”i seç. RomRedux klasörü ölçer, durumunu söyler ve sormadan sıkıştırmaz.", Label);
+    internal static string Hint => L.F("Bir klasöre sağ tıklayınca “{0}” satırı çıkar. Windows 11’de önce “Diğer seçenekleri göster”i seç. Sıkıştırmadan önce sorar.", Label);
     internal static string Question => L.F("Klasörlerin sağ tık menüsüne “{0}” satırı eklensin mi?\n\nTıklayınca RomRedux o klasörü ölçer. Zaten sıkıştırılmışsa söyler, değilse sıkıştırmayı önerir. Windows 11’de “Diğer seçenekleri göster”in altında durur. Bunu “{1}” sekmesinden istediğin zaman değiştirebilirsin.", Label, L.T("Ayarlar"));
 
     /// <summary>The folder this window was opened for, or null.</summary>

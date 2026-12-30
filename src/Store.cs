@@ -21,6 +21,9 @@ public sealed class HistoryEntry
     public long? LogicalBytes { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PackedFiles { get; set; }
+    // What the measurement before this run promised. Shown beside the real saving, never used for a decision.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Estimated { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Scope { get; set; }
     // Independent of the list of exclusions. Never let a change to that list

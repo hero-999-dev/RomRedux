@@ -31,7 +31,8 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
     static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
     internal static string Changed => L.T("Öneri artık geçerli değil. Dosyalar veya korumalar değişmiş olabilir. İşlem başlatılmadı.");
     internal string Reason => Fmt.When(Baseline.MeasuredUtc.ToLocalTime()) + "  ·  " + (Loss is long bytes
-        ? L.F("Tasarruf {0} azaldı · {1:N0} uygun dosya", Fmt.Bytes(bytes), Candidates)
+        ? L.F("Sıkıştırma kazancı {0} → {1} ({2} azaldı) · {3:N0} dosya yeniden sıkıştırılabilir",
+            Fmt.Bytes(Baseline.Logical - Baseline.Disk), Fmt.Bytes(Baseline.Logical - Baseline.Disk - bytes), Fmt.Bytes(bytes), Candidates)
         : L.F("Sıkıştırılmış görünen dosyalar {0:N0} → {1:N0} · {2:N0} uygun dosya", Baseline.PackedFiles, PackedNow, Candidates));
     internal string DisplayPath => new(Path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
@@ -169,12 +170,16 @@ internal sealed class IdleSavings
     internal bool Checking => active != null;
     internal bool SignalMissing { get; private set; }
     internal static string Option => L.T("Boştayken öner");
-    internal static string Hint => L.T("RomRedux açıkken bilgisayar 30 dakika boşta kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmak için onayını ister.");
+    internal static string Hint => L.T("RomRedux açıkken bilgisayar 30 dakika boş kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmadan önce sorar.");
     internal static string NoSignal => L.T("Oturumun boşta kalma süresi okunamadı. Otomatik kontrol bekliyor.");
     internal static string Scanning => L.T("Sıkıştırma durumu kontrol ediliyor…");
     internal static string Title => L.T("Yeniden sıkıştırma önerisi");
     internal static string Explanation => L.T("Yalnızca seçtiğin klasörlerdeki uygun dosyalar yeniden sıkıştırılır. Geri kazanılacak alan değişebilir.");
-    internal string Notice => L.F("{0:N0} klasörde sıkıştırma azalmış olabilir.", Offers.Count);
+    internal string Notice => NoticeOf(Offers);
+    /// <summary>How much went, when every folder's own figure is known. No folder is named: a notification may be seen by others.</summary>
+    internal static string NoticeOf(IReadOnlyList<IdleOffer> offers) => offers.Count > 0 && offers.All(o => o.Loss is > 0)
+        ? L.F("{0:N0} klasörde sıkıştırma kazancı toplam {1} azaldı.", offers.Count, Fmt.Bytes(Savings.Clamp(offers.Sum(o => (decimal)o.Loss!.Value))))
+        : L.F("{0:N0} klasörde sıkıştırma azalmış olabilir.", offers.Count);
 
     internal IdleSavings(TimeProvider? clock = null, Func<Task<TimeSpan?>>? input = null)
     {

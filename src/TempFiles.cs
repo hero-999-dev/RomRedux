@@ -17,7 +17,7 @@ static class TempFiles
 
     internal static string Title => L.T("Geçici dosyalar");
     internal static string Clean => L.T("Windows’ta temizle");
-    internal static string Hint => L.F("RomRedux bu dosyaları silmez; Windows’un silinebilir dediği değeri gösterir. “{0}” Windows’un temizleme sayfasını açar; orada “Geçici dosyalar” altında neyin silineceğini sen seçersin. Listede İndirilenler klasörün de çıkar; kalsın istiyorsan işaretleme.", Clean);
+    internal static string Hint => L.F("RomRedux bu dosyaları silmez. “{0}” Windows’un sayfasını açar, neyin silineceğini orada “Geçici dosyalar” altında sen seçersin. İndirilenler klasörün de listededir; kalsın istiyorsan işaretleme.", Clean);
 
     internal static string Text
     {

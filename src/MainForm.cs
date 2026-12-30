@@ -1797,6 +1797,8 @@ public sealed partial class MainForm : Form
         }
         Engine eng = engine = memory.CreateEngine();
         Algorithm method = preview.Method;
+        // Read before the run clears it. A folder that changed or is repeated has only an older estimate.
+        var expected = action == "compress" && approved == null && repeated == null ? preview.Expected(paths, method) : [];
         if (measuring)
         {
             recentCheck = "";
@@ -1877,6 +1879,7 @@ public sealed partial class MainForm : Form
                         After = r.DiskAfter,
                         LogicalBytes = r.Unavailable ? null : r.Logical,
                         PackedFiles = r.PackedAfter(action == "compress"),
+                        Estimated = expected.TryGetValue(r.Path, out long promised) ? promised : null,
                         Scope = r.Scope ?? "",
                         TargetKey = r.TargetKey,
                         RestoredObject = r.RestoredObject,
@@ -1897,7 +1900,8 @@ public sealed partial class MainForm : Form
                 SaveProfile();
                 FillHistory();
                 FillSuggestions();
-                result.Text = Summary(action, results, eng, took, report);
+                result.Text = Summary(action, results, eng, took, report,
+                    SelectionPreview.EstimateNote(memory.History.TakeLast(kept.Count).ToList()));
             }
         }
         else
@@ -2314,7 +2318,7 @@ public sealed partial class MainForm : Form
             : done);
     }
 
-    string Summary(string action, List<TargetResult> results, Engine eng, TimeSpan elapsed, RunReport report)
+    string Summary(string action, List<TargetResult> results, Engine eng, TimeSpan elapsed, RunReport report, string? estimate)
     {
         bool compress = action == "compress";
         long before = results.Sum(r => r.DiskBefore), after = results.Sum(r => r.DiskAfter);
@@ -2325,6 +2329,7 @@ public sealed partial class MainForm : Form
         text.AppendLine(compress
             ? L.F("Diskte: {0} → {1} · kazanç {2} ({3})", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
             : L.F("Diskte: {0} → {1} · {2} geri doldu", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before)));
+        if (estimate != null) text.AppendLine(estimate);
         text.AppendLine(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed));
         if (compress && SelectionPreview.HollowNote(results) is { } hollow) text.AppendLine(hollow);
         foreach (var (drive, free, now) in report.Free)
@@ -2611,6 +2616,7 @@ public sealed partial class MainForm : Form
         bool compress = h.Action == "compress";
         var text = new StringBuilder($"{h.Path} · {Fmt.Bytes(h.Before)} → {Fmt.Bytes(h.After)} · ");
         text.Append(compress ? L.F("kazanç {0}", Fmt.Bytes(h.Before - h.After)) : L.F("{0} geri doldu", Fmt.Bytes(h.After - h.Before)));
+        if (compress && !h.Cancelled && h.Estimated is long estimate) text.Append(L.F(" · tahmin ≈ {0}", Fmt.Bytes(estimate)));
         text.Append(L.F(" · {0:N0} {1} · {2:N0} atlandı", h.Changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), h.Skipped));
         if (h.Failed > 0) text.Append(L.F(" · {0:N0} başarısız", h.Failed));
         return text.ToString();
@@ -2648,6 +2654,7 @@ public sealed partial class MainForm : Form
         node.Nodes.Add(compress
             ? L.F("Diskte: {0} → {1} · kazanç {2} ({3})", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(before - after), Fmt.Percent(before - after, before))
             : L.F("Diskte: {0} → {1} · {2} geri doldu", Fmt.Bytes(before), Fmt.Bytes(after), Fmt.Bytes(after - before)));
+        if (SelectionPreview.EstimateNote(run) is { } estimate) node.Nodes.Add(estimate);
         node.Nodes.Add(L.F("Dosyalar: {0:N0} {1} · {2:N0} atlandı · {3:N0} başarısız", changed, (compress ? L.T("sıkıştırıldı") : L.T("geri açıldı")), skipped, failed));
         if (report != null)
         {

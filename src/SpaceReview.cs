@@ -104,6 +104,18 @@ internal sealed class SpaceReview
         return new SpaceReview(memory, rows, listed.Count - rows.Count);
     }
 
+    /// <summary>How much of the growth is compression that went, for example with a game update, and how much is more data.
+    /// Empty when no compression went or an older record does not tell the two apart.</summary>
+    static string Cause(List<Row> grown)
+    {
+        if (grown.Count == 0 || grown.Any(r => r.DiskChange == null || r.SavingsChange == null)) return "";
+        decimal lost = grown.Sum(r => (decimal)Math.Min(r.DiskChange!.Value, Math.Max(0, -r.SavingsChange!.Value)));
+        decimal rest = grown.Sum(r => (decimal)r.DiskChange!.Value) - lost;
+        return lost == 0 ? ""
+            : rest == 0 ? L.T("Tamamı kaybolan sıkıştırma: yeniden yazılan dosyalar, örneğin bir oyun güncellemesinde, sıkıştırılmadan kaydedilir.")
+            : L.F("Bunun {0} kadarı kaybolan sıkıştırma, {1} kadarı yeni ya da büyüyen dosyalar.", Fmt.Bytes(Savings.Clamp(lost)), Fmt.Bytes(Savings.Clamp(rest)));
+    }
+
     // The volume total is only meaningful for one common baseline on that
     // volume. Never query a drive whose name came from a report.
     static IEnumerable<string> Volumes(Memory memory, List<Row> rows)
@@ -156,7 +168,7 @@ internal sealed class SpaceReview
         string todo = loose == 0 ? L.T("Yeniden sıkıştırılacak dosya yok.")
             : L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", loose,
                 Fmt.Bytes(Savings.Clamp(rows.Sum(r => (decimal)r.Current.Loose))));
-        Note = aside.Length == 0 ? todo : todo + Environment.NewLine + aside;
+        Note = string.Join(Environment.NewLine, new[] { Cause(grown), todo, aside }.Where(s => s.Length > 0));
         long Total(Func<Row, long> field) => Savings.Clamp(same.Sum(row => (decimal)field(row)));
         string first = Fmt.When(same.Min(r => r.Previous.When)), last = Fmt.When(same.Max(r => r.Previous.When));
         body.AppendLine(L.F("Son sıkıştırmaya göre  ·  {0:N0} hedef  ·  {1}", same.Count,
