@@ -108,8 +108,20 @@ internal static class ShellMenu
         if (r.Unavailable) return (head + L.T("Bu klasör okunamadı."), false);
         long? gain = r.LooseFiles == 0 ? 0 : r.Gains?.For(method) ?? r.EstimatedGain;
         // A few files never get smaller and stay as they are in every compressed folder.
-        bool little = gain <= Math.Clamp(r.DiskBefore / 100, 1L << 20, 100L << 20);
+        long few = Math.Clamp(r.DiskBefore / 100, 1L << 20, 100L << 20);
+        bool little = gain <= few;
         string gained = gain is long bytes ? "\n" + L.F("Tahmini kazanç: ≈ {0}", Fmt.Bytes(bytes)) : "";
+        if (little && r.LooseFiles > 0 && r.Gains is { } gains)
+        {
+            // Little with this method says nothing about the others.
+            Algorithm best = method;
+            foreach (Algorithm other in GainEstimates.Methods)
+                if ((gains.For(other) ?? 0) > (gains.For(best) ?? 0)) best = other;
+            if (gains.For(best) is long more && more > few)
+                return (head + L.F("{0} yöntemiyle bu klasörde neredeyse hiç yer açılmaz, ama {1} ile yaklaşık {2} kazanabilirsin.\n\nBunun için {1} yöntemini seçip “{3}” düğmesine bas.", name, best.ToString().ToUpperInvariant(), Fmt.Bytes(more), L.T("Sıkıştır")), false);
+        }
+        if (little && r.AlreadyCompressed > 0 && r.LooseFiles > 0)
+            return (head + L.F("Bu klasörde zaten sıkıştırılmış dosyalar var. Kalan {0} ({1:N0} dosya) için sıkıştırma neredeyse hiç yer açmaz.\n\nBoyutu {2}, diskte {3} yer kaplıyor.", Fmt.Bytes(r.Loose), r.LooseFiles, Fmt.Bytes(r.Logical), Fmt.Bytes(r.DiskBefore)), false);
         if (little && r.AlreadyCompressed > 0)
             return (head + L.F("Bu klasör zaten sıkıştırılmış. Tekrar yapmaya gerek yok.\n\nBoyutu {0}, diskte {1} yer kaplıyor.", Fmt.Bytes(r.Logical), Fmt.Bytes(r.DiskBefore)), false);
         if (little)

@@ -356,7 +356,7 @@ static class Native
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool LookupPrivilegeValueW(string? system, string name, out long luid);
     [DllImport("advapi32.dll", SetLastError = true)]
-    static extern bool AdjustTokenPrivileges(SafeAccessTokenHandle token, bool disableAll, ref TokenPrivilege state, uint length, IntPtr previous, IntPtr returned);
+    static extern bool AdjustTokenPrivileges(SafeAccessTokenHandle token, bool disableAll, ref TokenPrivilege state, uint length, out TokenPrivilege previous, out uint returned);
 
     static readonly object attaching = new();
 
@@ -370,9 +370,9 @@ static class Native
         const int accessDenied = unchecked((int)0x80070005), privilegeNotHeld = unchecked((int)0x80070522);
         lock (attaching)
         {
+            using var allowed = new DriverLoad();
             try
             {
-                AllowDriverLoad();
                 return FilterAttach("Wof", root.TrimEnd('\\'), null, 0, IntPtr.Zero) switch
                 {
                     0 or nameCollision or altitudeCollision => WofAttach.Ready,
@@ -384,16 +384,29 @@ static class Native
         }
     }
 
-    /// <summary>An administrator holds SeLoadDriverPrivilege switched off. Without it the attach below is refused, which is the answer.</summary>
-    static void AllowDriverLoad()
+    /// <summary>
+    /// An administrator holds SeLoadDriverPrivilege switched off. It is on only while this lives, then as it was before.
+    /// Without it the attach is refused, which is the answer.
+    /// </summary>
+    internal sealed class DriverLoad : IDisposable
     {
-        const uint adjustAndQuery = 0x28, enabled = 2;
-        if (!OpenProcessToken(new IntPtr(-1), adjustAndQuery, out var token)) return;
-        using (token)
+        readonly SafeAccessTokenHandle? token;
+        // Count stays 0 when nothing was changed: it was on already, or this user does not hold it.
+        TokenPrivilege previous;
+        internal bool Changed => previous.Count != 0;
+
+        internal DriverLoad()
         {
+            const uint adjustAndQuery = 0x28, enabled = 2;
             var state = new TokenPrivilege { Count = 1, Attributes = enabled };
-            if (LookupPrivilegeValueW(null, "SeLoadDriverPrivilege", out state.Luid))
-                AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero);
+            if (OpenProcessToken(new IntPtr(-1), adjustAndQuery, out token) && LookupPrivilegeValueW(null, "SeLoadDriverPrivilege", out state.Luid))
+                AdjustTokenPrivileges(token, false, ref state, (uint)Marshal.SizeOf<TokenPrivilege>(), out previous, out _);
+        }
+
+        public void Dispose()
+        {
+            if (Changed) AdjustTokenPrivileges(token!, false, ref previous, (uint)Marshal.SizeOf<TokenPrivilege>(), out _, out _);
+            token?.Dispose();
         }
     }
 

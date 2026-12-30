@@ -98,6 +98,24 @@ static class ReleaseChecks
                 partly.Text.Contains(L.F("Bu klasör önceden sıkıştırılmış, ama şu an {0} kadarı sıkıştırılmamış ({1:N0} dosya). Bunlar yeni eklenmiş, değişmiş ya da önceki sıkıştırmada atlanmış olabilir.", Fmt.Bytes(3L << 30), 3)), "partly not compressed, without a claim why");
             Check(Said(9, 3, 1L << 30, chosen: false).Ask && Said(0, 3, 1L << 30).Ask, "compressing is offered");
             Check(!Said(0, 3, 1L << 30, chosen: false).Ask && !Said(0, 0, 0).Ask && !Said(0, 3, 10).Ask, "no method picked, or nothing to gain");
+            // Some files are compressed, the rest would free nothing: that is not a compressed folder.
+            Check(Said(9, 3, 4096) is { Ask: false } mixed && mixed.Text.Contains(Fmt.Bytes(3L << 30)) &&
+                !mixed.Text.Contains(L.F("Bu klasör zaten sıkıştırılmış. Tekrar yapmaya gerek yok.\n\nBoyutu {0}, diskte {1} yer kaplıyor.", Fmt.Bytes(10L << 30), Fmt.Bytes(5L << 30))), "loose files are named");
+            // The picked method frees nothing, another one does: that one is named, and nothing starts by itself.
+            var figures = new long[GainEstimates.Methods.Length];
+            string Weak(int packed)
+            {
+                var folder = Folder(packed, 3, 0);
+                folder.Estimate(GainEstimates.From(figures));
+                var (text, ask) = ShellMenu.Answer(folder, GainEstimates.Methods[^1], true, false);
+                Check(!ask, "another method is only named");
+                return text;
+            }
+            string none = L.T("Bu klasörü sıkıştırmak neredeyse hiç yer açmaz."), finest = GainEstimates.Methods[0].ToString().ToUpperInvariant();
+            Check(Weak(0).Contains(none), "no method frees anything");
+            figures[0] = 2L << 30;
+            foreach (int packed in new[] { 0, 9 })
+                Check(Weak(packed) is var better && better.Contains(finest) && better.Contains(Fmt.Bytes(2L << 30)) && !better.Contains(none), "a better method is named");
 
             string profile = Path.Combine(root, "memory.json");
             Check(!Background.Running(profile), "no background copy yet");
@@ -362,6 +380,9 @@ static class ReleaseChecks
         // Windows' own drive always has the filter: ready with rights, a clear refusal without, never a crash.
         Check(Native.AttachWof(Native.VolumeOf(Environment.SystemDirectory)) ==
             (Environment.IsPrivilegedProcess ? Native.WofAttach.Ready : Native.WofAttach.NeedsAdmin), "compression filter");
+        // Off again afterwards: the second one finds it off and has to switch it on too.
+        for (int i = 0; i < 2; i++)
+            using (var load = new Native.DriverLoad()) Check(load.Changed == Environment.IsPrivilegedProcess, "driver privilege is put back");
 #endif
         CronProcess(root);
         Console.WriteLine($"Crontab safeguards passed. {checks} checks, no live scheduler.");
