@@ -94,7 +94,7 @@ Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
 
 ## Sistemler ve diller
 
-Bu depodaki kaynak kod **0.7.6** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bu depodaki kaynak kod **0.7.7** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
@@ -291,7 +291,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   Eski sürümlerin doğrulanamayan raporları, değiştirdiğin dosyalar ve kişisel notlar yerinde kalır.
   Çok eski kayıtlarda her hedef için yalnızca başarısız dosya sayısı bulunur.
 - **Hafıza → Ne geri doldu?** sıkıştırarak kazandığın yerin durup durmadığını söyler. Son tamamlanmış sıkıştırmadan
-  beri ne kadar yerin geri dolduğunu yazar, büyüyen klasörleri en çok büyüyenden başlayarak listeler.
+  beri ne kadar yerin geri dolduğunu, küçülen klasörlerin boşalttığını düşerek yazar; büyüyen klasörleri en çok büyüyenden başlayarak listeler.
   Yalnızca bakar. Aynı penceredeki **Yeniden sıkıştır** yeniden ölçer ve bir şey yazmadan önce sorar.
   **Ayrıntılar** bütün karşılaştırmayı gösterir; içindeki arama raporu bellekte süzer.
   İlerleme, **Durdur** ve kısa cevap Hafıza sekmesinde kalır.
@@ -317,12 +317,14 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   okunamazsa bekler. Otomatik tekrarı açmaz ve kendi kendine sıkıştırma başlatmaz.
   Sıkıştırılmış dosya sayısı düşüp sıkıştırılmamış dosya sayısı artmışsa uygun adayları arar.
   Windows ve Mac’te ayrıca ölçülen tasarrufun azalması gerekir. Btrfs’te dosya sayılarını görürsün.
+  Önermeden önce o klasördeki sıkıştırılmamış dosyalardan örnek okur ve yeniden sıkıştırmanın ne kazandıracağını
+  tahmin eder. Kazanç yok denecek kadar azsa, örneğin eski dosyaların yerine videolar geldiyse, önermez.
   Tek başına veri eklemek veya silmek öneri oluşturmaz. Birden çok değişiklik aynı
   belirtiyi verebilir. Öneri, alanın neden azaldığını kesin olarak göstermez.
   Eski bir kayıt eksikse ilk tam ölçüm sonraki karşılaştırmalar için yerel bir özet oluşturur.
   **İncele** ile listeyi yenile, istediğin klasörleri işaretle ve **Yeniden sıkıştır** ile onayla.
-  Seçtiğin klasörlerde yeni dosyalar da işleme girebilir. Önceki kayıp kadar yer açılacağı
-  garanti edilemez. **Ertele** aynı oturumda 6 saat bekletir. Seçeneği kapatarak kontrolleri durdurabilirsin.
+  Seçtiğin klasörlerde yeni dosyalar da işleme girebilir. Açılacak yer tahminden
+  farklı olabilir. **Ertele** aynı oturumda 6 saat bekletir. Seçeneği kapatarak kontrolleri durdurabilirsin.
 - **Ayarlar → Klasörleri izle** (Windows) başlangıçta kapalıdır. Açarsan sıkıştırdığın bir klasör değişince,
   örneğin bir oyun güncellenince, Windows bunu RomRedux’a haber verir. Klasör on dakika değişmez ve bilgisayar beş dakika
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca

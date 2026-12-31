@@ -94,7 +94,7 @@ The pictures show the Windows version with example folders and numbers.
 
 ## Platforms and languages
 
-This source tree is **0.7.6**. The download link serves the latest published release.
+This source tree is **0.7.7**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See
@@ -287,7 +287,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   personal notes, edited files and unverifiable reports from earlier versions in place.
   Very old records show only a failure count for each target.
 - **History → What filled up again?** tells whether the space you saved is still there. It says how much came back
-  since the last completed compression and lists the folders that have grown, largest first.
+  since the last completed compression, less what folders that shrank gave back, and lists the folders that have grown, largest first.
   It only looks; **Recompress** in the same window measures again and asks before it writes anything.
   **Details** shows every comparison and has a search box that filters the report in memory.
   Progress, **Stop** and the short answer stay in the History tab.
@@ -315,12 +315,14 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   This option never starts compression or enables the automatic repeat.
   An offer requires fewer compressed files, more plain files and at least one eligible candidate.
   Windows and macOS also require a measured drop in savings. Btrfs shows counts.
+  Before offering, RomRedux reads samples of the plain files in that folder and estimates what compressing again
+  would save. If that is next to nothing, for example because videos took the place of the old files, nothing is offered.
   Adding files alone or deleting files alone does not trigger an offer. Several changes can
   produce the same pattern, so a suggestion cannot identify the cause of the loss. For older
   records, the first complete reading can provide a local baseline for future comparisons.
   Choose **Review**, check the folders you want and confirm with **Recompress**.
   Newly added files in those folders may also qualify. The amount recovered can differ from
-  the measured drop. **Remind me later** pauses suggestions for six hours in this session.
+  the estimate. **Remind me later** pauses suggestions for six hours in this session.
 - **Settings → Watch folders** (Windows) is off by default. Windows then tells RomRedux when a folder you compressed
   changes, for example after a game update. Once the folder has been quiet for ten minutes and the computer idle for
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
