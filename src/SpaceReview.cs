@@ -112,7 +112,7 @@ internal sealed class SpaceReview
         decimal lost = grown.Sum(r => (decimal)Math.Min(r.DiskChange!.Value, Math.Max(0, -r.SavingsChange!.Value)));
         decimal rest = grown.Sum(r => (decimal)r.DiskChange!.Value) - lost;
         return lost == 0 ? ""
-            : rest == 0 ? L.T("Tamamı kaybolan sıkıştırma: yeniden yazılan dosyalar, örneğin bir oyun güncellemesinde, sıkıştırılmadan kaydedilir.")
+            : rest == 0 ? L.T("Tamamı kaybolan sıkıştırma: dosyalar yeniden yazılmış, örneğin bir oyun güncellenmiş, ya da yerlerine başka dosyalar gelmiş olabilir.")
             : L.F("Bunun {0} kadarı kaybolan sıkıştırma, {1} kadarı yeni ya da büyüyen dosyalar.", Fmt.Bytes(Savings.Clamp(lost)), Fmt.Bytes(Savings.Clamp(rest)));
     }
 
@@ -157,7 +157,14 @@ internal sealed class SpaceReview
         static long Growth(Row r) => r.DiskChange ?? (Native.PerFileSizes ? 0 : r.LogicalChange ?? 0);
         var grown = same.Where(r => Growth(r) > 0).OrderByDescending(Growth).ToList();
         string sum = Fmt.Bytes(Savings.Clamp(grown.Sum(r => (decimal)Growth(r))));
+        // A file moved from one listed folder to another fills no room, so what the others gave back is taken off.
+        decimal shrunk = -same.Where(r => Growth(r) < 0).Sum(r => (decimal)Growth(r));
+        decimal net = grown.Sum(r => (decimal)Growth(r)) - shrunk;
+        string moved = grown.Count == 0 || shrunk == 0 ? ""
+            : L.F("Küçülen klasörler {0} boşalttı, büyüyenler {1} doldurdu.", Fmt.Bytes(Savings.Clamp(shrunk)), sum);
+        sum = Fmt.Bytes(Savings.Clamp(net));
         Headline = grown.Count == 0 ? L.T("Son sıkıştırmadan beri büyüyen klasör yok.")
+            : net <= 0 ? L.T("Son sıkıştırmadan beri klasörler toplamda büyümedi.")
             : Native.PerFileSizes ? L.F("Son sıkıştırmadan beri {0} geri doldu.", sum)
             : L.F("Son sıkıştırmadan beri klasörler {0} büyüdü.", sum);
         Grown = string.Join(Environment.NewLine, grown.Select(r => Signed(Growth(r)) + "   " + Name(r.Current.Path)));
@@ -168,7 +175,7 @@ internal sealed class SpaceReview
         string todo = loose == 0 ? L.T("Yeniden sıkıştırılacak dosya yok.")
             : L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", loose,
                 Fmt.Bytes(Savings.Clamp(rows.Sum(r => (decimal)r.Current.Loose))));
-        Note = string.Join(Environment.NewLine, new[] { Cause(grown), todo, aside }.Where(s => s.Length > 0));
+        Note = string.Join(Environment.NewLine, new[] { moved, Cause(grown), todo, aside }.Where(s => s.Length > 0));
         long Total(Func<Row, long> field) => Savings.Clamp(same.Sum(row => (decimal)field(row)));
         string first = Fmt.When(same.Min(r => r.Previous.When)), last = Fmt.When(same.Max(r => r.Previous.When));
         body.AppendLine(L.F("Son sıkıştırmaya göre  ·  {0:N0} hedef  ·  {1}", same.Count,

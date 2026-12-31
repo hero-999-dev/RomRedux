@@ -69,7 +69,7 @@ static class IdleChecks
         var method = OperatingSystem.IsLinux() ? Algorithm.Zstd :
             OperatingSystem.IsMacOS() ? Algorithm.Lzfse : Algorithm.Lzx;
         var before = DateTime.UtcNow.AddDays(-2);
-        var data = Enumerable.Range(0, 512 * 1024).Select(n => (byte)(n % 41 + 32)).ToArray();
+        var data = Enumerable.Range(0, 4 << 20).Select(n => (byte)(n % 41 + 32)).ToArray();
         string Folder(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
         string a = Folder("Games & Tools"), b = Folder("Projects"), c = Folder("Plain");
         string sub = Directory.CreateDirectory(Path.Combine(a, "Nested")).FullName;
@@ -133,6 +133,22 @@ static class IdleChecks
             string fresh = New(root, Guid.NewGuid().ToString("N") + ".bin");
             File.Move(fresh, file, overwrite: true);
         }
+        // The compressed file went elsewhere and one that no method makes smaller took its place.
+        string away = Path.Combine(Folder("Elsewhere"), "away.bin");
+        File.Move(two, away);
+        var noise = new byte[data.Length];
+        new Random(7).NextBytes(noise);
+        File.WriteAllBytes(two, noise);
+        Require(Inspect().Count == 0 && Packed(away), "nothing is offered where nothing can be regained");
+        string extra = New(b, "extra.bin");
+        var part = Inspect().Single();
+        Require(part.Path == b && part.Gain > data.Length / 4 && part.Gain <= data.Length && part.Candidates == 2 &&
+            IdleSavings.NoticeOf([part]) == L.F("{0:N0} klasörde sıkıştırma kazancı azaldı. Yeniden sıkıştırınca yaklaşık {1} kazanabilirsin.", 1, Fmt.Bytes(part.Gain!.Value)) &&
+            part.Reason.EndsWith(L.F("yeniden sıkıştırınca ≈ {0} kazanılır", Fmt.Bytes(part.Gain.Value))), "only what can be regained is promised");
+        File.Move(extra, Path.Combine(root, "extra.bin"));
+        File.Delete(two);
+        File.Move(away, two);
+        Require(Inspect().Count == 0 && Packed(two), "back as it was");
         if (OperatingSystem.IsWindows())
         {
             using (File.Open(one, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
@@ -143,6 +159,7 @@ static class IdleChecks
         Require(!Packed(one) && !Packed(two), "plain replacement fixtures");
         var found = Inspect();
         Require(found.Count == 2 && found.All(o => o.Candidates == 1), "only affected folders");
+        Require(found.All(o => o.Gain > data.Length / 2), "the regain is measured");
         Require(found.All(o => Native.PerFileSizes ? o.Loss is > 0 : o.Loss == null), "no invented Btrfs byte savings");
         var first = found.Single(o => o.Path == a);
         Require(first.Stamp.Files == 1 && first.Stamp.Size == data.Length && !first.Reason.Contains("Private"), "exclude protected child");

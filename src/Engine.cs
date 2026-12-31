@@ -419,7 +419,7 @@ public sealed class Engine
 
     internal List<TargetResult> ReviewIdle(IReadOnlyDictionary<string, IdleReference> baselines, CancellationToken ct,
         RestoreFilter? restores = null) =>
-        Scan(SelectionPreview.Roots(baselines.Keys), ct, collect: false, watching: baselines, restores: restores).Results;
+        Scan(SelectionPreview.Roots(baselines.Keys), ct, collect: false, watching: baselines, restores: restores, regain: true).Results;
 
     /// <exception cref="InvalidOperationException">The drive has no room for the plain files.</exception>
     public List<TargetResult> Decompress(IReadOnlyList<string> targets, CancellationToken ct) =>
@@ -777,7 +777,7 @@ public sealed class Engine
         bool collect = true, bool preview = false, IReadOnlyDictionary<string, Measurement>? previous = null,
         IReadOnlyDictionary<string, DateTime>? since = null, IReadOnlyDictionary<string, IdleReference>? watching = null,
         IReadOnlyDictionary<string, RepeatTarget>? repeating = null, RestoreFilter? restores = null,
-        Func<FileVersion, bool>? settled = null)
+        Func<FileVersion, bool>? settled = null, bool regain = false)
     {
         bool strict = watching != null || repeating != null;
         var enumeration = strict ? CheckedFlat : Flat;
@@ -822,7 +822,7 @@ public sealed class Engine
                 r.Unavailable = true;
                 continue;
             }
-            GainSample? sample = preview ? new(protection, go) : null;
+            GainSample? sample = preview || regain ? new(protection, go) : null;
             using var scan = previous != null || strict ? new MeasurementScan(r.Path) : null;
             void Include(FileInfo file, Reading? reading)
             {
@@ -883,7 +883,9 @@ public sealed class Engine
                 continue;
             }
             if (strict && !r.Unavailable) r.ReviewStamp = scan!.Finish(r, null);
-            if (sample != null && !r.Unavailable)
+            // Files are only read where compression went: what is there now may not get any smaller.
+            if (regain && IdleOffer.From(r, watching![r.Path]) != null) r.Estimate(sample!.Estimate(ct));
+            if (preview && sample != null && !r.Unavailable)
             {
                 Phase = L.N("Kazanç tahmin ediliyor");
                 ct.ThrowIfCancellationRequested();

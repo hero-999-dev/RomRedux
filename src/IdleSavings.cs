@@ -26,14 +26,15 @@ internal sealed record IdleReference(string Key, DateTime MeasuredUtc, string? S
 // An offer is a short-lived explanation, not a remembered list of files or
 // permission to write. Only the live target list can supply a work path.
 internal sealed record IdleOffer(string Path, IdleReference Baseline, Measurement Stamp, int Candidates,
-    int PackedNow, long? Loss)
+    int PackedNow, long? Loss, long? Gain = null)
 {
     static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
     internal static string Changed => L.T("Öneri artık geçerli değil. Dosyalar veya korumalar değişmiş olabilir. İşlem başlatılmadı.");
     internal string Reason => Fmt.When(Baseline.MeasuredUtc.ToLocalTime()) + "  ·  " + (Loss is long bytes
         ? L.F("Sıkıştırma kazancı {0} → {1} ({2} azaldı) · {3:N0} dosya yeniden sıkıştırılabilir",
             Fmt.Bytes(Baseline.Logical - Baseline.Disk), Fmt.Bytes(Baseline.Logical - Baseline.Disk - bytes), Fmt.Bytes(bytes), Candidates)
-        : L.F("Sıkıştırılmış görünen dosyalar {0:N0} → {1:N0} · {2:N0} uygun dosya", Baseline.PackedFiles, PackedNow, Candidates));
+        : L.F("Sıkıştırılmış görünen dosyalar {0:N0} → {1:N0} · {2:N0} uygun dosya", Baseline.PackedFiles, PackedNow, Candidates))
+        + (Gain is long back ? "  ·  " + L.F("yeniden sıkıştırınca ≈ {0} kazanılır", Fmt.Bytes(back)) : "");
     internal string DisplayPath => new(Path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
     // A later restore of a child must not be undone by offering its parent.
@@ -91,7 +92,8 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
     }
 
     internal static List<IdleOffer> Find(Engine engine, IReadOnlyDictionary<string, IdleReference> baselines,
-        CancellationToken token, List<IdleReference>? firstReadings = null, RestoreFilter? restores = null)
+        CancellationToken token, Algorithm? method = null,
+        List<IdleReference>? firstReadings = null, RestoreFilter? restores = null)
     {
         token.ThrowIfCancellationRequested();
         var local = new Dictionary<string, IdleReference>(Paths);
@@ -112,7 +114,12 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
                     current.Logical, current.DiskBefore, current.Files, current.AlreadyCompressed);
                 if (first.Valid(DateTime.UtcNow)) firstReadings.Add(first);
             }
-            else if (From(current, reference) is { } offer) offers.Add(offer);
+            else if (From(current, reference) is { } offer)
+            {
+                // The files there now may be others that no method makes smaller. Without an estimate the loss alone is told.
+                long? gain = current.Gains?.For(method ?? GainEstimates.Methods[0]) ?? current.EstimatedGain;
+                if (gain is null || gain > Math.Min(current.Loose / 100, 100L << 20)) offers.Add(offer with { Gain = gain });
+            }
         }
         return offers.OrderByDescending(a => a.Loss).ThenByDescending(a => a.Candidates).ToList();
     }
@@ -177,7 +184,9 @@ internal sealed class IdleSavings
     internal static string Explanation => L.T("Yalnızca seçtiğin klasörlerdeki uygun dosyalar yeniden sıkıştırılır. Geri kazanılacak alan değişebilir.");
     internal string Notice => NoticeOf(Offers);
     /// <summary>How much went, when every folder's own figure is known. No folder is named: a notification may be seen by others.</summary>
-    internal static string NoticeOf(IReadOnlyList<IdleOffer> offers) => offers.Count > 0 && offers.All(o => o.Loss is > 0)
+    internal static string NoticeOf(IReadOnlyList<IdleOffer> offers) => offers.Count > 0 && offers.All(o => o.Gain is > 0)
+        ? L.F("{0:N0} klasörde sıkıştırma kazancı azaldı. Yeniden sıkıştırınca yaklaşık {1} kazanabilirsin.", offers.Count, Fmt.Bytes(Savings.Clamp(offers.Sum(o => (decimal)o.Gain!.Value))))
+        : offers.Count > 0 && offers.All(o => o.Loss is > 0)
         ? L.F("{0:N0} klasörde sıkıştırma kazancı toplam {1} azaldı.", offers.Count, Fmt.Bytes(Savings.Clamp(offers.Sum(o => (decimal)o.Loss!.Value))))
         : L.F("{0:N0} klasörde sıkıştırma azalmış olabilir.", offers.Count);
 
@@ -250,7 +259,8 @@ internal sealed class IdleSavings
             setChecking(true);
             var firstReadings = new List<IdleReference>();
             var restores = new RestoreFilter(memory);
-            var scan = Task.Run(() => IdleOffer.Find(engine, baselines, source.Token, firstReadings, restores));
+            var scan = Task.Run(() => IdleOffer.Find(engine, baselines, source.Token,
+                Enum.TryParse(memory.Algorithm, true, out Algorithm method) ? method : null, firstReadings, restores));
             if (!review)
             {
                 while (!scan.IsCompleted && !source.IsCancellationRequested)

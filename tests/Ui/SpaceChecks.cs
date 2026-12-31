@@ -134,7 +134,7 @@ static class SpaceChecks
             ? back.Headline == L.F("Son sıkıştırmadan beri {0} geri doldu.", Fmt.Bytes(1044480)) && back.Grown.EndsWith("   Library")
             : back.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.")), "the headline is the room that came back");
         // Why it came back: compression that went, more data, or both. Never guessed for an older record.
-        string lostAll = L.T("Tamamı kaybolan sıkıştırma: yeniden yazılan dosyalar, örneğin bir oyun güncellemesinde, sıkıştırılmadan kaydedilir.");
+        string lostAll = L.T("Tamamı kaybolan sıkıştırma: dosyalar yeniden yazılmış, örneğin bir oyun güncellenmiş, ya da yerlerine başka dosyalar gelmiş olabilir.");
         Require(back.Note.StartsWith(lostAll) == Native.PerFileSizes, "all of it is lost compression");
         var both = Tell(before, new TargetResult { Path = "Library", Files = 2, DiskBefore = 3 << 20, Logical = 3 << 20, Loose = 3 << 20, LooseFiles = 2 });
         Require(both.Note.StartsWith(L.F("Bunun {0} kadarı kaybolan sıkıştırma, {1} kadarı yeni ya da büyüyen dosyalar.",
@@ -143,6 +143,18 @@ static class SpaceChecks
         Require(Tell(before, new TargetResult { Path = "Library", Files = 2, DiskBefore = (1 << 20) + 4096, Logical = 2 << 20, AlreadyCompressed = 1,
             Loose = 1 << 20, LooseFiles = 1 }).Note == only, "new data alone is not called lost compression");
         Require(Tell(new HistoryEntry { Files = 1, After = 4096, When = yesterday }, after).Note == only, "an old record gives no cause");
+        // The same bytes in another listed folder: one grew, one shrank, and no room was filled.
+        SpaceReview Moved(long grew) => new(memory, [
+            new SpaceReview.Row(new TargetResult { Path = "From", Files = 1, DiskBefore = 0, Logical = 0 },
+                new HistoryEntry { Files = 2, PackedFiles = 0, LogicalBytes = 8 << 20, After = 8 << 20, When = yesterday }, true),
+            new SpaceReview.Row(new TargetResult { Path = "To", Files = 2, DiskBefore = grew, Logical = grew },
+                new HistoryEntry { Files = 1, PackedFiles = 0, LogicalBytes = 0, After = 0, When = yesterday }, true)], 0);
+        string balance = L.F("Küçülen klasörler {0} boşalttı, büyüyenler {1} doldurdu.", Fmt.Bytes(8 << 20), Fmt.Bytes(8 << 20));
+        var even = Moved(8 << 20);
+        Require(even.Headline == L.T("Son sıkıştırmadan beri klasörler toplamda büyümedi.") && even.Note.StartsWith(balance) &&
+            even.Grown.EndsWith("   To"), "a moved file fills no room");
+        Require(Moved(11 << 20).Headline == L.F(Native.PerFileSizes ? "Son sıkıştırmadan beri {0} geri doldu." : "Son sıkıştırmadan beri klasörler {0} büyüdü.",
+            Fmt.Bytes(3 << 20)), "the headline is the balance");
         var steady = Tell(before, new TargetResult { Path = "Library", Files = 1, DiskBefore = 4096, Logical = 1 << 20, AlreadyCompressed = 1 });
         Require(steady.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.") && steady.Grown == "" && !steady.CanRecompress &&
             steady.Note == L.T("Yeniden sıkıştırılacak dosya yok."), "nothing came back");
