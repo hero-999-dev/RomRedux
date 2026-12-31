@@ -42,7 +42,7 @@ sealed partial class MainWindow
 
     void UpdateIdleStrip()
     {
-        idleOption.IsEnabled = stayOpen.IsEnabled = memory.CanProcess && !Locked;
+        idleOption.IsEnabled = background.IsEnabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         ToolTip.SetTip(idleOption, hint);
         AutomationProperties.SetHelpText(idleOption, hint);

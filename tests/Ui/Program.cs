@@ -306,7 +306,7 @@ try
                     var controls = window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToArray();
                     Require(controls.OfType<ComboBox>().Count() == (index == 0 ? OperatingSystem.IsLinux() ? 1 : 0 : index == 2 ? 2 : index == 4 ? 3 : 0), "missing settings");
                     if (index == 4)
-                        foreach (string name in new[] { "background", "stayOpen", "autoMeasure", "idleOption" })
+                        foreach (string name in new[] { "background", "autoMeasure", "idleOption" })
                             Require(Field<CheckBox>(name).IsEffectivelyVisible && Field<CheckBox>(name).IsEnabled, $"{name} missing from the settings");
                     if (index == 0)
                     {

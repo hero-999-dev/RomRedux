@@ -185,7 +185,7 @@ public sealed partial class Memory
     public Dictionary<string, bool> ScanDisks { get; set => field = value ?? []; } = [];
     /// <summary>Whether a scan looks at this drive. Every one is, external ones too, until the user unticks it.</summary>
     internal bool Scans(string root) => !ScanDisks.TryGetValue(root, out bool on) || on;
-    /// <summary>Closing the window leaves the copy beside the clock running.</summary>
+    /// <summary>Up to 0.7.5: closing the window leaves the copy beside the clock. <see cref="Background.Unite(Memory)"/> turns it into the one setting.</summary>
     public bool StayOpen { get; set; }
     /// <summary>The guide opened by itself once, at the first start.</summary>
     public bool GuideShown { get; set; }

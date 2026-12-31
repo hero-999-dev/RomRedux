@@ -1049,7 +1049,7 @@ public sealed partial class MainForm : Form
         return page;
     }
 
-    readonly CheckBox background = new ThemedCheck { AutoSize = true }, stayOpen = new ThemedCheck { AutoSize = true },
+    readonly CheckBox background = new ThemedCheck { AutoSize = true },
         shellMenu = new ThemedCheck { AutoSize = true };
 
     /// <summary>What stays set, under the name of the page it belongs to. Each says in plain sight what it does.</summary>
@@ -1081,16 +1081,6 @@ public sealed partial class MainForm : Form
         background.Text = Background.Option;
         background.Checked = from == null ? Autostart.Current() : from.background.Checked;
         background.CheckedChanged += (_, _) => SetBackground(background.Checked);
-        stayOpen.Text = Background.StayOption;
-        stayOpen.Checked = memory.StayOpen;
-        stayOpen.CheckedChanged += (_, _) =>
-        {
-            bool on = stayOpen.Checked;
-            if (on == memory.StayOpen) return;
-            if (Locked || !memory.CanProcess) { stayOpen.Checked = memory.StayOpen; return; }
-            memory.StayOpen = on;
-            if (!SaveProfile()) stayOpen.Checked = memory.StayOpen = !on;
-        };
         shellMenu.Text = ShellMenu.Option;
         shellMenu.Checked = from == null ? ShellMenu.Current() : from.shellMenu.Checked;
         shellMenu.CheckedChanged += (_, _) => SetShellMenu(shellMenu.Checked);
@@ -1104,7 +1094,6 @@ public sealed partial class MainForm : Form
         Section(L.T("Genel"));
         Put(BuildLook());
         Setting(background, Background.Hint);
-        Setting(stayOpen, Background.StayHint);
         Setting(shellMenu, ShellMenu.Hint);
         Section(L.T("Sıkıştır"));
         Setting(BuildAutoMeasure(), SelectionPreview.AutoHint);
@@ -1176,12 +1165,17 @@ public sealed partial class MainForm : Form
         if (why == null)
         {
             if (on) Background.StartCopy(elevated);
+            else if (watchOption.Checked)
+            {
+                watchOption.Checked = false;
+                if (!memory.WatchFolders) Tell(FolderWatch.Ended);
+            }
             return;
         }
         settingBackground = true;
         background.Checked = Autostart.Current();
         settingBackground = false;
-        Tell(L.T("Arka planda başlatma ayarlanamadı:\n\n") + why);
+        Tell(Background.Failed + why);
     }
 
     // The pixel cube, drawn by tools\Make-Icon.ps1 and packed into the exe.
@@ -1315,12 +1309,12 @@ public sealed partial class MainForm : Form
         Close();
     }
 
-    bool StaysOpen(CloseReason why) => memory.StayOpen && !replaced && why == CloseReason.UserClosing;
+    bool StaysOpen(CloseReason why) => background.Checked && !replaced && why == CloseReason.UserClosing;
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         base.OnFormClosed(e);
-        if (memoryFile == null && StaysOpen(e.CloseReason)) Background.StartCopy(elevated);
+        if (memoryFile == null && StaysOpen(e.CloseReason) && !Background.Running(memory.ProfileFile)) Background.StartCopy(elevated);
     }
 
     void Tell(string text) => Message(text, question: false);

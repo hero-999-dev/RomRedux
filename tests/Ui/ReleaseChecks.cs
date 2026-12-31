@@ -52,7 +52,7 @@ static class ReleaseChecks
                         Check(Autostart.InRegistry(user, exe) && !Autostart.InRegistry(user, @"C:\other.exe") &&
                             (string?)run!.GetValue("RomRedux") == "\"C:\\A b\\RomRedux.exe\" --background", "background registered for this copy");
                     using (var list = user.CreateSubKey(approved)) list.SetValue("RomRedux", new byte[] { 3, 0, 0, 0 });
-                    Check(!Autostart.InRegistry(user, exe), "turned off in Windows' own list");
+                    Check(!Autostart.InRegistry(user, exe) && Autostart.BlockedIn(user, exe) && !Autostart.BlockedIn(user, @"C:\other.exe"), "turned off in Windows' own list");
                     Autostart.SetRegistry(user, exe, true);
                     Check(Autostart.InRegistry(user, exe), "turned on again");
                     Autostart.ForgetRegistry(user, @"C:\other\RomRedux.exe");
@@ -132,9 +132,19 @@ static class ReleaseChecks
             Check(!check.Beat(), "background copy ends with its setting");
             Memory kept = Memory.Load(profile);
             Check(!kept.StayOpen, "closing ends the program by default");
-            kept.StayOpen = true;
-            Check(kept.Save() && Memory.Load(profile).StayOpen, "staying open is remembered");
-            Check(new BackgroundCheck(kept, null, () => false, () => true).Beat(), "background copy stays without starting at sign-in");
+            // The two settings of 0.7.5 become one: either of them turns it on, a start blocked in Windows' list stays off.
+            (bool Save, bool Stay, bool Watch, bool On) United(bool stay, bool watch, bool start, bool blocked = false, string? error = null)
+            {
+                (kept.StayOpen, kept.WatchFolders) = (stay, watch);
+                bool save = Background.Unite(kept, () => start, () => blocked, () => { if (error == null) start = true; return error; });
+                return (save, kept.StayOpen, kept.WatchFolders, start);
+            }
+            Check(United(false, false, false) == (false, false, false, false), "nothing was on");
+            Check(United(false, true, true) == (false, false, true, true), "already on: nothing to do");
+            Check(United(true, true, false) == (true, false, true, true) && United(true, false, true) == (true, false, false, true), "either setting turns the one on");
+            Check(United(true, true, false, blocked: true) == (true, false, false, false), "off in Windows' list stays off");
+            Check(United(true, true, false, error: "no") == (false, true, true, false), "a failure is tried again");
+            Check(United(false, true, false) == (true, false, false, false), "no watching without the background copy");
         }
         finally { Directory.Delete(root, true); }
     }

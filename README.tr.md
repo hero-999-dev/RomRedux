@@ -94,7 +94,7 @@ Görüntüler Windows sürümünden, klasörler ve sayılar örnektir.
 
 ## Sistemler ve diller
 
-Bu depodaki kaynak kod **0.7.5** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
+Bu depodaki kaynak kod **0.7.6** sürümüne ait. İndirme bağlantısı yayımlanan son sürümü açar.
 
 Windows’ta NTFS üzerinde WOF (`compact /exe` ile aynı yöntem), Mac’te Apple Silicon ve Intel
 için APFS, Linux’ta x64 ve ARM64 için Btrfs kullanılır. Dosya koruması ve kurulum için
@@ -190,7 +190,7 @@ Hafıza: Mac'te `~/Library/Application Support/RomRedux/`, Linux'ta `~/.local/sh
 (Btrfs) sanal makinelerinde geçici örneklerle tamamlandı. Intel Mac ilk denemede bir dosya
 için “kullanımda” uyarısı verdi; tekrar ve kurtarma testleri iki sistemde de geçti. 24.12.2026'da 0.6.3 kodu,
 üç Mac yöntemiyle birlikte, iki Mac türünde ve Linux x64 ile ARM64'te geçti.
-30.12.2026'da yayımlanan 0.7.5 paketleri aynı dört sistemde öz testten geçti; RomRedux'u kaldırınca
+30.12.2026'da yayımlanan 0.7.6 paketleri aynı dört sistemde öz testten geçti; RomRedux'u kaldırınca
 kendisinden geriye bir şey kalmadı.
 
 ## Hızlı başlangıç
@@ -302,12 +302,11 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   sıkıştırılmamış bloklar içerebilir ve hâlâ sıkıştırılmış görünebilir. Blokları incelemek için
   [compsize](https://github.com/kilobyte/compsize) kullanılabilir. Eski kayıtlarda bazı ölçümler
   eksiktir. Koruma kapsamı değişirse veya klasör değiştirilirse karşılaştırma yapılamayabilir.
-- **Ayarlar → Arka planda başlat** başlangıçta kapalıdır. Açarsan RomRedux oturum açılınca penceresiz
-  başlar ve saatin yanında durur. Açık pencereyle aynı kurallara uyar, bir şey bulursa bildirir, kendiliğinden
+- **Ayarlar → Arka planda çalış** başlangıçta kapalıdır. Açarsan RomRedux oturum açılınca penceresiz
+  başlar, pencereyi X ile kapatınca da saatin yanındaki simgede açık kalır. Açık pencereyle aynı kurallara uyar, bir şey bulursa bildirir, kendiliğinden
   sıkıştırmaz. Simgenin menüsünde **RomRedux’u aç** ve **Çıkış** var. Yönetici yetkisi olmadan çalışır.
   Bazı Linux masaüstleri bu simgeyi göstermez; `notify-send` varsa bildirim yine gelir.
-- **Ayarlar → Kapatınca arka planda açık kal** başlangıçta kapalıdır. Açıksa pencereyi X ile kapatınca RomRedux saatin
-  yanındaki aynı simgede çalışmayı sürdürür. Simgeye tıklayınca pencere açılır; menüdeki **Çıkış** tamamen kapatır.
+  0.7.5’e kadar bunlar iki ayrı ayardı; biri açıksa yeni ayar açık gelir.
 - **Ayarlar → Sağ tık menüsüne ekle** (Windows), Dosya Gezgini’nde klasörlerin menüsüne **RomRedux ile sıkıştır**
   satırını koyar. RomRedux bunu ilk açılışta bir kez sorar. Windows 11’de satır **Diğer seçenekleri göster**in altındadır.
   RomRedux klasörü ölçer; zaten sıkıştırılmışsa söyler, bir kısmı sıkıştırılmamış duruyorsa ne kadar olduğunu, değilse ne kadar
@@ -327,7 +326,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - **Ayarlar → Klasörleri izle** (Windows) başlangıçta kapalıdır. Açarsan sıkıştırdığın bir klasör değişince,
   örneğin bir oyun güncellenince, Windows bunu RomRedux’a haber verir. Klasör on dakika değişmez ve bilgisayar beş dakika
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
-  **Arka planda başlat** da açılır. Kendiliğinden sıkıştırmaz, güvenle çıkarılabilsinler diye harici diskleri izlemez. Yerel ölçümde
+  **Arka planda çalış** da açılır; onu kapatırsan izleme de kapanır. Kendiliğinden sıkıştırmaz, güvenle çıkarılabilsinler diye harici diskleri izlemez. Yerel ölçümde
   arka plandaki kopya 20 klasörü izlerken yaklaşık 4 MB özel bellek kullandı.
 - Yeniden sıkıştırmayı boştayken çıkan öneri ve otomatik tekrar yapar; kendin başlatmak için **Sıkıştır** düğmesini kullan. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.

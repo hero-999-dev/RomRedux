@@ -804,7 +804,13 @@ function Test-RomReduxSwap {
             [Windows.Forms.Application]::DoEvents()
             $form = $program.MainForm
             $box = Get-UiField $form 'targets'
-            $form.GetType().GetField('memory', [Reflection.BindingFlags]'NonPublic,Instance').GetValue($form).StayOpen = $true
+            # Ticked without the handler: the tests leave the real sign-in entry alone.
+            $quiet = $form.GetType().GetField('settingBackground', [Reflection.BindingFlags]'NonPublic,Instance')
+            $quiet.SetValue($form, $true)
+            (Get-UiField $form 'background').Checked = $false
+            if (Invoke-UiMethod 'StaysOpen' @([Windows.Forms.CloseReason]::UserClosing)) { throw "$Theme - stays open although the setting is off" }
+            (Get-UiField $form 'background').Checked = $true
+            $quiet.SetValue($form, $false)
             $swapped = $step[0] -eq 'language'
             if ($swapped -and -not (Get-UiField $old 'replaced') -or -not (Invoke-UiMethod 'StaysOpen' @([Windows.Forms.CloseReason]::UserClosing)) -or
                 (Invoke-UiMethod 'StaysOpen' @([Windows.Forms.CloseReason]::WindowsShutDown))) { throw "$Theme - only the user's own closing keeps the program open" }
@@ -952,7 +958,7 @@ foreach ($item in [RomRedux.L]::Languages) {
                 Test-RomReduxWords $form
                 if ($index -eq 1) { Test-TableDividers $ideas }
                 if ($index -eq 4) {
-                    foreach ($name in 'language', 'theme', 'background', 'stayOpen', 'shellMenu', 'autoMeasure', 'idleOption', 'repeat', 'checkNote') {
+                    foreach ($name in 'language', 'theme', 'background', 'shellMenu', 'autoMeasure', 'idleOption', 'repeat', 'checkNote') {
                         if (-not (Get-UiField $form $name).Visible) { throw "$language $Theme - $name missing from the settings" }
                     }
                     $page = (Get-UiField $form 'background').Parent

@@ -94,7 +94,7 @@ The pictures show the Windows version with example folders and numbers.
 
 ## Platforms and languages
 
-This source tree is **0.7.5**. The download link serves the latest published release.
+This source tree is **0.7.6**. The download link serves the latest published release.
 
 Windows uses WOF on NTFS (the same mechanism as `compact /exe`). macOS uses APFS on
 Apple Silicon and Intel. Linux uses Btrfs on x64 and ARM64. See
@@ -191,7 +191,7 @@ On 2026-12-19, the window and self-test checks passed on Apple Silicon and Intel
 and on Ubuntu x64 and ARM64 (Btrfs) using generated samples. The Intel Mac first reported
 a file in use; the retry and recovery tests then passed on both systems.
 On 2026-12-24 the 0.6.3 code, including all three Mac methods, passed on both Mac types and on Linux x64 and ARM64.
-On 2026-12-30 the published 0.7.5 packages passed the self-test on the same four systems, and removing RomRedux
+On 2026-12-30 the published 0.7.6 packages passed the self-test on the same four systems, and removing RomRedux
 left nothing of its own behind there.
 
 ## Quick start
@@ -298,14 +298,12 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   after an edit and still count as compressed. For a closer look at Btrfs extents, see
   [compsize](https://github.com/kilobyte/compsize). Older records lack some measurements.
   A changed protection scope or a replaced directory can invalidate a comparison.
-- **Settings → Start in the background** is off by default. When you sign in, RomRedux then starts without a
-  window and stays beside the clock. It follows the same rules as an open window, tells you when it finds
+- **Settings → Run in the background** is off by default. With it on, RomRedux starts without a window when you
+  sign in, and stays as an icon beside the clock when you close the window with X. It follows the same rules as an open window, tells you when it finds
   something and never compresses by itself. **Open RomRedux** in its menu shows the window, **Quit** ends it.
   It runs without administrator rights. Some Linux desktops do not show such an icon; the notice still comes
   where `notify-send` exists.
-- **Settings → Keep running in the background when closed** is off by default. With it on, closing the window with X
-  leaves RomRedux running as the same icon beside the clock. A click opens the window; **Quit** in its menu closes
-  RomRedux completely.
+  Up to 0.7.5 these were two settings; if either was on, the new one is on.
 - **Settings → Add to the right-click menu** (Windows) puts **Compress with RomRedux** in the menu of folders in
   File Explorer. RomRedux asks once on first start. On Windows 11 the entry is under **Show more options**.
   RomRedux measures the folder and tells you if it is already compressed, how much of it is not compressed now,
@@ -326,7 +324,7 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - **Settings → Watch folders** (Windows) is off by default. Windows then tells RomRedux when a folder you compressed
   changes, for example after a game update. Once the folder has been quiet for ten minutes and the computer idle for
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
-  **Start in the background**. It never compresses by itself and does not watch external drives, so that they can be ejected. In a local
+  **Run in the background**, and turning that off turns watching off too. It never compresses by itself and does not watch external drives, so that they can be ejected. In a local
   measurement the background copy used about 4 MB of private memory while watching 20 folders.
 - Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.

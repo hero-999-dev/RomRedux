@@ -199,7 +199,7 @@ internal static class Moving
     }
 
     // An administrator's password may open the window for another account, whose Start menu this is not.
-    static bool SameUser()
+    internal static bool SameUser()
     {
         if (!WTSQuerySessionInformationW(0, -1, 5, out nint name, out _)) return true;
         try { return Marshal.PtrToStringUni(name) is not { Length: > 0 } user || user.Equals(Environment.UserName, StringComparison.OrdinalIgnoreCase); }

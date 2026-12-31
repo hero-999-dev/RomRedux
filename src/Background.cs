@@ -12,12 +12,36 @@ internal static class Background
 {
     internal const string Argument = "--background", ReviewArgument = "--review";
 
-    internal static string Option => L.T("Arka planda başlat");
-    internal static string Hint => L.T("Oturum açılınca RomRedux penceresiz başlar ve saatin yanında durur. Kendiliğinden sıkıştırmaz.");
+    internal static string Option => L.T("Arka planda çalış");
+    internal static string Hint => L.T("Oturum açılınca RomRedux penceresiz başlar, X’e basınca da saatin yanındaki simgede açık kalır. Kendiliğinden sıkıştırmaz. Tamamen kapatmak için simgeye sağ tıklayıp “Çıkış”ı seç.");
     internal static string OpenText => L.T("RomRedux’u aç");
     internal static string QuitText => L.T("Çıkış");
-    internal static string StayOption => L.T("Kapatınca arka planda açık kal");
-    internal static string StayHint => L.T("X’e basınca RomRedux saatin yanındaki simgede açık kalır. Tamamen kapatmak için simgeye sağ tıklayıp “Çıkış”ı seç.");
+    internal static string Failed => L.T("Arka planda çalışma ayarlanamadı:\n\n");
+
+    /// <summary>
+    /// Up to 0.7.5 there were two settings, one for the sign-in and one for closing the window. Either of them now means the
+    /// one setting; only a start turned off in Windows' own list stays off. Watching needs the background copy, so without
+    /// one it does not stay ticked. True when the memory has to be saved.
+    /// </summary>
+    internal static bool Unite(Memory memory, Func<bool> current, Func<bool> blocked, Func<string?> turnOn)
+    {
+        if (!memory.StayOpen && !memory.WatchFolders) return false;
+        bool on = current();
+        if (memory.StayOpen && !on && !blocked())
+        {
+            if (turnOn() != null) return false; // tried again at the next start
+            on = true;
+        }
+        if (!memory.StayOpen && on) return false;
+        memory.StayOpen = false;
+        memory.WatchFolders &= on;
+        return true;
+    }
+
+    internal static void Unite(Memory memory)
+    {
+        if (memory.CanProcess && Unite(memory, Autostart.Current, Autostart.Blocked, () => Autostart.Set(true))) memory.Save();
+    }
 
     /// <summary>True in a window opened from the notice, which goes straight to the question.</summary>
     internal static bool Reviewing { get; set; }
@@ -187,6 +211,20 @@ internal static class Autostart
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
     }
 
+    /// <summary>Whether the user turned the start off in Windows' own list. Such a choice is not undone unasked.</summary>
+    internal static bool Blocked()
+    {
+        try { return OperatingSystem.IsWindows() && BlockedIn(Registry.CurrentUser, Environment.ProcessPath!); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static bool BlockedIn(RegistryKey user, string exe)
+    {
+        using RegistryKey? run = user.OpenSubKey(RunKey);
+        return Command(exe).Equals(run?.GetValue(ValueName) as string, StringComparison.OrdinalIgnoreCase) && !InRegistry(user, exe);
+    }
+
     /// <summary>Null when it worked, otherwise why not.</summary>
     internal static string? Set(bool on)
     {
@@ -328,10 +366,10 @@ internal sealed class BackgroundCheck
 #endif
     }
 
-    /// <summary>False when this copy has to end: both settings that keep it were turned off, an update put another program in its place, or RomRedux is being removed.</summary>
+    /// <summary>False when this copy has to end: its setting was turned off, an update put another program in its place, or RomRedux is being removed.</summary>
     internal bool Beat()
     {
-        if (!wanted() && !memory.StayOpen || Stamp(Environment.ProcessPath!) != image || Uninstall.Leaving(profile))
+        if (!wanted() || Stamp(Environment.ProcessPath!) != image || Uninstall.Leaving(profile))
         {
             idle.Reset();
             return false;

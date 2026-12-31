@@ -32,6 +32,7 @@ static class Program
         // A window that is open already answers for the folder; this copy ends.
         string? folder = Uninstall.Asked ? null : ShellMenu.Read(args);
         if (folder != null && Tray.HandFolder(profile.ProfileFile, folder)) return;
+        if (!Uninstall.Asked && Moving.SameUser()) Background.Unite(profile);
         // Once per copy and update: a file the user deleted does not come back at every start.
         if (!Uninstall.Asked && (!profile.GuideShown || Updater.JustUpdated)) Uninstall.PutFile();
         Installed.Refresh(Path.GetDirectoryName(Environment.ProcessPath!)!, Updater.CurrentText);

@@ -16,6 +16,8 @@ internal sealed class FolderWatch : IDisposable
     internal static string Option => L.T("Klasörleri izle");
     internal static string Hint => L.F("Sıkıştırdığın bir klasör değişip kazancını kaybedince, örneğin bir oyun güncellenince, haber verir. Kendiliğinden sıkıştırmaz, harici diskleri izlemez. “{0}” ayarını da açar.", Background.Option);
 
+    internal static string Ended => L.F("“{0}” ayarı da kapandı. RomRedux klasörleri yalnızca arka planda çalışırken izleyebilir.", Option);
+
     sealed class Item(string key, IntPtr handle)
     {
         internal readonly string Key = key;

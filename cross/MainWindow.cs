@@ -88,6 +88,7 @@ sealed partial class MainWindow : Window
     {
         this.memoryFile = memoryFile;
         memory = from?.memory ?? Memory.Load(memoryFile);
+        if (from == null && memoryFile == null && Autostart.Available && !Uninstall.Asked) RomRedux.Background.Unite(memory);
         if (memoryFile == null && from == null) FolderSizes.KeepBeside(memory);
         (sizing, sizesAsked) = from == null ? (new(), []) : (from.sizing, from.sizesAsked);
         preview = from?.preview ?? new SelectionPreview { Chosen = false };
@@ -178,7 +179,7 @@ sealed partial class MainWindow : Window
                 if (!RomRedux.Background.Reviewing) Dispatcher.UIThread.Post(ShowFirstGuide);
             }
         };
-        Closed += (_, _) => { if (memoryFile == null && staysOpen) RomRedux.Background.Start(RomRedux.Background.Argument); idleReady = false; idle.Reset(); tick.Stop(); if (heir == null) sizing.Cancel(); };
+        Closed += (_, _) => { if (memoryFile == null && staysOpen && !RomRedux.Background.Running(memory.ProfileFile)) RomRedux.Background.Start(RomRedux.Background.Argument); idleReady = false; idle.Reset(); tick.Stop(); if (heir == null) sizing.Cancel(); };
         Closing += OnClosing;
     }
 
@@ -978,7 +979,7 @@ sealed partial class MainWindow : Window
             excluded, bar);
     }
 
-    readonly CheckBox background = new(), stayOpen = new();
+    readonly CheckBox background = new();
 
     /// <summary>What stays set, under the name of the page it belongs to. Each says in plain sight what it does.</summary>
     Control BuildSettingsPage(MainWindow? from)
@@ -1001,16 +1002,6 @@ sealed partial class MainWindow : Window
         background.Content = RomRedux.Background.Option;
         background.IsChecked = from == null ? Autostart.Current() : from.background.IsChecked;
         background.IsCheckedChanged += (_, _) => _ = SetBackground(background.IsChecked == true);
-        stayOpen.Content = RomRedux.Background.StayOption;
-        stayOpen.IsChecked = memory.StayOpen;
-        stayOpen.IsCheckedChanged += (_, _) =>
-        {
-            bool on = stayOpen.IsChecked == true;
-            if (on == memory.StayOpen) return;
-            if (Locked || !memory.CanProcess) { stayOpen.IsChecked = memory.StayOpen; return; }
-            memory.StayOpen = on;
-            if (!SaveProfile()) stayOpen.IsChecked = memory.StayOpen = !on;
-        };
         repeat = new ComboBox
         {
             // Asking the system's scheduler can start a program; the window being replaced already knows.
@@ -1021,11 +1012,7 @@ sealed partial class MainWindow : Window
 
         Section(L.T("Genel"));
         page.Children.Add(BuildLook());
-        if (Autostart.Available)
-        {
-            Setting(background, RomRedux.Background.Hint);
-            Setting(stayOpen, RomRedux.Background.StayHint);
-        }
+        if (Autostart.Available) Setting(background, RomRedux.Background.Hint);
         Section(L.T("Sıkıştır"));
         Setting(BuildAutoMeasure(), SelectionPreview.AutoHint);
         Section(L.T("Hafıza"));
@@ -1075,7 +1062,7 @@ sealed partial class MainWindow : Window
         settingBackground = true;
         background.IsChecked = Autostart.Current();
         settingBackground = false;
-        await Tell(L.T("Arka planda başlatma ayarlanamadı:\n\n") + why);
+        await Tell(RomRedux.Background.Failed + why);
     }
 
     // The pixel cube, drawn by tools\Make-Icon.ps1.
@@ -1099,7 +1086,7 @@ sealed partial class MainWindow : Window
     void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         // Under sudo the copy would inherit administrator rights, which it must not have.
-        staysOpen = memory.StayOpen && !replaced && !elevated && e.CloseReason == WindowCloseReason.WindowClosing;
+        staysOpen = background.IsChecked == true && !replaced && !elevated && e.CloseReason == WindowCloseReason.WindowClosing;
         if (!busy) return;
         e.Cancel = true;
         if (idle.Checking) { closeWhenDone = true; idle.Cancel(); return; }

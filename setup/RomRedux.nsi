@@ -1,5 +1,5 @@
 ; RomRedux setup for Windows. tools/package_release.py builds it:
-;   makensis /INPUTCHARSET UTF8 /DVERSION=0.7.5 /DEXE=<RomRedux.exe> /DREMOVER=<uninstall.cmd> /DOUT=<RomRedux-Setup.exe> RomRedux.nsi
+;   makensis /INPUTCHARSET UTF8 /DVERSION=0.7.6 /DEXE=<RomRedux.exe> /DREMOVER=<uninstall.cmd> /DOUT=<RomRedux-Setup.exe> RomRedux.nsi
 ; For the current user only, so no administrator rights. There is no second uninstaller: Windows' list of apps starts
 ; RomRedux's own removal, and src/Installed.cs keeps the line in that list right after updates inside the app.
 ; Silent: /S, with /D=<folder> last; it makes no desktop shortcut. Exit code 2: RomRedux was open, or a newer version is installed.

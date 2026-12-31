@@ -37,10 +37,11 @@ public sealed partial class MainForm
             bool on = watchOption.Checked;
             if (on == memory.WatchFolders) return;
             if (Locked || !memory.CanProcess) { watchOption.Checked = memory.WatchFolders; return; }
-            memory.WatchFolders = on;
-            if (!SaveProfile()) { watchOption.Checked = memory.WatchFolders = !on; return; }
             // Only the background copy watches, so there has to be one.
             if (on && !background.Checked) background.Checked = true;
+            if (on && !background.Checked) { watchOption.Checked = false; return; }
+            memory.WatchFolders = on;
+            if (!SaveProfile()) watchOption.Checked = memory.WatchFolders = !on;
         };
         return watchOption;
     }
@@ -57,7 +58,7 @@ public sealed partial class MainForm
 
     void UpdateIdleStrip()
     {
-        idleOption.Enabled = watchOption.Enabled = stayOpen.Enabled = memory.CanProcess && !Locked;
+        idleOption.Enabled = watchOption.Enabled = background.Enabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         idleTip.SetToolTip(idleOption, hint);
         idleOption.AccessibleDescription = hint;
