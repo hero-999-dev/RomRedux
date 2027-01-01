@@ -53,6 +53,15 @@ foreach ($path in $asm.GetType('RomRedux.Engine').GetField('BuiltInProtected').G
     $sizes[$path] = [ValueTuple[Nullable[long], bool, datetime]]::new(1GB, $false, [datetime]::UtcNow)
 }
 
+# The closed window may hold its lock for a moment longer on a busy computer.
+function Remove-TestProfile([string]$file) {
+    foreach ($suffix in @('', '.protection.json', '.lock')) {
+        for ($try = 1; ; $try++) {
+            try { [IO.File]::Delete($file + $suffix); break }
+            catch { if ($try -ge 50) { throw }; [Threading.Thread]::Sleep(100) }
+        }
+    }
+}
 function Test-TableWidth($view) {
     $gap = $view.ClientSize.Width - ($view.Columns | Measure-Object Width -Sum).Sum
     if ($gap -lt 0 -or $gap -gt 1) { throw "$language $Theme - table gap $gap on $($view.ClientSize)" }
@@ -832,7 +841,7 @@ function Test-RomReduxSwap {
         $program.MainForm.Dispose()
         $program.MainForm = $null
         [RomRedux.MainForm].Assembly.GetType('RomRedux.Theme').GetMethod('Use').Invoke($null, @($Theme))
-        foreach ($suffix in @('', '.protection.json', '.lock')) { [IO.File]::Delete($file + $suffix) }
+        Remove-TestProfile $file
     }
     "Windows $Theme - language and theme change in place passed."
 }
@@ -852,6 +861,10 @@ foreach ($item in [RomRedux.L]::Languages) {
         [Windows.Forms.Application]::DoEvents()
         (Get-UiField $form 'tick').Stop()
         $tabs = Get-UiField $form 'tabs'
+        foreach ($pair in @('tabs', 'RomRedux'), @('targets', [RomRedux.L]::T('Klasör / dosya')), @('suggestions', [RomRedux.L]::T('Öneriler')), @('history', [RomRedux.L]::T('Hafıza')), @('excluded', [RomRedux.L]::T('Korunanlar'))) {
+            $spoken = (Get-UiField $form $pair[0]).AccessibilityObject.Name
+            if ($spoken -cne $pair[1]) { throw "$language - a screen reader calls $($pair[0]) '$spoken'" }
+        }
         $disks = Get-UiField $form 'disks'
         $disks.Height = 8 * $disks.RowHeight
         $list = Get-UiField $form 'targets'
@@ -1015,7 +1028,7 @@ foreach ($item in [RomRedux.L]::Languages) {
     }
     finally {
         $form.Dispose()
-        foreach ($suffix in @('', '.protection.json', '.lock')) { [IO.File]::Delete($file + $suffix) }
+        Remove-TestProfile $file
     }
 }
 "Windows $Theme - $views views passed."
@@ -1061,7 +1074,7 @@ function Test-RomReduxFolderQueue {
     finally {
         $timer.Dispose()
         $form.Dispose()
-        foreach ($suffix in @('', '.protection.json', '.lock')) { [IO.File]::Delete($file + $suffix) }
+        Remove-TestProfile $file
     }
     'Folders sent during a run are answered one by one.'
 }

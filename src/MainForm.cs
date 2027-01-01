@@ -21,7 +21,8 @@ public sealed partial class MainForm : Form
     readonly Memory memory;
     readonly bool elevated;
     readonly DiskPanel disks = new() { Dock = DockStyle.Top };
-    readonly ThemedTabs tabs = new ThemedTabs { Dock = DockStyle.Fill };
+    // Without a name of its own, a screen reader takes the text before a control for it: the tabs here, the lists below.
+    readonly ThemedTabs tabs = new ThemedTabs { Dock = DockStyle.Fill, AccessibleName = "RomRedux" };
     readonly ListView targets = new QuietList { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false, AllowDrop = true, ShowItemToolTips = true };
     readonly TreeView history = new() { Dock = DockStyle.Fill, HideSelection = false };
     readonly ListView suggestions = new QuietList { Coloured = 4, Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false, ShowItemToolTips = true };
@@ -127,6 +128,10 @@ public sealed partial class MainForm : Form
         root.Controls.Add(BuildUpdateStrip(), 0, 2);
         root.Controls.Add(BuildIdleStrip(), 0, 3);
         tabs.TabPages.Add(Page(L.T("Sıkıştır"), BuildCompressPage()));
+        targets.AccessibleName = L.T("Klasör / dosya");
+        suggestions.AccessibleName = L.T("Öneriler");
+        history.AccessibleName = L.T("Hafıza");
+        excluded.AccessibleName = L.T("Korunanlar");
         tabs.TabPages.Add(Page(L.T("Öneriler"), BuildSuggestPage()));
         tabs.TabPages.Add(Page(L.T("Hafıza"), BuildHistoryPage()));
         tabs.TabPages.Add(Page(L.T("Korunanlar"), BuildProtectedPage()));
