@@ -62,6 +62,30 @@ function Get-Fields($parent) {
         if ($child.HasChildren) { Get-Fields $child }
     }
 }
+function Get-Buttons($parent) {
+    foreach ($child in $parent.Controls) {
+        if ($child -is [Windows.Forms.Button]) { $child }
+        if ($child.HasChildren) { Get-Buttons $child }
+    }
+}
+# Presses "What filled up again?" as in the program: a dialog inside the running message loop.
+function Open-Kept {
+    $loop=[Windows.Forms.ApplicationContext]::new()
+    $limit=[DateTime]::UtcNow.AddSeconds(30)
+    $guard=[Windows.Forms.Timer]@{Interval=20}
+    $guard.add_Tick({
+        if (!$seen.Task) { $seen.Task='opening'; $seen.Task=$form.GetMethod('OpenReview',$flags).Invoke($window,@()) }
+        elseif ([DateTime]::UtcNow -gt $limit -or $seen.Task -is [Threading.Tasks.Task] -and $seen.Task.IsCompleted) {
+            $guard.Stop(); $seen.Page=$pages.SelectedIndex; $loop.ExitThread()
+        }
+    })
+    try {
+        $timer.Start(); $guard.Start()
+        [Windows.Forms.Application]::Run($loop)
+        if ($seen.Task -isnot [Threading.Tasks.Task] -or !$seen.Task.IsCompleted) { throw 'kept review timeout' }
+        $null=$seen.Task.GetAwaiter().GetResult()
+    } finally { $timer.Dispose(); $guard.Dispose(); $loop.Dispose() }
+}
 function Save-View($box,[string]$name) {
     if (!$Pictures -or $env:ROMREDUX_LANG -ne 'tr') { return }
     $out=(Get-Item -LiteralPath $Pictures).FullName
@@ -116,7 +140,7 @@ foreach ($lang in [RomRedux.L]::Languages) {
             (Get-SpaceValue $measured LogicalChange) -eq 2MB -and
             (Get-SpaceValue $measured SavingsChange) -eq ($row.After-1MB) -and
             (Get-SpaceValue $measured PackedChange) -eq -1) 'separate logical growth and loss of savings'
-        $dlg=$window.GetType().GetMethod('ReviewDialog',$flags).Invoke($window,@($review))
+        $dlg=$window.GetType().GetMethod('ReviewDialog',$flags).Invoke($window,[object[]]@($review,$null))
         try {
             $dlg.StartPosition='Manual'
             $dlg.Location=[Drawing.Point]::new(-6000,0)
@@ -180,6 +204,82 @@ foreach ($lang in [RomRedux.L]::Languages) {
         } finally { $timer.Dispose() }
         Confirm-Space ($seen.Title -eq (Get-SpaceStatic Title) -and $seen.Tab -eq 2 -and $seen.Line -eq $standing -and
             $pages.SelectedIndex -eq 2 -and !$halt.Visible -and $open.Visible) 'review opens over the history tab'
+        # Pressed again it answers at once, from what was kept, and reads no folder.
+        $watchLine=$form.GetField('watchLine',$flags).GetValue($window)
+        Confirm-Space ($watchLine.Visible -and $watchLine.Text.Contains($assembly.GetType('RomRedux.FolderWatch').GetProperty('Option',[Reflection.BindingFlags]'Static,NonPublic,Public').GetValue($null))) 'the history tab says that watching is off'
+        $last=$assembly.GetType('RomRedux.LastReview')
+        $scanAll=$last.GetProperty('ScanAll',[Reflection.BindingFlags]'Static,NonPublic').GetValue($null)
+        $seen=@{Scans=0;Opened=0}
+        $timer=[Windows.Forms.Timer]@{Interval=50}
+        $timer.add_Tick({
+            if ($halt.Visible) { $seen.Scanned=$true }
+            $box=@($window.OwnedForms)[0]
+            if (!$box) { return }
+            $all=@(Get-Buttons $box)
+            $seen.Opened++
+            $timer.Stop() # this step pumps messages itself
+            if ($seen.Opened -eq 1) {
+                $seen.Early=[bool]$seen.Scanned
+                $box.ClientSize=[Drawing.Size]::new(420,380)
+                [Windows.Forms.Application]::DoEvents()
+                $seen.Fits=!@($all|Where-Object {$_.Visible -and $_.Right -gt $_.Parent.Width})
+                $seen.List=@(Get-Fields $box|Where-Object AccessibleName -eq (Get-SpaceStatic Growing))[0].Height
+                $seen.All=@($all|Where-Object Text -eq $scanAll).Count
+                Save-View $box 'kept'
+                @($all|Where-Object Text -eq $scanAll)[0].PerformClick()
+                $timer.Start()
+            } else { $box.Close() }
+        })
+        Open-Kept
+        Confirm-Space (!$seen.Early -and $seen.All -eq 1 -and $seen.Fits -and $seen.List -gt 60) 'the kept answer opens at once and fits'
+        Confirm-Space ($seen.Opened -eq 2 -and $seen.Page -eq 2) 'a new scan on request'
+        # With watching on, a folder that changed can be looked at alone. The copy beside the clock is played by this test.
+        # The end of a message loop closes its windows, so this takes a new one.
+        $window.Dispose()
+        Open-SpaceFixture
+        $pages=$form.GetField('tabs',$flags).GetValue($window)
+        $halt=$form.GetField('stopReview',$flags).GetValue($window)
+        $watchLine=$form.GetField('watchLine',$flags).GetValue($window)
+        $pages.SelectedIndex=2
+        [Windows.Forms.Application]::DoEvents()
+        $inner=$form.GetField('memory',$flags).GetValue($window)
+        $static=[Reflection.BindingFlags]'Static,NonPublic,Public'
+        $held=[IO.File]::Open($assembly.GetType('RomRedux.Background').GetMethod('LockOf',$static).Invoke($null,[object[]]@([string]$profile.PSObject.BaseObject)),'OpenOrCreate','ReadWrite','None')
+        $notes=Join-Path (Split-Path $profile) 'watching.json'
+        # A scan this small can be over between two ticks; the kept answer shows that it ran.
+        $answer=Join-Path (Split-Path $profile) 'review.json'
+        $kept=(Get-FileHash -LiteralPath $answer).Hash
+        try {
+            $inner.WatchFolders=$true
+            $now=[DateTime]::UtcNow
+            [IO.File]::WriteAllText($notes,(ConvertTo-Json -Depth 4 @{Protection=$null;Process=$PID;Readings=@();
+                Folders=@(@{Path=$target;SinceUtc=$now.AddDays(-1).ToString('o');NoticedUtc=$now.ToString('o')})}))
+            $form.GetMethod('UpdateWatchLine',$flags).Invoke($window,@())
+            $told=$watchLine.Text
+            $some=$last.GetMethod('CheckChanged',$static).Invoke($null,@(1))
+            $seen=@{Opened=0}
+            $timer=[Windows.Forms.Timer]@{Interval=50}
+            $timer.add_Tick({
+                if ($halt.Visible) { $seen.Scanned=$true }
+                $box=@($window.OwnedForms)[0]
+                if (!$box) { return }
+                $seen.Opened++
+                $timer.Stop()
+                $one=@(Get-Buttons $box|Where-Object Text -eq $some)
+                if ($seen.Opened -eq 1) {
+                    $seen.Early=[bool]$seen.Scanned; $seen.One=$one.Count
+                    $box.ClientSize=[Drawing.Size]::new(420,380)
+                    [Windows.Forms.Application]::DoEvents()
+                    $seen.Fits=!@(Get-Buttons $box|Where-Object {$_.Visible -and $_.Right -gt $_.Parent.Width})
+                    Save-View $box 'changed'
+                    if ($one) { $one[0].PerformClick(); $timer.Start() } else { $box.Close() }
+                } else { $seen.Left=$one.Count; $seen.Again=(Get-FileHash -LiteralPath $answer).Hash -ne $kept; $box.Close() }
+            })
+            Open-Kept
+            Confirm-Space ($told.Contains([RomRedux.L]::T('İzleniyor: {0:N0} klasör.').Replace('{0:N0}','1')) -and $told.Contains([RomRedux.L]::T('O zamandan beri {0:N0} klasör değişti.').Replace('{0:N0}','1'))) 'the history tab says what watching saw'
+            Confirm-Space (!$seen.Early -and $seen.One -eq 1 -and $seen.Fits) 'a changed folder can be checked alone'
+            Confirm-Space ($seen.Opened -eq 2 -and $seen.Again -and $seen.Left -eq 0 -and $seen.Page -eq 2) 'once checked it no longer counts as changed'
+        } finally { $inner.WatchFolders=$false; $held.Dispose(); [IO.File]::Delete($notes) }
         $window.Close()
     } finally { $window.Dispose() }
 }

@@ -959,7 +959,7 @@ sealed partial class MainWindow : Window
         bar.Margin = new Thickness(0, 6, 0, 0);
         bar.Children.Add(Btn(L.T("Kaydı sil"), () => _ = DeleteHistoryEntry()));
         bar.Children.Add(Btn(L.T("Geçmişi temizle"), () => _ = ClearHistory()));
-        var review = spaceReview = Btn(SpaceReview.Title, () => _ = RecompressLoose(inspect: true));
+        var review = spaceReview = Btn(SpaceReview.Title, () => _ = OpenReview());
         ToolTip.SetTip(review, SpaceReview.Hint);
         Avalonia.Automation.AutomationProperties.SetHelpText(review, SpaceReview.Hint);
         bar.Children.Add(review);
@@ -1684,7 +1684,7 @@ sealed partial class MainWindow : Window
         }.ShowDialog(this);
     }
 
-    Window ReviewDialog(SpaceReview review)
+    Window ReviewDialog(SpaceReview review, LastReview? last = null)
     {
         var box = new Window
         {
@@ -1702,6 +1702,19 @@ sealed partial class MainWindow : Window
         }
         var headline = new SelectableTextBlock { Text = review.Headline, FontWeight = FontWeight.Bold,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+        var age = new SelectableTextBlock { Text = last?.Status ?? "", Foreground = Gray, TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6), IsVisible = last != null };
+        WrapPanel looks = Bar();
+        looks.Margin = new Thickness(0, 0, 0, 10);
+        looks.IsVisible = last != null;
+        if (last != null)
+        {
+            box.MinHeight = 380;
+            var some = Btn(LastReview.CheckChanged(last.Changed.Count), () => box.Close(ReviewAnswer.Changed), idleOnly: false);
+            some.IsVisible = last.Changed.Count > 0;
+            looks.Children.Add(some);
+            looks.Children.Add(Btn(LastReview.ScanAll, () => box.Close(ReviewAnswer.All), idleOnly: false));
+        }
         var grown = Reading(review.Grown, SpaceReview.Growing);
         var note = new SelectableTextBlock { Text = review.Note, Foreground = Gray, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10), IsVisible = review.Note.Length > 0 };
@@ -1723,9 +1736,9 @@ sealed partial class MainWindow : Window
         }, idleOnly: false);
         more.IsVisible = review.Rows.Any(r => r.Comparable);
         // The question before anything is written comes after the fresh scan.
-        var again = Btn(SpaceReview.Again, () => box.Close(true), idleOnly: false, primary: true);
+        var again = Btn(SpaceReview.Again, () => box.Close(ReviewAnswer.Recompress), idleOnly: false, primary: true);
         again.IsVisible = review.CanRecompress;
-        var close = Btn(L.T("Kapat"), () => box.Close(false), idleOnly: false);
+        var close = Btn(L.T("Kapat"), () => box.Close(ReviewAnswer.None), idleOnly: false);
         close.IsCancel = true;
         var right = new StackPanel { Orientation = Orientation.Horizontal };
         right.Children.Add(again);
@@ -1734,17 +1747,40 @@ sealed partial class MainWindow : Window
         DockPanel.SetDock(right, Dock.Right);
         buttons.Children.Add(more);
         buttons.Children.Add(right);
-        var layout = Grid("Auto,*,Auto,Auto", headline, middle, note, buttons);
+        var layout = Grid("Auto,Auto,Auto,*,Auto,Auto", headline, age, looks, middle, note, buttons);
         layout.Margin = new Thickness(12);
         box.Content = layout;
         return box;
     }
 
+    enum ReviewAnswer { None, Recompress, All, Changed }
+
+    async Task ShowReview(SpaceReview review, LastReview? last)
+    {
+        ReviewAnswer? answer = await ReviewDialog(review, last).ShowDialog<ReviewAnswer?>(this);
+        if (answer == ReviewAnswer.Recompress) await RecompressLoose();
+        else if (answer == ReviewAnswer.All) await ReviewLoose(inspect: true, null);
+        else if (answer == ReviewAnswer.Changed) await ReviewLoose(inspect: true, last!.Changed);
+    }
+
     // Reviewing is always read-only. Recompression is a separate action, with a
     // fresh, protected scan both before the question and after confirmation.
-    async Task RecompressLoose(bool inspect = false)
+    Task RecompressLoose(bool inspect = false) => ReviewLoose(inspect, null);
+
+    /// <summary>The last answer at once when there is one; only the first time everything has to be read.</summary>
+    async Task OpenReview()
     {
         if (busy) return;
+        LastReview? last = memory.CanProcess ? new LastReview(memory, Recompress.Candidates(memory)) : null;
+        if (last?.FullUtc != null) await ShowReview(last.Review(), last);
+        else await ReviewLoose(inspect: true, null);
+    }
+
+    /// <summary>With <paramref name="only"/> just those folders are read and the kept figures of the others stand.</summary>
+    async Task ReviewLoose(bool inspect, IReadOnlyList<string>? only)
+    {
+        if (busy) return;
+        LastReview? standingReview = null;
         List<RepeatApproval>? loose = null;
         SpaceReview? review = null;
         using (var lease = BeginChecked())
@@ -1777,11 +1813,18 @@ sealed partial class MainWindow : Window
             {
                 if (inspect)
                 {
-                    review = await Task.Run(() => SpaceReview.Measure(memory, eng, candidates, token));
+                    DateTime started = DateTime.UtcNow;
+                    List<string> wanted = only == null ? candidates : [.. candidates.Intersect(only, StringComparer.FromComparison(Native.PathComparison))];
+                    review = await Task.Run(() => SpaceReview.Measure(memory, eng, wanted, token));
                     token.ThrowIfCancellationRequested();
                     preview.StartMeasurement(candidates);
                     recentCheck = "";
                     foreach (var row in review.Rows) ShowRow(row.Current, "measure", false);
+                    if (SavedReview.Keep(memory, review, started, only == null ? null : wanted) is { } kept)
+                    {
+                        standingReview = new LastReview(memory, candidates, kept);
+                        if (only != null) review = standingReview.Review();
+                    }
                     result.Text = review.Brief;
                 }
                 else
@@ -1826,7 +1869,7 @@ sealed partial class MainWindow : Window
         if (closeWhenDone) { Close(); return; }
         if (review != null)
         {
-            if (await ReviewDialog(review).ShowDialog<bool?>(this) == true) await RecompressLoose();
+            await ShowReview(review, standingReview);
             return;
         }
         if (loose == null || loose.Count == 0) return;
@@ -2282,6 +2325,7 @@ sealed partial class MainWindow : Window
         if (picked.Count == 0) return;
         if (picked.Count > 1 && !await Ask(L.F("Bu işlemin {0:N0} hedefinin kaydı ve raporu silinsin mi? Dosyalara dokunulmaz.", picked.Count))) return;
         int left = memory.Forget(picked);
+        SavedReview.Prune(memory);
         ShowProtectionState();
         if (left > 0) await Tell(L.F("{0:N0} rapor dosyası silinemedi; kayıtlar silindi.", left));
         FillHistory();
@@ -2301,6 +2345,7 @@ sealed partial class MainWindow : Window
         }
         if (!await Ask(L.T("Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır."))) return;
         int left = memory.ClearHistory();
+        SavedReview.Prune(memory);
         ShowProtectionState();
         if (left > 0) await Tell(L.F("{0:N0} rapor dosyası silinemedi; kayıtlar silindi.", left));
         FillHistory();

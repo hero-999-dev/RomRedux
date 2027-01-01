@@ -45,6 +45,7 @@
     <Compile Include="..\src\Activity.cs" Link="Shared\Activity.cs" />
     <Compile Include="..\src\Savings.cs" Link="Shared\Savings.cs" />
     <Compile Include="..\src\SpaceReview.cs" Link="Shared\SpaceReview.cs" />
+    <Compile Include="..\src\ReviewStore.cs" Link="Shared\ReviewStore.cs" />
     <Compile Include="..\src\SessionIdle.cs" Link="Shared\SessionIdle.cs" />
     <Compile Include="..\src\IdleSavings.cs" Link="Shared\IdleSavings.cs" />
     <Compile Include="..\src\Background.cs" Link="Shared\Background.cs" />

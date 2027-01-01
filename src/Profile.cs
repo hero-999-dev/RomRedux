@@ -34,6 +34,8 @@ public sealed partial class Memory
     string LockFile => file + ".lock";
     static readonly byte[] LockHeader = "RomRedux.Profile.1\n"u8.ToArray();
     string? revision, copyRevision;
+    /// <summary>Changes with the protected folders. Figures measured under another one are not used.</summary>
+    internal string? ProtectionStamp => copyRevision;
     Dictionary<string, NodeId[]> folders = new(Paths);
     List<string> savedExclusions = [];
     Lease? operation;

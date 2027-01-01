@@ -419,7 +419,8 @@ public sealed class Engine
 
     internal List<TargetResult> ReviewIdle(IReadOnlyDictionary<string, IdleReference> baselines, CancellationToken ct,
         RestoreFilter? restores = null) =>
-        Scan(SelectionPreview.Roots(baselines.Keys), ct, collect: false, watching: baselines, restores: restores, regain: true).Results;
+        Scan(SelectionPreview.Roots(baselines.Keys), ct, collect: false, watching: baselines, restores: restores, regain: true,
+            since: baselines.ToDictionary(b => b.Key, b => b.Value.MeasuredUtc.ToLocalTime(), StringComparer.FromComparison(Native.PathComparison))).Results;
 
     /// <exception cref="InvalidOperationException">The drive has no room for the plain files.</exception>
     public List<TargetResult> Decompress(IReadOnlyList<string> targets, CancellationToken ct) =>

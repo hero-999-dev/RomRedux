@@ -293,6 +293,8 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
 - **Hafıza → Ne geri doldu?** sıkıştırarak kazandığın yerin durup durmadığını söyler. Son tamamlanmış sıkıştırmadan
   beri ne kadar yerin geri dolduğunu, küçülen klasörlerin boşalttığını düşerek yazar; büyüyen klasörleri en çok büyüyenden başlayarak listeler.
   Yalnızca bakar. Aynı penceredeki **Yeniden sıkıştır** yeniden ölçer ve bir şey yazmadan önce sorar.
+  Sonuç saklanır, sonraki basışta tarihiyle hemen açılır. **Değişenleri kontrol et** yalnızca o zamandan beri değişen
+  klasörlere, **Baştan tara** bütün listeye bakar.
   **Ayrıntılar** bütün karşılaştırmayı gösterir; içindeki arama raporu bellekte süzer.
   İlerleme, **Durdur** ve kısa cevap Hafıza sekmesinde kalır.
   Geçerli korumaları uygular, yalnızca dosya üst verilerini ölçer, iç içe klasörleri bir kez sayar.
@@ -330,6 +332,8 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
   **Arka planda çalış** da açılır; onu kapatırsan izleme de kapanır. Kendiliğinden sıkıştırmaz, güvenle çıkarılabilsinler diye harici diskleri izlemez. Yerel ölçümde
   arka plandaki kopya 20 klasörü izlerken yaklaşık 4 MB özel bellek kullandı.
+  Hafıza sekmesindeki satır izlemenin çalışıp çalışmadığını, son taramanın zamanını ve o zamandan beri kaç klasörün
+  değiştiğini yazar. RomRedux kapalıyken olan değişiklikler bilinemez; aynı satır o zaman baştan taramak gerektiğini söyler.
 - Yeniden sıkıştırmayı boştayken çıkan öneri ve otomatik tekrar yapar; kendin başlatmak için **Sıkıştır** düğmesini kullan. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.
   Otomatik tekrar **Ayarlar** sekmesindedir: kapalı (başlangıçta), pazar öğlen haftada bir ya da her
@@ -455,6 +459,7 @@ RomRedux
 │  ├─ Update.cs            GitHub'dan güncelleme (Windows, Mac ve Linux ortak)
 │  ├─ Lang.cs              pencerenin dili: lang\xx.json tabloları (Windows, Mac ve Linux ortak)
 │  ├─ SpaceReview.cs       güncel ölçümü geçmiş kayıtlarla karşılaştırma (ortak)
+│  ├─ ReviewStore.cs       saklanan sonuç ve izlemenin gördükleri (ortak)
 │  ├─ IdleSavings.cs       boştayken kontrol, öneri ve onay doğrulaması (ortak)
 │  ├─ SessionIdle.cs       işletim sisteminin son girişten beri geçen süre sayacı
 │  ├─ Recompress.cs        uygun hedefler, --recompress ve haftalık görev (ortak)
@@ -493,6 +498,8 @@ yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörü
 | `SuggestWhenIdle`, `Measurements.Idle` | Boşta kontrol tercihi ve eski kayıtlara ait ilk başarılı ölçüm özetleri. Alt dosya adları veya içerikleri kaydedilmez. |
 
 `memory.json.protection.json` korunan yolların ve klasör kimliklerinin ayrı kopyasıdır.
+`review.json` son **Ne geri doldu?** sonucunu, `watching.json` izlemenin gördüklerini tutar; ikisi de silinebilir,
+yeni bir tarama onları yeniden yazar.
 `memory.json.lock` oturumları sıraya alır ve yarım kalmış koruma değişikliklerini işaretler.
 Yedek alırken uygulamayı kapatıp profil klasörünün tamamını birlikte kopyala.
 

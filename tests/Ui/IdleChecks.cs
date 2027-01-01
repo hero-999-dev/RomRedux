@@ -324,9 +324,10 @@ static class IdleChecks
             Require(watch.Due().Count == 1, "looked at again later");
             watch.Use(Key("1"));
             Require(watch.Due().Count == 1, "the same list keeps what was noticed");
+            DateTime since = watch.State.Single().SinceUtc;
             watch.Use(Key("2"));
             t += FolderWatch.Rest;
-            Require(watch.Count == 1 && watch.Due().Count == 0, "a new compression starts afresh");
+            Require(watch.Count == 1 && watch.Due().Count == 0 && watch.State.Single().SinceUtc == since, "a new compression starts afresh, its watching goes on");
             for (int i = 0; i < 7; i++)
             {
                 File.AppendAllText(file, "4");
@@ -375,18 +376,25 @@ static class IdleChecks
         File.WriteAllText(harmless, "1");
         await Look();
         Require(folders.Due().Count == 1 && found == 0, "the user is still there");
+        WatchRecord Seen() => WatchRecord.Read(Memory.Load(profile)) ?? throw new Exception("nothing written down");
+        Require(Seen().Process == Environment.ProcessId && Seen().Folders.Length == 3 &&
+            Seen().Folders.Single(f => f.Path == a).NoticedUtc != null && Seen().Readings.Length == 0, "a change is written down at once");
         quiet = IdleSavings.ShortQuiet;
         await Look();
         Require(folders.Due().Count == 0 && check.Offers.Count == 0 && found == 0, "only the changed folder is checked");
         replacePlain(two);
         await Look();
         Require(check.Offers.Single().Path == b && found == 1 && !Packed(two), "a changed folder is reported, not compressed");
+        Require(Seen().Readings.Single(r => r.Path == b) is { LooseFiles: > 0 } reading && reading.Valid(DateTime.UtcNow), "what was measured is written down");
+        Require(!File.ReadAllText(Path.Combine(Path.GetDirectoryName(profile)!, "watching.json")).Contains(Path.GetFileName(two)), "no file name is written down");
         replacePlain(two);
         t += FolderWatch.Rest;
         await Look();
         Require(check.Offers.Count == 1 && found == 1, "the same loss is reported once");
         check.Stop();
         Require(folders.Count == 0, "the end lets go of the folders");
+        Require(Seen() is { Process: 0, Folders.Length: 0, Readings.Length: > 0 } && new LastReview(Memory.Load(profile), memory.Targets).State == RomRedux.Watching.Stopped,
+            "afterwards nobody is said to watch");
         File.Delete(harmless);
         memory = Memory.Load(profile);
         (memory.SuggestWhenIdle, memory.WatchFolders) = (true, false);

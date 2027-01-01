@@ -39,6 +39,7 @@ public sealed partial class MainForm : Form
     readonly Label progressText = Line();
     readonly Label currentFile = Line();
     readonly Label historySummary = Line();
+    readonly Words watchLine = new() { Dock = DockStyle.Fill, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 6) };
     readonly Label scanSummary = Line();
     readonly Label scanStatus = Line();
     readonly Label pickSummary = Line();
@@ -127,11 +128,11 @@ public sealed partial class MainForm : Form
         root.Controls.Add(BuildProtectionStrip(), 0, 1);
         root.Controls.Add(BuildUpdateStrip(), 0, 2);
         root.Controls.Add(BuildIdleStrip(), 0, 3);
-        tabs.TabPages.Add(Page(L.T("Sıkıştır"), BuildCompressPage()));
         targets.AccessibleName = L.T("Klasör / dosya");
         suggestions.AccessibleName = L.T("Öneriler");
         history.AccessibleName = L.T("Hafıza");
         excluded.AccessibleName = L.T("Korunanlar");
+        tabs.TabPages.Add(Page(L.T("Sıkıştır"), BuildCompressPage()));
         tabs.TabPages.Add(Page(L.T("Öneriler"), BuildSuggestPage()));
         tabs.TabPages.Add(Page(L.T("Hafıza"), BuildHistoryPage()));
         tabs.TabPages.Add(Page(L.T("Korunanlar"), BuildProtectedPage()));
@@ -194,7 +195,8 @@ public sealed partial class MainForm : Form
     {
         idleReady = true;
         if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
-        if (Updater.JustUpdated && background.Checked) Background.StartCopy(elevated);
+        // An update ends the copy beside the clock. Without it nothing watches the folders either.
+        if (background.Checked && (Updater.JustUpdated || memory.WatchFolders) && !Background.Running(memory.ProfileFile)) Background.StartCopy(elevated);
         ShellMenu.Refresh();
         if (Asked is { } folder)
         {
@@ -965,7 +967,7 @@ public sealed partial class MainForm : Form
 
     Control BuildHistoryPage()
     {
-        TableLayoutPanel page = Grid(Auto, Auto, Auto, Fill, Auto);
+        TableLayoutPanel page = Grid(Auto, Auto, Auto, Auto, Fill, Auto);
         chartMode.Items.AddRange(Savings.Modes);
         chartPeriod.Items.AddRange(Savings.RangeNames);
         chartMode.SelectedIndex = 0;
@@ -1005,7 +1007,7 @@ public sealed partial class MainForm : Form
         bar.Margin = new Padding(0, 6, 0, 0);
         bar.Controls.Add(Btn(L.T("Kaydı sil"), DeleteHistoryEntry));
         bar.Controls.Add(Btn(L.T("Geçmişi temizle"), ClearHistory));
-        var review = spaceReview = Btn(SpaceReview.Title, () => _ = RecompressLoose(inspect: true));
+        var review = spaceReview = Btn(SpaceReview.Title, () => _ = OpenReview());
         var hint = new ToolTip();
         hint.SetToolTip(review, SpaceReview.Hint);
         review.AccessibleDescription = SpaceReview.Hint;
@@ -1014,11 +1016,28 @@ public sealed partial class MainForm : Form
         bar.Controls.Add(stopReview);
 
         page.Controls.Add(historySummary, 0, 0);
-        page.Controls.Add(chartBar, 0, 1);
-        page.Controls.Add(chart, 0, 2);
-        page.Controls.Add(history, 0, 3);
-        page.Controls.Add(bar, 0, 4);
+        page.Controls.Add(watchLine, 0, 1);
+        page.Controls.Add(chartBar, 0, 2);
+        page.Controls.Add(chart, 0, 3);
+        page.Controls.Add(history, 0, 4);
+        page.Controls.Add(bar, 0, 5);
+        // Two small files are read, and only while this page is in front.
+        var refresh = new System.Windows.Forms.Timer { Interval = 10000 };
+        refresh.Tick += (_, _) => UpdateWatchLine();
+        tabs.SelectedIndexChanged += (_, _) => UpdateWatchLine();
+        Activated += (_, _) => UpdateWatchLine();
+        refresh.Start();
+        watchLine.Disposed += (_, _) => refresh.Dispose();
         return page;
+    }
+
+    /// <summary>Whether the folders are being watched, and how many changed since they were last looked at.</summary>
+    void UpdateWatchLine()
+    {
+        if (busy || !historySummary.Visible || WindowState == FormWindowState.Minimized) return;
+        string text = memory.CanProcess ? new LastReview(memory, memory.Targets).WatchLine : "";
+        if (watchLine.Text != text) watchLine.Text = text;
+        watchLine.Visible = text.Length > 0;
     }
 
     Control BuildProtectedPage()
@@ -2122,7 +2141,7 @@ public sealed partial class MainForm : Form
         box.ShowDialog(this);
     }
 
-    Form ReviewDialog(SpaceReview review)
+    Form ReviewDialog(SpaceReview review, LastReview? last = null)
     {
         var box = new Form
         {
@@ -2138,6 +2157,19 @@ public sealed partial class MainForm : Form
             ScrollBars = ScrollBars.Vertical, Text = value, AccessibleName = label, TabStop = true, MaxLength = 0,
         };
         var headline = new Words { Text = review.Headline, Dock = DockStyle.Fill, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 10) };
+        var age = new Words { Text = last?.Status ?? "", Dock = DockStyle.Fill, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 6), Visible = last != null };
+        FlowLayoutPanel looks = Bar();
+        looks.Margin = new Padding(0, 0, 0, 10);
+        looks.Visible = last != null;
+        if (last != null)
+        {
+            box.MinimumSize = LogicalToDeviceUnits(new Size(400, 380));
+            var some = Btn(LastReview.CheckChanged(last.Changed.Count), () => box.DialogResult = DialogResult.Yes, idleOnly: false);
+            some.Visible = last.CanFollow;
+            some.Enabled = last.Changed.Count > 0;
+            looks.Controls.Add(some);
+            looks.Controls.Add(Btn(LastReview.ScanAll, () => box.DialogResult = DialogResult.Retry, idleOnly: false));
+        }
         var grown = Reading(review.Grown, SpaceReview.Growing);
         var note = new Words { Text = review.Note, Dock = DockStyle.Fill, ForeColor = Theme.Muted, Margin = new Padding(0, 10, 0, 10), Visible = review.Note.Length > 0 };
         var details = Grid(Auto, Fill);
@@ -2172,11 +2204,13 @@ public sealed partial class MainForm : Form
         buttons.Controls.Add(more, 0, 0);
         buttons.Controls.Add(again, 2, 0);
         buttons.Controls.Add(close, 3, 0);
-        var layout = Grid(Auto, Fill, Auto, Auto);
+        var layout = Grid(Auto, Auto, Auto, Fill, Auto, Auto);
         layout.Controls.Add(headline, 0, 0);
-        layout.Controls.Add(middle, 0, 1);
-        layout.Controls.Add(note, 0, 2);
-        layout.Controls.Add(buttons, 0, 3);
+        layout.Controls.Add(age, 0, 1);
+        layout.Controls.Add(looks, 0, 2);
+        layout.Controls.Add(middle, 0, 3);
+        layout.Controls.Add(note, 0, 4);
+        layout.Controls.Add(buttons, 0, 5);
         box.Controls.Add(layout);
         box.Shown += (_, _) => { grown.Select(0, 0); close.Focus(); };
         Theme.Apply(box);
@@ -2185,9 +2219,22 @@ public sealed partial class MainForm : Form
 
     // Reviewing is always read-only. Recompression is a separate action, with a
     // fresh, protected scan both before the question and after confirmation.
-    async Task RecompressLoose(bool inspect = false)
+    Task RecompressLoose(bool inspect = false) => ReviewLoose(inspect, null);
+
+    /// <summary>The last answer at once when there is one; only the first time everything has to be read.</summary>
+    async Task OpenReview()
     {
         if (busy) return;
+        LastReview? last = memory.CanProcess ? new LastReview(memory, Recompress.Candidates(memory)) : null;
+        if (last?.FullUtc != null) await ShowReview(last.Review(), last);
+        else await ReviewLoose(inspect: true, null);
+    }
+
+    /// <summary>With <paramref name="only"/> just those folders are read and the kept figures of the others stand.</summary>
+    async Task ReviewLoose(bool inspect, IReadOnlyList<string>? only)
+    {
+        if (busy) return;
+        LastReview? standingReview = null;
         List<RepeatApproval>? loose = null;
         SpaceReview? review = null;
         using (var lease = BeginChecked())
@@ -2220,11 +2267,18 @@ public sealed partial class MainForm : Form
             {
                 if (inspect)
                 {
-                    review = await Task.Run(() => SpaceReview.Measure(memory, eng, candidates, token));
+                    DateTime started = DateTime.UtcNow;
+                    List<string> wanted = only == null ? candidates : [.. candidates.Intersect(only, StringComparer.FromComparison(Native.PathComparison))];
+                    review = await Task.Run(() => SpaceReview.Measure(memory, eng, wanted, token));
                     token.ThrowIfCancellationRequested();
                     preview.StartMeasurement(candidates);
                     recentCheck = "";
                     foreach (var row in review.Rows) ShowRow(row.Current, "measure", false);
+                    if (SavedReview.Keep(memory, review, started, only == null ? null : wanted) is { } kept)
+                    {
+                        standingReview = new LastReview(memory, candidates, kept);
+                        if (only != null) review = standingReview.Review();
+                    }
                     result.Text = review.Brief;
                 }
                 else
@@ -2269,8 +2323,7 @@ public sealed partial class MainForm : Form
         if (closeWhenDone) { Close(); return; }
         if (review != null)
         {
-            using var box = ReviewDialog(review);
-            if (box.ShowDialog(this) == DialogResult.OK) await RecompressLoose();
+            await ShowReview(review, standingReview);
             return;
         }
         if (loose == null || loose.Count == 0) return;
@@ -2279,6 +2332,16 @@ public sealed partial class MainForm : Form
                 string.Join("\n", loose.OrderByDescending(r => r.Bytes).Take(8).Select(r => r.Path)))))
             return;
         await RunChecked("compress", loose.Select(r => r.Path).ToList(), null, loose);
+    }
+
+    async Task ShowReview(SpaceReview review, LastReview? last)
+    {
+        DialogResult answer;
+        using (Form box = ReviewDialog(review, last)) answer = box.ShowDialog(this);
+        UpdateWatchLine();
+        if (answer == DialogResult.OK) await RecompressLoose();
+        else if (answer == DialogResult.Retry) await ReviewLoose(inspect: true, null);
+        else if (answer == DialogResult.Yes) await ReviewLoose(inspect: true, last!.Changed);
     }
 
     bool settingRepeat;
@@ -2593,6 +2656,7 @@ public sealed partial class MainForm : Form
             : L.F("{0} işlem · ", runs.Count) +
               (last == null ? L.T("henüz sıkıştırma yok") : L.F("son sıkıştırma: {0}", Date(last.When)));
         foreach (ListViewItem row in targets.Items) row.SubItems[5].Text = LastCompressed((string)row.Tag!);
+        UpdateWatchLine();
     }
 
     static string RunTitle(List<HistoryEntry> run)
@@ -2730,6 +2794,7 @@ public sealed partial class MainForm : Form
         if (picked.Count == 0) return;
         if (picked.Count > 1 && !Ask(L.F("Bu işlemin {0:N0} hedefinin kaydı ve raporu silinsin mi? Dosyalara dokunulmaz.", picked.Count))) return;
         int left = memory.Forget(picked);
+        SavedReview.Prune(memory);
         ShowProtectionState();
         if (left > 0) Tell(L.F("{0:N0} rapor dosyası silinemedi; kayıtlar silindi.", left));
         FillHistory();
@@ -2749,6 +2814,7 @@ public sealed partial class MainForm : Form
         }
         if (!Ask(L.T("Bütün geçmiş ve raporlar silinsin mi? Liste, Korunanlar ve dosyalar olduğu gibi kalır; sıkışık dosyalar sıkışık kalır."))) return;
         int left = memory.ClearHistory();
+        SavedReview.Prune(memory);
         ShowProtectionState();
         if (left > 0) Tell(L.F("{0:N0} rapor dosyası silinemedi; kayıtlar silindi.", left));
         FillHistory();

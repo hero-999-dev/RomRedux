@@ -48,6 +48,8 @@ static class UninstallChecks
         string report = Put(Path.GetDirectoryName(profile)!, "reports/1.txt");
         File.SetAttributes(report, FileAttributes.ReadOnly);
         Put(local, "sizes.json");
+        Put(local, "review.json");
+        Put(local, "watching.json");
         string hash = new('a', 32);
         string download = Put(temp, $"romredux-{hash}-RomRedux-Windows.zip"), other = Put(temp, "romredux-notes.txt");
         string outside = Put(area, "outside/keep.txt");

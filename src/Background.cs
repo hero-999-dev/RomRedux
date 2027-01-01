@@ -324,6 +324,10 @@ internal sealed class BackgroundCheck
     // Folders the user was told about, each with the compression it was about: once is enough.
     readonly HashSet<string> told = new(StringComparer.OrdinalIgnoreCase);
     bool watched;
+    static readonly TimeSpan WriteInterval = TimeSpan.FromSeconds(30);
+    readonly Dictionary<string, ReviewEntry> readings = new(StringComparer.OrdinalIgnoreCase);
+    WatchedFolder[] written = [];
+    long writtenAt, retryAt;
 #endif
     readonly (DateTime, long) image = Stamp(Environment.ProcessPath!);
     (DateTime, long) read;
@@ -341,6 +345,9 @@ internal sealed class BackgroundCheck
         this.memory = memory;
         profile = memory.ProfileFile;
         read = Stamp(profile);
+#if !MAC && !LINUX
+        foreach (ReviewEntry e in WatchRecord.Read(memory)?.Measured(memory) ?? []) readings[e.Path] = e;
+#endif
         this.idle = idle ?? new IdleSavings();
         this.wanted = wanted ?? Autostart.Current;
         this.others = others ?? (() => Background.Others() > 0);
@@ -357,12 +364,15 @@ internal sealed class BackgroundCheck
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return default; }
     }
 
-    internal bool Looking => idle.Checking;
+    int looking;
+    internal bool Looking => idle.Checking || looking > 0;
     internal void Stop()
     {
         idle.Reset();
 #if !MAC && !LINUX
         watch.Dispose();
+        // Nobody watches from here on. What was measured stays true for its time.
+        if (written.Length > 0 && !Uninstall.Leaving(profile)) Record(0);
 #endif
     }
 
@@ -378,6 +388,10 @@ internal sealed class BackgroundCheck
         if (others())
         {
             idle.Cancel();
+#if !MAC && !LINUX
+            // Noticing changes costs nothing and goes on. Its list follows what the window has saved.
+            if (!idle.Checking) Follow();
+#endif
             return true;
         }
         if (idle.Checking) return true;
@@ -393,12 +407,7 @@ internal sealed class BackgroundCheck
 #endif
         }
 #if !MAC && !LINUX
-        if (!watched)
-        {
-            watched = true;
-            watch.Use(memory.WatchFolders
-                ? IdleOffer.Baselines(memory, includeUnmeasured: true).Select(b => KeyValuePair.Create(b.Key, b.Value.Key)) : []);
-        }
+        Watch();
         if (watch.Due() is { Count: > 0 } due)
         {
             _ = CheckChanged(due); // the check below then waits for this one, or goes on while this one may not start
@@ -409,15 +418,74 @@ internal sealed class BackgroundCheck
     }
 
 #if !MAC && !LINUX
+    void Follow()
+    {
+        var now = Stamp(profile);
+        if (now != read && Environment.TickCount64 >= retryAt)
+        {
+            // During a run the memory is locked. What was known until now stays until it can be read.
+            var fresh = Memory.Load(profile);
+            if (fresh.CanProcess)
+            {
+                read = now;
+                memory = fresh;
+                L.Use(memory.Language);
+                idle.Reset();
+                watched = false;
+            }
+            else retryAt = Environment.TickCount64 + (long)WriteInterval.TotalMilliseconds;
+        }
+        Watch();
+    }
+
+    /// <summary>Watches what the memory asks for and writes down what was seen.</summary>
+    void Watch()
+    {
+        bool news = false;
+        // A memory that cannot be read right now says nothing about the folders: they stay watched.
+        if (!watched && (memory.CanProcess || !memory.WatchFolders))
+        {
+            watched = news = true;
+            var folders = memory.WatchFolders ? IdleOffer.Baselines(memory, includeUnmeasured: true) : [];
+            watch.Use(folders.Select(b => KeyValuePair.Create(b.Key, b.Value.Key)));
+            foreach (string path in readings.Keys.Where(p => !folders.TryGetValue(p, out var b) || b.Key != readings[p].Key).ToArray())
+                readings.Remove(path);
+        }
+        watch.Notice();
+        WatchedFolder[] state = watch.State;
+        // The first change in a folder is told at once; later ones only move its time.
+        news |= state.Length != written.Length || state.Count(f => f.NoticedUtc != null) != written.Count(f => f.NoticedUtc != null);
+        if (!news && Environment.TickCount64 - writtenAt < WriteInterval.TotalMilliseconds) return;
+        if (!news && state.SequenceEqual(written)) return;
+        if (watch.Count > 0 || written.Length > 0 || WatchRecord.Read(memory) is { Process: not 0 } or { Readings.Length: > 0 })
+            Record(Environment.ProcessId);
+    }
+
+    void Record(int process)
+    {
+        written = process == 0 ? [] : watch.State;
+        writtenAt = Environment.TickCount64;
+        new WatchRecord(memory.ProtectionStamp, process, written, [.. readings.Values]).Write(memory);
+    }
+
     async Task CheckChanged(List<string> due)
     {
-        if (!await idle.CheckAsync(memory, () => !others(), _ => { }, changed: due)) return;
-        read = Stamp(profile);
-        watch.Done(due);
-        bool news = false;
-        foreach (IdleOffer offer in idle.Offers.Where(o => due.Contains(o.Path, StringComparer.OrdinalIgnoreCase)))
-            news |= told.Add(offer.Baseline.Key);
-        if (news) Found?.Invoke();
+        looking++; // until the result is written down and told, not only until it is measured
+        try
+        {
+            if (!await idle.CheckAsync(memory, () => !others(), _ => { }, changed: due)) return;
+            read = Stamp(profile);
+            watch.Done(due);
+            var baselines = IdleOffer.Baselines(memory);
+            foreach (TargetResult r in idle.Measured.Folders)
+                if (baselines.TryGetValue(r.Path, out var compared)) readings[r.Path] = ReviewEntry.From(r, compared.Key, idle.Measured.StartedUtc);
+            Record(Environment.ProcessId);
+            bool news = false;
+            foreach (IdleOffer offer in idle.Offers.Where(o => due.Contains(o.Path, StringComparer.OrdinalIgnoreCase)))
+                news |= told.Add(offer.Baseline.Key);
+            if (news) Found?.Invoke();
+        }
+        finally { looking--; }
     }
 #endif
 

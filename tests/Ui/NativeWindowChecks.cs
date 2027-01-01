@@ -221,6 +221,14 @@ static class NativeWindowChecks
             "filter only shows the matching target");
         dialog.Close();
         await inspect;
+        var again = (Task)Call("OpenReview")!;
+        await Task.Delay(100);
+        var kept = window.OwnedWindows.Single();
+        Check(!Field<Button>("stopReview").IsVisible && kept.GetVisualDescendants().OfType<SelectableTextBlock>().First(t => t.IsEffectivelyVisible).Text == headline &&
+            kept.GetVisualDescendants().OfType<Button>().Any(b => LastReview.ScanAll.Equals(b.Content) && b.IsEffectivelyVisible), "the last answer opens without a scan");
+        await View("13-kept", kept);
+        kept.Close();
+        await again;
         Check(Field<TabControl>("tabs").SelectedIndex == 2 && Metric("historySummary") == standing &&
             !Field<Button>("stopReview").IsVisible, "the review stays in the history tab");
         Field<TabControl>("tabs").SelectedIndex = 0;

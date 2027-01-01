@@ -93,7 +93,7 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
 
     internal static List<IdleOffer> Find(Engine engine, IReadOnlyDictionary<string, IdleReference> baselines,
         CancellationToken token, Algorithm? method = null,
-        List<IdleReference>? firstReadings = null, RestoreFilter? restores = null)
+        List<IdleReference>? firstReadings = null, RestoreFilter? restores = null, List<TargetResult>? measured = null)
     {
         token.ThrowIfCancellationRequested();
         var local = new Dictionary<string, IdleReference>(Paths);
@@ -107,6 +107,9 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
         {
             token.ThrowIfCancellationRequested();
             var reference = local[current.Path];
+            // The same count the review makes: nothing left out for a restored part, and the date of the run to compare with.
+            if (reference.Scope != null && !current.Unavailable && current.ReviewStamp != null && restores?.Filter(current.Path) == null)
+                measured?.Add(current);
             if (reference.Scope == null)
             {
                 if (firstReadings == null || current.Unavailable || current.ReviewStamp is not { } stamp) continue;
@@ -176,6 +179,8 @@ internal sealed class IdleSavings
     internal IReadOnlyList<IdleOffer> Offers { get; private set; } = [];
     internal bool Checking => active != null;
     internal bool SignalMissing { get; private set; }
+    /// <summary>What the last finished check counted, and when it began.</summary>
+    internal (DateTime StartedUtc, IReadOnlyList<TargetResult> Folders) Measured { get; private set; } = (default, []);
     internal static string Option => L.T("Boştayken öner");
     internal static string Hint => L.T("RomRedux açıkken bilgisayar 30 dakika boş kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmadan önce sorar.");
     internal static string NoSignal => L.T("Oturumun boşta kalma süresi okunamadı. Otomatik kontrol bekliyor.");
@@ -258,9 +263,11 @@ internal sealed class IdleSavings
             using var source = active = new CancellationTokenSource();
             setChecking(true);
             var firstReadings = new List<IdleReference>();
+            var measured = new List<TargetResult>();
+            DateTime started = DateTime.UtcNow;
             var restores = new RestoreFilter(memory);
             var scan = Task.Run(() => IdleOffer.Find(engine, baselines, source.Token,
-                Enum.TryParse(memory.Algorithm, true, out Algorithm method) ? method : null, firstReadings, restores));
+                Enum.TryParse(memory.Algorithm, true, out Algorithm method) ? method : null, firstReadings, restores, measured));
             if (!review)
             {
                 while (!scan.IsCompleted && !source.IsCancellationRequested)
@@ -275,6 +282,7 @@ internal sealed class IdleSavings
             if (source.IsCancellationRequested || version != generation ||
                 !memory.CheckCurrentProfile() || !Wanted()) return false;
             if (firstReadings.Count != 0 && !memory.RememberIdleReadings(firstReadings)) return false;
+            Measured = (started, measured);
             if (changed != null)
             {
                 Offers = [.. found, .. Offers.Where(a => !changed.Contains(a.Path, StringComparer.FromComparison(Native.PathComparison)))];

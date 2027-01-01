@@ -8,6 +8,11 @@ namespace RomRedux;
 internal sealed class FileActivity
 {
     readonly long since;
+
+    /// <summary>Takes up the figures of an earlier look.</summary>
+    internal FileActivity(long newBytes, long editedBytes, long recentCandidates, int unknown) =>
+        (NewBytes, EditedBytes, RecentCandidates, Unknown) = (newBytes, editedBytes, recentCandidates, unknown);
+
     internal long NewBytes { get; private set; }
     internal long EditedBytes { get; private set; }
     internal long RecentCandidates { get; private set; }
@@ -74,7 +79,8 @@ internal sealed class SpaceReview
     static string Signed(long n) => (n > 0 ? "+" : "") + Fmt.Bytes(n);
     static string Name(string path) => new(path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
-    internal static SpaceReview Measure(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
+    /// <summary>The latest record of every path, and the listed targets whose latest record is a finished compression.</summary>
+    internal static (Dictionary<string, HistoryEntry> Last, HashSet<string> Listed) Listed(Memory memory)
     {
         var last = new Dictionary<string, HistoryEntry>(Paths);
         foreach (var h in memory.History)
@@ -83,6 +89,16 @@ internal sealed class SpaceReview
         // Selection is authoritative. History alone may never trigger a file lookup.
         var listed = memory.Targets.Where(path => last.TryGetValue(path, out var h) &&
             h is { Action: "compress", Cancelled: false }).ToHashSet(Paths);
+        return (last, listed);
+    }
+
+    /// <summary>Whether the folder is still the same one with the same protected parts.</summary>
+    internal static bool Same(TargetResult current, HistoryEntry old) =>
+        current.Scope != null && (old.Scope is null || old.Scope == current.Scope);
+
+    internal static SpaceReview Measure(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
+    {
+        var (last, listed) = Listed(memory);
         var since = new Dictionary<string, DateTime>(Paths);
         DateTime now = DateTime.Now;
         foreach (string path in candidates)
@@ -98,8 +114,7 @@ internal sealed class SpaceReview
         {
             if (!since.ContainsKey(current.Path) || current.Unavailable) continue;
             var old = last[current.Path];
-            bool same = current.Scope != null && (old.Scope is null || old.Scope == current.Scope);
-            rows.Add(new Row(current, old, same));
+            rows.Add(new Row(current, old, Same(current, old)));
         }
         return new SpaceReview(memory, rows, listed.Count - rows.Count);
     }

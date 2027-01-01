@@ -20,9 +20,11 @@ internal sealed class FolderWatch : IDisposable
 
     sealed class Item(string key, IntPtr handle)
     {
-        internal readonly string Key = key;
+        internal string Key = key;
         internal readonly IntPtr Handle = handle;
         internal TimeSpan? First, Last, Checked;
+        internal readonly DateTime Since = DateTime.UtcNow;
+        internal DateTime? Noticed;
     }
 
     readonly Dictionary<string, Item> items = new(StringComparer.OrdinalIgnoreCase);
@@ -37,17 +39,26 @@ internal sealed class FolderWatch : IDisposable
 
     internal int Count => items.Count;
 
+    /// <summary>Since when each folder is watched without a break, and when a change was last seen in it.</summary>
+    internal WatchedFolder[] State => [.. items.Select(i => new WatchedFolder(i.Key, i.Value.Since, i.Value.Noticed))];
+
     /// <summary>
     /// Watches exactly these folders, each with the key of its last compression. A folder with a new key was just worked on
-    /// by RomRedux itself, so what was noticed about it until now no longer counts.
+    /// by RomRedux itself, so what was noticed about it until now no longer counts. Its watching goes on without a break.
     /// </summary>
     internal void Use(IEnumerable<KeyValuePair<string, string>> folders)
     {
         var wanted = new Dictionary<string, string>(folders, StringComparer.OrdinalIgnoreCase);
-        foreach (string path in items.Keys.Where(p => !wanted.TryGetValue(p, out string? key) || key != items[p].Key).ToArray()) Drop(path);
+        foreach (string path in items.Keys.Where(p => !wanted.ContainsKey(p)).ToArray()) Drop(path);
+        if (items.Any(i => wanted[i.Key] != i.Value.Key)) Notice();
         foreach (var (path, key) in wanted)
         {
-            if (items.ContainsKey(path) || !Watchable(path)) continue;
+            if (items.TryGetValue(path, out Item? known))
+            {
+                if (known.Key != key) (known.Key, known.First, known.Last, known.Checked) = (key, null, null, null);
+                continue;
+            }
+            if (!Watchable(path)) continue;
             IntPtr handle = FindFirstChangeNotificationW(Native.LongPath(path), true, Names | Sizes | Writes);
             if (handle != Invalid) items[path] = new(key, handle);
         }
@@ -64,26 +75,36 @@ internal sealed class FolderWatch : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }
 
-    /// <summary>The folders that changed, came to rest and were not looked at lately.</summary>
-    internal List<string> Due()
+    /// <summary>Takes up Windows' flags.</summary>
+    internal void Notice()
     {
-        var due = new List<string>();
-        if (items.Count == 0) return due;
+        if (items.Count == 0) return;
         TimeSpan now = clock();
         List<string>? gone = null;
         foreach (var (path, item) in items)
         {
-            if (WaitForSingleObject(item.Handle, 0) == 0)
-            {
-                item.First ??= now;
-                item.Last = now;
-                if (!FindNextChangeNotification(item.Handle)) { (gone ??= []).Add(path); continue; }
-            }
+            if (WaitForSingleObject(item.Handle, 0) != 0) continue;
+            item.First ??= now;
+            item.Last = now;
+            if (!FindNextChangeNotification(item.Handle)) (gone ??= []).Add(path);
+            // After the flag was set up again: what came before that moment is part of this notice.
+            item.Noticed = DateTime.UtcNow;
+        }
+        gone?.ForEach(Drop); // the folder itself was removed
+    }
+
+    /// <summary>The folders that changed, came to rest and were not looked at lately.</summary>
+    internal List<string> Due()
+    {
+        Notice();
+        var due = new List<string>();
+        TimeSpan now = clock();
+        foreach (var (path, item) in items)
+        {
             if (item.Last is not { } last || item.First is not { } first) continue;
             if (item.Checked is { } seen && now - seen < Rest) continue;
             if (now - last >= Settle || now - first >= Rest) due.Add(path);
         }
-        gone?.ForEach(Drop); // the folder itself was removed
         return due;
     }
 

@@ -289,6 +289,8 @@ overhead can all affect actual savings. Two methods can give the same estimate.
 - **History → What filled up again?** tells whether the space you saved is still there. It says how much came back
   since the last completed compression, less what folders that shrank gave back, and lists the folders that have grown, largest first.
   It only looks; **Recompress** in the same window measures again and asks before it writes anything.
+  The answer is kept and opens at once the next time, with its date. **Check changed folders** then looks only at the
+  folders that changed since, **Scan everything again** at the whole list.
   **Details** shows every comparison and has a search box that filters the report in memory.
   Progress, **Stop** and the short answer stay in the History tab.
   It reads file metadata with the existing exclusions, counts nested targets once and never rescans a drive.
@@ -328,6 +330,8 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
   **Run in the background**, and turning that off turns watching off too. It never compresses by itself and does not watch external drives, so that they can be ejected. In a local
   measurement the background copy used about 4 MB of private memory while watching 20 folders.
+  The History tab shows whether watching works, when the last scan was and how many folders changed since. What changed
+  while RomRedux was not running cannot be known; the same line then says that a full scan is needed.
 - Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.
   **Settings** holds the automatic repeat: off (the default), once a week on Sunday at noon, or
@@ -453,6 +457,7 @@ RomRedux
 │  ├─ Update.cs            update from GitHub (shared by Windows, Mac and Linux)
 │  ├─ Lang.cs              the window's language: lang\xx.json tables (shared)
 │  ├─ SpaceReview.cs       compare protected measurements with recent history (shared)
+│  ├─ ReviewStore.cs       the kept answer and what watching noticed (shared)
 │  ├─ IdleSavings.cs       idle checks, suggestions and approval validation (shared)
 │  ├─ SessionIdle.cs       OS time since last input
 │  ├─ Recompress.cs        eligible targets, --recompress and the weekly task (shared)
@@ -492,6 +497,8 @@ folder of the first computer that opens it:
 | `Language` | The window's language (`tr`, `en`, …); empty follows the system. |
 
 `memory.json.protection.json` keeps a separate copy of the protected paths and folder identities.
+`review.json` keeps the last answer of **What filled up again?** and `watching.json` what watching noticed; both can be
+deleted, a new scan writes them again.
 `memory.json.lock` coordinates sessions and flags unfinished changes. To make a backup, close
 RomRedux and copy the entire profile folder together.
 

@@ -168,8 +168,80 @@ static class SpaceChecks
         Require(new TargetResult { Unavailable = true }.PackedAfter(true) == null &&
             new TargetResult { Files = 8, Changed = 3, AlreadyCompressed = 2 }.PackedAfter(true) == 5,
             "baseline accounts for previous compression");
+        Kept(Path.Combine(root, "kept"), Require);
         ValidateWindow(profile, yesterday, memory, Require);
         Console.WriteLine($"Space review passed. {checks} checks.");
+    }
+
+    // The last answer is kept, opens again without reading a folder, and never claims more than was looked at.
+    static void Kept(string root, Action<bool, string> require)
+    {
+        string profile = Path.Combine(root, "profile", "memory.json"), store = Path.Combine(root, "profile", "review.json");
+        string a = Directory.CreateDirectory(Path.Combine(root, "A")).FullName, b = Directory.CreateDirectory(Path.Combine(root, "B")).FullName;
+        File.WriteAllBytes(Path.Combine(a, "one.bin"), new byte[64 << 10]);
+        File.WriteAllBytes(Path.Combine(b, "two.bin"), new byte[64 << 10]);
+        var memory = Memory.Load(profile);
+        memory.Targets.AddRange([a, b]);
+        void Compressed(string path, TargetResult? now = null) => memory.History.Add(new HistoryEntry { When = DateTime.Now.AddMinutes(-5), Path = path, Action = "compress",
+            Files = 1, LogicalBytes = 64 << 10, PackedFiles = now?.AlreadyCompressed ?? 0, After = now?.DiskBefore ?? 64 << 10, Scope = now?.Scope });
+        Compressed(a);
+        Compressed(b);
+        require(memory.Save(), "save the kept fixture");
+        memory = Memory.Load(profile);
+        (SpaceReview Review, DateTime Started) Look(params string[] paths)
+        {
+            using var lease = memory.BeginOperation() ?? throw new IOException("No review lease");
+            DateTime started = DateTime.UtcNow;
+            return (SpaceReview.Measure(memory, memory.CreateEngine(), [.. paths], default), started);
+        }
+        LastReview Last() => new(memory, memory.Targets);
+        require(Last() is { FullUtc: null, Changed.Count: 0 }, "nothing kept at first");
+        var (one, when) = Look(a);
+        require(SavedReview.Keep(memory, one, when, [a]) == null && !File.Exists(store), "single folders are no first scan");
+        var (full, began) = Look(a, b);
+        require(SavedReview.Keep(memory, full, began) != null && File.Exists(store), "a full scan is kept");
+        string text = File.ReadAllText(store);
+        require(!text.Contains("one.bin") && !text.Contains("two.bin"), "no file name is kept");
+        memory = Memory.Load(profile);
+        var last = Last();
+        require(last.FullUtc == began && last.LaterUtc == null && last.Changed.Count == 0 && last.Gaps == 2, "kept over a restart, and not called watched");
+        require(last.Review().Full() == full.Full() && last.Review().Headline == full.Headline && last.Review().CanRecompress == full.CanRecompress,
+            "the same answer without a scan");
+        require(last.Status.EndsWith(L.T("Klasörler izlenmiyor. Sonraki değişiklikleri görmek için baştan tara.")), "it says that nothing is watched");
+        // Only one folder is read again; the figures of the other one stand.
+        File.WriteAllBytes(Path.Combine(a, "new.bin"), new byte[1 << 20]);
+        File.WriteAllBytes(Path.Combine(b, "new.bin"), new byte[1 << 20]);
+        var (part, later) = Look(a);
+        var kept = SavedReview.Keep(memory, part, later, [a]);
+        last = new LastReview(memory, memory.Targets, kept);
+        var rows = last.Review().Rows;
+        require(rows.Count == 2 && rows.Single(r => r.Current.Path == a).LogicalChange == 1 << 20 && rows.Single(r => r.Current.Path == b).LogicalChange == 0 &&
+            last.FullUtc == began && last.LaterUtc == later, "a partial scan replaces one folder only");
+        // A finished run after the scan: its own figures count, so nothing has come back.
+        memory.History.Add(new HistoryEntry { When = DateTime.Now, Path = b, Action = "compress", Files = 2, LogicalBytes = (1 << 20) + (64 << 10), PackedFiles = 2, After = 4096, Scope = new string('A', 64) });
+        last = Last();
+        var fresh = last.Review().Rows.Single(r => r.Current.Path == b);
+        require(fresh.LogicalChange == 0 && fresh.Current is { Files: 2, AlreadyCompressed: 2, LooseFiles: 0 } && last.Changed.Count == 0, "a new compression starts at zero");
+        memory.History.Add(new HistoryEntry { When = DateTime.Now, Path = b, Action = "decompress", Files = 2 });
+        require(!Last().Review().Rows.Any(r => r.Current.Path == b), "a restored folder is no longer compared");
+        memory.History.RemoveRange(2, 2);
+        memory.Excluded.Add(Path.Combine(b, "new.bin"));
+        require(memory.Save() && Last().FullUtc == null, "other protected folders need a new scan");
+        memory.Excluded.Clear();
+        require(memory.Save(), "drop the fixture protection");
+        (full, began) = Look(a, b);
+        SavedReview.Keep(memory, full, began);
+        memory.History.RemoveAt(1);
+        require(memory.Save(), "delete a record");
+        SavedReview.Prune(memory);
+        text = File.ReadAllText(store);
+        require(SavedReview.Read(memory)!.Entries.Single().Path == a, "a deleted record takes its figures along");
+        foreach (string damaged in new[] { "", "{", "null", "[]", "{\"Protection\":null}", text.Replace("\"Files\":2", "\"Files\":-2"), text.Replace("\"Entries\":[", "\"Entries\":[null,") })
+        {
+            File.WriteAllText(store, damaged);
+            var read = Last();
+            require(read.Review().Rows.All(r => r.Current.Files > 0), "a damaged file is no answer");
+        }
     }
 
     static void ValidateWindow(string profile, DateTime when, Memory memory, Action<bool, string> require)
@@ -191,7 +263,7 @@ static class SpaceChecks
             {
                 Application.Current!.RequestedThemeVariant = theme;
                 var box = (Window)typeof(MainWindow).GetMethod("ReviewDialog", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .Invoke(main, [review])!;
+                    .Invoke(main, [review, null])!;
                 box.Width = 430;
                 box.Height = 340;
                 box.Show();
