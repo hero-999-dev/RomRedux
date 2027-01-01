@@ -121,10 +121,12 @@ internal sealed class SpaceReview
 
     /// <summary>How much of the growth is compression that went, for example with a game update, and how much is more data.
     /// Empty when no compression went or an older record does not tell the two apart.</summary>
-    static string Cause(List<Row> grown)
+    static string Cause(List<Row> grown, List<Row> all)
     {
         if (grown.Count == 0 || grown.Any(r => r.DiskChange == null || r.SavingsChange == null)) return "";
         decimal lost = grown.Sum(r => (decimal)Math.Min(r.DiskChange!.Value, Math.Max(0, -r.SavingsChange!.Value)));
+        // A compressed file moved to another listed folder kept its saving: what one folder lost, the other gained.
+        lost = Math.Max(0, lost - all.Sum(r => (decimal)Math.Max(0, r.SavingsChange ?? 0)));
         decimal rest = grown.Sum(r => (decimal)r.DiskChange!.Value) - lost;
         return lost == 0 ? ""
             : rest == 0 ? L.T("Tamamı kaybolan sıkıştırma: dosyalar yeniden yazılmış, örneğin bir oyun güncellenmiş, ya da yerlerine başka dosyalar gelmiş olabilir.")
@@ -190,7 +192,7 @@ internal sealed class SpaceReview
         string todo = loose == 0 ? L.T("Yeniden sıkıştırılacak dosya yok.")
             : L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", loose,
                 Fmt.Bytes(Savings.Clamp(rows.Sum(r => (decimal)r.Current.Loose))));
-        Note = string.Join(Environment.NewLine, new[] { moved, Cause(grown), todo, aside }.Where(s => s.Length > 0));
+        Note = string.Join(Environment.NewLine, new[] { moved, Cause(grown, same), todo, aside }.Where(s => s.Length > 0));
         long Total(Func<Row, long> field) => Savings.Clamp(same.Sum(row => (decimal)field(row)));
         string first = Fmt.When(same.Min(r => r.Previous.When)), last = Fmt.When(same.Max(r => r.Previous.When));
         body.AppendLine(L.F("Son sıkıştırmaya göre  ·  {0:N0} hedef  ·  {1}", same.Count,

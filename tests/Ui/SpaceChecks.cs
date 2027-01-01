@@ -155,6 +155,14 @@ static class SpaceChecks
             even.Grown.EndsWith("   To"), "a moved file fills no room");
         Require(Moved(11 << 20).Headline == L.F(Native.PerFileSizes ? "Son sıkıştırmadan beri {0} geri doldu." : "Son sıkıştırmadan beri klasörler {0} büyüdü.",
             Fmt.Bytes(3 << 20)), "the headline is the balance");
+        // Two folders swap a compressed file for one that does not get smaller. No saving went, unless more was lost besides.
+        SpaceReview Swapped(long lost) => new(memory, [
+            new SpaceReview.Row(new TargetResult { Path = "One", Files = 1, DiskBefore = (8 << 20) + lost, Logical = (8 << 20) + lost },
+                new HistoryEntry { Files = 1, PackedFiles = 1, LogicalBytes = (8 << 20) + lost, After = 0, When = yesterday }, true),
+            new SpaceReview.Row(new TargetResult { Path = "Two", Files = 1, DiskBefore = 0, Logical = 8 << 20, AlreadyCompressed = 1 },
+                new HistoryEntry { Files = 1, PackedFiles = 0, LogicalBytes = 8 << 20, After = 8 << 20, When = yesterday }, true)], 0);
+        string part = L.F("Bunun {0} kadarı kaybolan sıkıştırma, {1} kadarı yeni ya da büyüyen dosyalar.", Fmt.Bytes(3 << 20), Fmt.Bytes(8 << 20));
+        Require(!Swapped(0).Note.Contains(lostAll) && Swapped(3 << 20).Note.Contains(part) == Native.PerFileSizes, "a saving that only moved is not lost");
         var steady = Tell(before, new TargetResult { Path = "Library", Files = 1, DiskBefore = 4096, Logical = 1 << 20, AlreadyCompressed = 1 });
         Require(steady.Headline == L.T("Son sıkıştırmadan beri büyüyen klasör yok.") && steady.Grown == "" && !steady.CanRecompress &&
             steady.Note == L.T("Yeniden sıkıştırılacak dosya yok."), "nothing came back");

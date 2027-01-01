@@ -315,10 +315,12 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   input trigger a metadata check of previously compressed local folders still on your list.
   Activity stops the automatic check. If the desktop cannot report idle time, the check waits.
   This option never starts compression or enables the automatic repeat.
-  An offer requires fewer compressed files, more plain files and at least one eligible candidate.
-  Windows and macOS also require a measured drop in savings. Btrfs shows counts.
+  On Windows and macOS an offer requires a measured drop in savings and at least one eligible candidate.
+  Btrfs compares counts instead: fewer compressed files and more plain files.
   Before offering, RomRedux reads samples of the plain files in that folder and estimates what compressing again
   would save. If that is next to nothing, for example because videos took the place of the old files, nothing is offered.
+  The limit is the one the right-click menu uses: 1% of the folder, at least 1 MB and at most 100 MB.
+  If the files cannot be read because they are in use, nothing is offered either; a later check looks again.
   Adding files alone or deleting files alone does not trigger an offer. Several changes can
   produce the same pattern, so a suggestion cannot identify the cause of the loss. For older
   records, the first complete reading can provide a local baseline for future comparisons.

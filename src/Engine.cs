@@ -70,6 +70,12 @@ public sealed class TargetResult
     public bool Unavailable;
 
     /// <summary>
+    /// A gain up to this is next to nothing: a few files never get smaller and stay as they are in every compressed folder.
+    /// The right-click menu and the offers use the same measure.
+    /// </summary>
+    internal long LittleGain => Math.Clamp(DiskBefore / 100, 1L << 20, 100L << 20);
+
+    /// <summary>
     /// A compression that found nothing there, as on a drive that is not plugged in. It gets no history line:
     /// that would pass for the latest compression, and the folder's return would look like lost savings.
     /// </summary>

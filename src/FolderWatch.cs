@@ -108,11 +108,18 @@ internal sealed class FolderWatch : IDisposable
         return due;
     }
 
-    /// <summary>These were looked at. A change that came during the look is still in Windows' flag and counts anew.</summary>
-    internal void Done(IEnumerable<string> paths)
+    /// <summary>
+    /// These were looked at. A change that came during the look is still in Windows' flag and counts anew.
+    /// Folders in <paramref name="again"/> could not be measured and come up once more after <see cref="Rest"/>.
+    /// </summary>
+    internal void Done(IEnumerable<string> paths, IReadOnlyCollection<string>? again = null)
     {
         foreach (string path in paths)
-            if (items.TryGetValue(path, out Item? item)) (item.First, item.Last, item.Checked) = (null, null, clock());
+        {
+            if (!items.TryGetValue(path, out Item? item)) continue;
+            item.Checked = clock();
+            if (again?.Contains(path, StringComparer.OrdinalIgnoreCase) != true) item.First = item.Last = null;
+        }
     }
 
     void Drop(string path)

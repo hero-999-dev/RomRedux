@@ -317,10 +317,12 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   listende duran, daha önce sıkıştırdığın yerel klasörlerin dosya bilgilerini kontrol eder.
   Bilgisayarı kullanmaya başladığında otomatik kontrolü durdurur. Boşta kalma süresi
   okunamazsa bekler. Otomatik tekrarı açmaz ve kendi kendine sıkıştırma başlatmaz.
-  Sıkıştırılmış dosya sayısı düşüp sıkıştırılmamış dosya sayısı artmışsa uygun adayları arar.
-  Windows ve Mac’te ayrıca ölçülen tasarrufun azalması gerekir. Btrfs’te dosya sayılarını görürsün.
+  Windows ve Mac’te ölçülen tasarruf azalmışsa uygun adayları arar. Btrfs’te bunun yerine dosya sayılarına bakar:
+  sıkıştırılmış dosyalar azalmış, sıkıştırılmamışlar artmış olmalıdır.
   Önermeden önce o klasördeki sıkıştırılmamış dosyalardan örnek okur ve yeniden sıkıştırmanın ne kazandıracağını
   tahmin eder. Kazanç yok denecek kadar azsa, örneğin eski dosyaların yerine videolar geldiyse, önermez.
+  Sınır sağ tık menüsündekiyle aynıdır: klasörün %1’i, en az 1 MB, en çok 100 MB.
+  Dosyalar kullanımda olduğu için okunamazsa da önermez; sonraki bir kontrolde yeniden bakar.
   Tek başına veri eklemek veya silmek öneri oluşturmaz. Birden çok değişiklik aynı
   belirtiyi verebilir. Öneri, alanın neden azaldığını kesin olarak göstermez.
   Eski bir kayıt eksikse ilk tam ölçüm sonraki karşılaştırmalar için yerel bir özet oluşturur.

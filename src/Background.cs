@@ -475,7 +475,7 @@ internal sealed class BackgroundCheck
         {
             if (!await idle.CheckAsync(memory, () => !others(), _ => { }, changed: due)) return;
             read = Stamp(profile);
-            watch.Done(due);
+            watch.Done(due, idle.Unknown);
             var baselines = IdleOffer.Baselines(memory);
             foreach (TargetResult r in idle.Measured.Folders)
                 if (baselines.TryGetValue(r.Path, out var compared)) readings[r.Path] = ReviewEntry.From(r, compared.Key, idle.Measured.StartedUtc);

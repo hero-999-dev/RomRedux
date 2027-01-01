@@ -93,7 +93,8 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
 
     internal static List<IdleOffer> Find(Engine engine, IReadOnlyDictionary<string, IdleReference> baselines,
         CancellationToken token, Algorithm? method = null,
-        List<IdleReference>? firstReadings = null, RestoreFilter? restores = null, List<TargetResult>? measured = null)
+        List<IdleReference>? firstReadings = null, RestoreFilter? restores = null, List<TargetResult>? measured = null,
+        List<string>? unknown = null)
     {
         token.ThrowIfCancellationRequested();
         var local = new Dictionary<string, IdleReference>(Paths);
@@ -119,23 +120,29 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
             }
             else if (From(current, reference) is { } offer)
             {
-                // The files there now may be others that no method makes smaller. Without an estimate the loss alone is told.
+                // The files there now may be others that no method makes smaller. While they are in use nobody can tell.
                 long? gain = current.Gains?.For(method ?? GainEstimates.Methods[0]) ?? current.EstimatedGain;
-                if (gain is null || gain > Math.Min(current.Loose / 100, 100L << 20)) offers.Add(offer with { Gain = gain });
+                if (gain is null) unknown?.Add(current.Path);
+                else if (gain > current.LittleGain) offers.Add(offer with { Gain = gain });
             }
         }
         return offers.OrderByDescending(a => a.Loss).ThenByDescending(a => a.Candidates).ToList();
     }
 
-    internal static IdleOffer? From(TargetResult r, IdleReference h)
+    /// <param name="r">What the folder holds now.</param>
+    /// <param name="h">The reading it is compared with.</param>
+    /// <param name="approved">The offer was made and accepted. The scan before compressing reads no file dates, so the
+    /// signs of a rewrite are not asked for again; the folder itself still has to be the same.</param>
+    internal static IdleOffer? From(TargetResult r, IdleReference h, bool approved = false)
     {
         if (r.Unavailable || r.ReviewStamp is not { } stamp || !h.Valid(DateTime.UtcNow) ||
             !Paths.Equals(r.Path, stamp.Path) || r.Scope != h.Scope || r.LooseFiles <= 0 || r.Loose <= 0 ||
             r.Files < r.AlreadyCompressed || r.AlreadyCompressed < 0 || r.DiskBefore < 0 || r.Logical < 0) return null;
-        // New data alone, a deleted compressed file or a change to another
-        // folder on the volume is insufficient. Require both sides of the shift.
-        int packed = h.PackedFiles;
-        if (r.AlreadyCompressed >= packed || r.Files - r.AlreadyCompressed <= h.Files - packed) return null;
+        // New data alone, a deleted compressed file or a change to another folder on the volume is insufficient.
+        // Files must have become plain: there are more of them, or one was written anew while another left.
+        bool rewritten = r.Files - r.AlreadyCompressed > h.Files - h.PackedFiles || r.Activity is { RecentCandidates: > 0 };
+        if (!approved && !rewritten) return null;
+        if (!Native.PerFileSizes && r.AlreadyCompressed >= h.PackedFiles) return null;
         long? loss = null;
         if (Native.PerFileSizes)
         {
@@ -147,7 +154,7 @@ internal sealed record IdleOffer(string Path, IdleReference Baseline, Measuremen
         return new(r.Path, h, stamp, r.LooseFiles, r.AlreadyCompressed, loss);
     }
 
-    internal bool Matches(TargetResult current) => From(current, Baseline) is { } fresh &&
+    internal bool Matches(TargetResult current) => From(current, Baseline, approved: true) is { } fresh &&
         fresh.Stamp.Root == Stamp.Root && fresh.Stamp.RootWrite == Stamp.RootWrite &&
         fresh.Stamp.Fingerprint == Stamp.Fingerprint && fresh.Loss == Loss && fresh.Candidates == Candidates;
 
@@ -181,6 +188,8 @@ internal sealed class IdleSavings
     internal bool SignalMissing { get; private set; }
     /// <summary>What the last finished check counted, and when it began.</summary>
     internal (DateTime StartedUtc, IReadOnlyList<TargetResult> Folders) Measured { get; private set; } = (default, []);
+    /// <summary>Folders of the last finished check whose files could not be read, for example because a game is running.</summary>
+    internal IReadOnlyList<string> Unknown { get; private set; } = [];
     internal static string Option => L.T("Boştayken öner");
     internal static string Hint => L.T("RomRedux açıkken bilgisayar 30 dakika boş kalırsa listedeki klasörleri kontrol eder. Yeniden sıkıştırmadan önce sorar.");
     internal static string NoSignal => L.T("Oturumun boşta kalma süresi okunamadı. Otomatik kontrol bekliyor.");
@@ -251,6 +260,7 @@ internal sealed class IdleSavings
                     baselines.Remove(path);
             if (baselines.Count == 0)
             {
+                Unknown = [];
                 if (changed != null) return true;
                 Offers = [];
                 next = clock.GetUtcNow() + Interval;
@@ -264,10 +274,11 @@ internal sealed class IdleSavings
             setChecking(true);
             var firstReadings = new List<IdleReference>();
             var measured = new List<TargetResult>();
+            var unknown = new List<string>();
             DateTime started = DateTime.UtcNow;
             var restores = new RestoreFilter(memory);
             var scan = Task.Run(() => IdleOffer.Find(engine, baselines, source.Token,
-                Enum.TryParse(memory.Algorithm, true, out Algorithm method) ? method : null, firstReadings, restores, measured));
+                Enum.TryParse(memory.Algorithm, true, out Algorithm method) ? method : null, firstReadings, restores, measured, unknown));
             if (!review)
             {
                 while (!scan.IsCompleted && !source.IsCancellationRequested)
@@ -283,6 +294,7 @@ internal sealed class IdleSavings
                 !memory.CheckCurrentProfile() || !Wanted()) return false;
             if (firstReadings.Count != 0 && !memory.RememberIdleReadings(firstReadings)) return false;
             Measured = (started, measured);
+            Unknown = unknown;
             if (changed != null)
             {
                 Offers = [.. found, .. Offers.Where(a => !changed.Contains(a.Path, StringComparer.FromComparison(Native.PathComparison)))];

@@ -26,7 +26,7 @@ $targets = [string[]]@('Oyunlar & Araçlar','Örnekler','Arşiv' | ForEach-Objec
 $excluded = [IO.Directory]::CreateDirectory((Join-Path $targets[0] 'Private')).FullName
 $alias = New-Item -ItemType Junction -Path (Join-Path $targets[0] 'Alias') -Target $excluded
 $files = @(@($targets) + $excluded | ForEach-Object {Join-Path $_ 'test.bin'})
-$bytes = [byte[]]::new(1MB)
+$bytes = [byte[]]::new(2MB)
 [Array]::Fill[byte]($bytes,72)
 foreach ($file in $files) { [IO.File]::WriteAllBytes($file,$bytes) }
 $digest = (Get-FileHash -LiteralPath $files[0]).Hash

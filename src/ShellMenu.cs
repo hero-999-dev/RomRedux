@@ -107,8 +107,7 @@ internal static class ShellMenu
         string head = r.Path + "\n\n", name = method.ToString().ToUpperInvariant();
         if (r.Unavailable) return (head + L.T("Bu klasör okunamadı."), false);
         long? gain = r.LooseFiles == 0 ? 0 : r.Gains?.For(method) ?? r.EstimatedGain;
-        // A few files never get smaller and stay as they are in every compressed folder.
-        long few = Math.Clamp(r.DiskBefore / 100, 1L << 20, 100L << 20);
+        long few = r.LittleGain;
         bool little = gain <= few;
         string gained = gain is long bytes ? "\n" + L.F("Tahmini kazanç: ≈ {0}", Fmt.Bytes(bytes)) : "";
         if (little && r.LooseFiles > 0 && r.Gains is { } gains)

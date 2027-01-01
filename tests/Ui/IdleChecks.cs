@@ -161,6 +161,24 @@ static class IdleChecks
         Require(found.Count == 2 && found.All(o => o.Candidates == 1), "only affected folders");
         Require(found.All(o => o.Gain > data.Length / 2), "the regain is measured");
         Require(found.All(o => Native.PerFileSizes ? o.Loss is > 0 : o.Loss == null), "no invented Btrfs byte savings");
+        // A game update: one file is written anew while a plain one leaves. The number of plain files stays the same.
+        var listedNow = IdleOffer.Baselines(memory);
+        var fuller = new Dictionary<string, IdleReference> { [b] = listedNow[b] with
+            { Files = 2, Logical = listedNow[b].Logical + data.Length, Disk = listedNow[b].Disk + data.Length } };
+        Require(IdleOffer.Find(memory.CreateEngine(), fuller, default).Single().Gain > data.Length / 2, "a plain file that left hides no loss");
+        // The right-click menu calls this next to nothing, so it is not offered either.
+        string small = Path.Combine(c, "small.bin");
+        File.WriteAllBytes(small, data[..(512 << 10)]);
+        Require(Inspect().All(o => o.Path != c), "next to nothing is not offered");
+        File.Delete(small);
+        if (OperatingSystem.IsWindows())
+        {
+            var unknown = new List<string>();
+            using (File.Open(two, FileMode.Open, FileAccess.Read, FileShare.None))
+                Require(IdleOffer.Find(memory.CreateEngine(), IdleOffer.Baselines(memory), default, unknown: unknown).All(o => o.Path != b) &&
+                    unknown.SequenceEqual([b]), "files in use are looked at later, not offered");
+            Require(Inspect().Count == 2, "offered once they can be read");
+        }
         var first = found.Single(o => o.Path == a);
         Require(first.Stamp.Files == 1 && first.Stamp.Size == data.Length && !first.Reason.Contains("Private"), "exclude protected child");
         Require(found.All(o => o.Stamp.Files == 1), "links do not introduce candidates");
@@ -324,6 +342,11 @@ static class IdleChecks
             Require(watch.Due().Count == 1, "looked at again later");
             watch.Use(Key("1"));
             Require(watch.Due().Count == 1, "the same list keeps what was noticed");
+            watch.Done([folder], [folder.ToUpperInvariant()]);
+            t += FolderWatch.Rest - TimeSpan.FromSeconds(1);
+            Require(watch.Due().Count == 0, "a folder in use is left alone for an hour");
+            t += TimeSpan.FromSeconds(1);
+            Require(watch.Due().Count == 1, "then it is looked at again without a new change");
             DateTime since = watch.State.Single().SinceUtc;
             watch.Use(Key("2"));
             t += FolderWatch.Rest;
@@ -484,6 +507,11 @@ static class IdleChecks
         r.AlreadyCompressed = 2;
         r.Logical = 23 * GiB;
         Require(IdleOffer.From(r, h) == null, "deleted compressed file with unrelated plain candidates");
+        r.Activity = new FileActivity(0, 7 * GiB, 7 * GiB, 0);
+        Require(IdleOffer.From(r, h) is { } rewritten && rewritten.Matches(new TargetResult { Path = r.Path, Scope = r.Scope, Files = r.Files,
+            AlreadyCompressed = r.AlreadyCompressed, Logical = r.Logical, DiskBefore = r.DiskBefore, Loose = r.Loose, LooseFiles = r.LooseFiles,
+            ReviewStamp = r.ReviewStamp }), "a rewritten file counts although a plain one left, and compressing it is not refused");
+        r.Activity = null;
         r.Files = 5;
         r.ReviewStamp = null;
         Require(IdleOffer.From(r, h) == null, "unreliable inventory");
