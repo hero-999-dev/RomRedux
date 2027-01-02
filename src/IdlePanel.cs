@@ -51,28 +51,39 @@ public sealed partial class MainForm
         idleStrip.Visible = false;
         idleStrip.Controls.Add(idleMessage);
         idleStrip.Controls.Add(reviewIdle = Btn(L.T("İncele"), () => _ = CheckIdleAsync(review: true)));
-        idleStrip.Controls.Add(laterIdle = Btn(L.T("Ertele"), () => { idle.Reset(postpone: true); UpdateIdleStrip(); }));
+        idleStrip.Controls.Add(laterIdle = Btn(L.T("Ertele"), () => { PostponeIdle(); UpdateIdleStrip(); }));
         idleStrip.Controls.Add(stopIdle = Btn(L.T("Durdur"), idle.Cancel, idleOnly: false));
         return idleStrip;
     }
 
+    /// <summary>The offers of this window, or else the ones found while no window was open.</summary>
+    IReadOnlyList<IdleOffer> Waiting => idle.Offers.Count > 0 ? idle.Offers : WaitingOffers.Read(memory);
+
+    void PostponeIdle()
+    {
+        idle.Reset(postpone: true);
+        WaitingOffers.Postpone(memory);
+    }
+
     void UpdateIdleStrip()
     {
+        var waiting = idle.Checking || busy ? [] : Waiting;
         idleOption.Enabled = watchOption.Enabled = background.Enabled = memory.CanProcess && !Locked;
         string hint = idle.SignalMissing ? IdleSavings.NoSignal : IdleSavings.Hint;
         idleTip.SetToolTip(idleOption, hint);
         idleOption.AccessibleDescription = hint;
-        idleMessage.Text = idle.Checking ? IdleSavings.Scanning : idle.Notice;
+        idleMessage.Text = idle.Checking ? IdleSavings.Scanning : IdleSavings.NoticeOf(waiting);
         reviewIdle.Visible = laterIdle.Visible = !idle.Checking;
         stopIdle.Visible = idle.Checking;
         idleStrip.Visible = memory.CanProcess && memory.Suggests &&
-            (idle.Checking || !busy && idle.Offers.Count > 0);
+            (idle.Checking || waiting.Count > 0);
     }
 
     async Task CheckIdleAsync(bool review = false)
     {
         bool Free() => idleReady && !IsDisposed && Visible && Enabled && !busy && !closeWhenDone;
         bool missing = idle.SignalMissing;
+        if (review) idle.Take(WaitingOffers.Read(memory));
         bool completed = await idle.CheckAsync(memory, Free, on =>
         {
             measuring = on;
@@ -80,6 +91,7 @@ public sealed partial class MainForm
             SetBusy(on);
         }, review);
         if (IsDisposed || !idleReady) return;
+        if (completed) WaitingOffers.Keep(memory, idle.Offers, null, idle.Unknown);
         if (completed || missing != idle.SignalMissing || !memory.CanProcess) ShowProtectionState();
         if (closeWhenDone && !busy) { Close(); return; }
         if (!review || !completed || !Free()) return;
@@ -92,11 +104,14 @@ public sealed partial class MainForm
         await RunCore("compress", approved.Select(a => a.Path).ToArray(), approved);
     }
 
-    Form IdleDialog(IReadOnlyList<IdleOffer> offers, List<IdleOffer> approved)
+    Form IdleDialog(IReadOnlyList<IdleOffer> offers, List<IdleOffer> approved) =>
+        ChooseDialog(IdleSavings.Title, [.. offers.Select(o => (o, o.DisplayPath, o.Reason, false))], approved);
+
+    Form ChooseDialog<T>(string title, IReadOnlyList<(T Item, string Path, string Reason, bool Ticked)> offers, List<T> approved, bool all = false)
     {
         var box = new Form
         {
-            Text = IdleSavings.Title, StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
+            Text = title, StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
             Font = Font, BackColor = Theme.Canvas, ForeColor = Theme.Ink, Icon = Icon,
             ClientSize = new Size(Math.Min(ClientSize.Width, LogicalToDeviceUnits(680)),
                 Math.Min(ClientSize.Height, LogicalToDeviceUnits(Math.Min(470, 190 + offers.Count * 64)))),
@@ -109,10 +124,10 @@ public sealed partial class MainForm
         list.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var actions = Bar();
         actions.Margin = new Padding(0, 10, 0, 0);
-        var choices = new List<(CheckBox Box, IdleOffer Offer)>();
+        var choices = new List<(CheckBox Box, T Item)>();
         var accept = Btn(L.T("Yeniden sıkıştır"), () =>
         {
-            approved.AddRange(choices.Where(c => c.Box.Checked).Select(c => c.Offer));
+            approved.AddRange(choices.Where(c => c.Box.Checked).Select(c => c.Item));
             if (approved.Count > 0) box.DialogResult = DialogResult.OK;
         }, idleOnly: false, primary: true);
         accept.Enabled = false;
@@ -120,16 +135,22 @@ public sealed partial class MainForm
         box.CancelButton = cancel;
         actions.Controls.Add(accept);
         actions.Controls.Add(cancel);
-        foreach (var offer in offers)
+        if (all) actions.Controls.Add(Btn(L.T("Tümü"), () =>
+        {
+            bool on = choices.Any(c => !c.Box.Checked);
+            foreach (var (one, _) in choices) one.Checked = on;
+        }, idleOnly: false));
+        foreach (var (item, path, reason, ticked) in offers)
         {
             var check = new ThemedCheck
             {
                 AutoSize = true, UseMnemonic = false, Margin = new Padding(4, 6, 4, 8),
-                Text = offer.DisplayPath + Environment.NewLine + offer.Reason,
-                AccessibleName = offer.DisplayPath, AccessibleDescription = offer.Reason,
+                Text = path + Environment.NewLine + reason,
+                AccessibleName = path, AccessibleDescription = reason,
             };
             check.CheckedChanged += (_, _) => accept.Enabled = choices.Any(c => c.Box.Checked);
-            choices.Add((check, offer));
+            choices.Add((check, item));
+            check.Checked = ticked;
             list.Controls.Add(check);
         }
         scroll.Controls.Add(list);

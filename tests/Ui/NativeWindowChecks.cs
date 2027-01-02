@@ -198,7 +198,7 @@ static class NativeWindowChecks
         byte[] historyBeforeReview = File.ReadAllBytes(profile);
         Field<TabControl>("tabs").SelectedIndex = 2;
         string standing = Metric("historySummary");
-        var inspect = (Task)Call("RecompressLoose", true)!;
+        var inspect = (Task)Call("ReviewLoose", true, null!)!;
         Check(inspect.IsCompleted || Field<Button>("stopReview").IsVisible, "a review can be stopped where it was started");
         while (!inspect.IsCompleted && !window.OwnedWindows.Any()) await Task.Delay(50);
         if (inspect.IsCompleted) await inspect;

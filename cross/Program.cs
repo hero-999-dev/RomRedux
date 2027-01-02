@@ -37,7 +37,6 @@ static class Program
         using FileStream? only = unseen == null ? null : Background.Claim(unseen.ProfileFile);
         if (unseen != null && only == null) return 0;
         App.Unseen = unseen;
-        Background.Reviewing = args.Contains(Background.ReviewArgument);
         Uninstall.Read(args);
         AppBuilder app = BuildAvaloniaApp();
         if (unseen != null) app = app.With(new MacOSPlatformOptions { ShowInDock = false });

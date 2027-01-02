@@ -30,11 +30,14 @@ public static class Recompress
 
     internal static string Hint => L.T("Geri açtığın ya da yerine başkası gelen klasörler atlanır. Yeniden dahil etmek için Sıkıştır sekmesinden elle sıkıştır.");
 
-    internal static List<RepeatApproval> Prepare(Memory memory, Engine engine, CancellationToken ct, Algorithm? method = null)
+    internal static List<RepeatApproval> Prepare(Memory memory, Engine engine, CancellationToken ct, Algorithm? method = null,
+        IReadOnlyCollection<string>? only = null)
     {
         ct.ThrowIfCancellationRequested();
         if (!memory.CheckCurrentProfile()) throw new InvalidOperationException(IdleOffer.Changed);
         var bound = RepeatTarget.Eligible(memory, engine);
+        if (only != null)
+            foreach (string path in bound.Keys.Except(only, StringComparer.FromComparison(Native.PathComparison)).ToArray()) bound.Remove(path);
         if (bound.Count == 0) return [];
         var result = new List<RepeatApproval>();
         foreach (var r in engine.ReviewRepeat(memory, bound, ct, method))

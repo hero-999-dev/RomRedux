@@ -50,6 +50,7 @@ static class UninstallChecks
         Put(local, "sizes.json");
         Put(local, "review.json");
         Put(local, "watching.json");
+        Put(local, "offers.json");
         string hash = new('a', 32);
         string download = Put(temp, $"romredux-{hash}-RomRedux-Windows.zip"), other = Put(temp, "romredux-notes.txt");
         string outside = Put(area, "outside/keep.txt");

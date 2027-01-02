@@ -222,6 +222,12 @@ internal sealed class IdleSavings
 
     internal void Cancel() => active?.Cancel();
 
+    /// <summary>Takes up offers another copy has found, so that a review can look at those folders again.</summary>
+    internal void Take(IReadOnlyList<IdleOffer> offers)
+    {
+        if (!Checking && Offers.Count == 0) Offers = offers;
+    }
+
     async Task<bool> IsIdle(TimeSpan quiet)
     {
         TimeSpan? idle = await Task.Run(input);

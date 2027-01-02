@@ -77,7 +77,11 @@ internal sealed class SpaceReview
     internal static string Title => L.T("Ne geri doldu?");
     internal static string Hint => L.T("Sıkıştırarak kazandığın yer duruyor mu, hangi klasör büyüdü? Yalnızca bakar, dosyaları değiştirmez.");
     static string Signed(long n) => (n > 0 ? "+" : "") + Fmt.Bytes(n);
-    static string Name(string path) => new(path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
+    /// <summary>The growing folders, below the ones an offer waits for.</summary>
+    internal string WithOffers(IReadOnlyList<IdleOffer> offers) => offers.Count == 0 ? Grown
+        : string.Join(Environment.NewLine, [IdleSavings.NoticeOf(offers), .. offers.Select(o => (o.Gain is long gain ? "≈ " + Fmt.Bytes(gain) + "   " : "") + o.DisplayPath),
+            .. Grown.Length > 0 ? new[] { "", Growing + ":", Grown } : []]);
+    internal static string Name(string path) => new(path.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
 
     /// <summary>The latest record of every path, and the listed targets whose latest record is a finished compression.</summary>
     internal static (Dictionary<string, HistoryEntry> Last, HashSet<string> Listed) Listed(Memory memory)

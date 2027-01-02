@@ -175,8 +175,8 @@ sealed partial class MainWindow : Window
                 idleReady = true;
                 if (Updater.CheckOnStartup) _ = CheckUpdate(manual: false);
                 if (Updater.JustUpdated && !elevated && Autostart.Current()) RomRedux.Background.Start(RomRedux.Background.Argument);
-                _ = RomRedux.Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
-                if (!RomRedux.Background.Reviewing) Dispatcher.UIThread.Post(ShowFirstGuide);
+                _ = MeasureAtStartup();
+                Dispatcher.UIThread.Post(ShowFirstGuide);
             }
         };
         Closed += (_, _) => { if (memoryFile == null && staysOpen && !RomRedux.Background.Running(memory.ProfileFile)) RomRedux.Background.Start(RomRedux.Background.Argument); idleReady = false; idle.Reset(); tick.Stop(); if (heir == null) sizing.Cancel(); };
@@ -1561,7 +1561,7 @@ sealed partial class MainWindow : Window
                 // A compressed folder is no longer a candidate; its estimate would only mislead.
                 if (action == "compress" && !eng.Cancelled)
                     memory.Suggestions.RemoveAll(s => paths.Contains(s.Path, Platform.Paths));
-                if (approved != null) idle.Reset(postpone: true);
+                if (approved != null) PostponeIdle();
                 SaveProfile();
                 FillHistory();
                 FillSuggestions();
@@ -1715,7 +1715,7 @@ sealed partial class MainWindow : Window
             looks.Children.Add(some);
             looks.Children.Add(Btn(LastReview.ScanAll, () => box.Close(ReviewAnswer.All), idleOnly: false));
         }
-        var grown = Reading(review.Grown, SpaceReview.Growing);
+        var grown = Reading(review.WithOffers(Waiting), SpaceReview.Growing);
         var note = new SelectableTextBlock { Text = review.Note, Foreground = Gray, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10), IsVisible = review.Note.Length > 0 };
         var filter = new TextBox { PlaceholderText = SpaceReview.Filter, Margin = new Thickness(0, 0, 0, 10) };
@@ -1758,14 +1758,24 @@ sealed partial class MainWindow : Window
     async Task ShowReview(SpaceReview review, LastReview? last)
     {
         ReviewAnswer? answer = await ReviewDialog(review, last).ShowDialog<ReviewAnswer?>(this);
-        if (answer == ReviewAnswer.Recompress) await RecompressLoose();
+        if (answer == ReviewAnswer.Recompress) await RecompressSome(review);
         else if (answer == ReviewAnswer.All) await ReviewLoose(inspect: true, null);
         else if (answer == ReviewAnswer.Changed) await ReviewLoose(inspect: true, last!.Changed);
     }
 
-    // Reviewing is always read-only. Recompression is a separate action, with a
-    // fresh, protected scan both before the question and after confirmation.
-    Task RecompressLoose(bool inspect = false) => ReviewLoose(inspect, null);
+    /// <summary>Recompresses only the folders picked from the answer.</summary>
+    async Task RecompressSome(SpaceReview review)
+    {
+        var offers = Waiting.ToDictionary(o => o.Path, StringComparer.FromComparison(Native.PathComparison));
+        var choices = review.Rows.Where(r => r.Current.LooseFiles > 0)
+            .Select(r => (Item: r.Current.Path, Path: SpaceReview.Name(r.Current.Path), Offer: offers.GetValueOrDefault(r.Current.Path), r.Current))
+            .OrderByDescending(c => c.Offer != null).ThenByDescending(c => c.Offer?.Gain ?? c.Offer?.Loss).ThenByDescending(c => c.Current.Loose)
+            .Select(c => (c.Item, c.Path, c.Offer?.Reason ?? L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", c.Current.LooseFiles, Fmt.Bytes(c.Current.Loose)),
+                c.Offer != null)).ToList();
+        if (choices.Count == 1) { await ReviewLoose(inspect: false, [choices[0].Item]); return; }
+        List<string>? picked = await ChooseDialog(SpaceReview.Again, choices, ClientSize.Width, all: true).ShowDialog<List<string>?>(this);
+        if (picked is { Count: > 0 }) await ReviewLoose(inspect: false, picked);
+    }
 
     /// <summary>The last answer at once when there is one; only the first time everything has to be read.</summary>
     async Task OpenReview()
@@ -1776,6 +1786,8 @@ sealed partial class MainWindow : Window
         else await ReviewLoose(inspect: true, null);
     }
 
+    // Reviewing is always read-only. Recompression is a separate action, with a
+    // fresh, protected scan both before the question and after confirmation.
     /// <summary>With <paramref name="only"/> just those folders are read and the kept figures of the others stand.</summary>
     async Task ReviewLoose(bool inspect, IReadOnlyList<string>? only)
     {
@@ -1830,10 +1842,10 @@ sealed partial class MainWindow : Window
                 else
                 {
                     Algorithm chosen = Method;
-                    loose = await Task.Run(() => Recompress.Prepare(memory, eng, token, chosen));
+                    loose = await Task.Run(() => Recompress.Prepare(memory, eng, token, chosen, only));
                     token.ThrowIfCancellationRequested();
                     if (loose.Count == 0)
-                        await Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", candidates.Count) + "\n\n" + Recompress.Hint);
+                        await Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", only?.Count ?? candidates.Count) + "\n\n" + Recompress.Hint);
                 }
             }
             catch (OperationCanceledException)

@@ -47,7 +47,7 @@ sealed class Tray
     void Open()
     {
         // An open window cannot be brought forward from here; a second one beside it would only be in its way.
-        if (Background.Others() == 0) Background.OpenWindow(check.Offers.Count > 0 ? Background.ReviewArgument : null);
+        if (Background.Others() == 0) Background.OpenWindow(null);
     }
 
     // The tray icon has no balloon of its own on these systems. A desktop without the tool still shows the icon's text.

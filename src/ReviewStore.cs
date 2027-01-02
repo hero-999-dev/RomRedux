@@ -58,12 +58,66 @@ internal sealed record SavedReview(string Protection, DateTime? FullUtc, ReviewE
     internal static void Prune(Memory memory)
     {
         var keys = memory.History.Select(IdleReference.KeyOf).ToHashSet(StringComparer.Ordinal);
+        WaitingOffers.Prune(memory, keys);
         if (ReviewFile.Read<SavedReview>(memory, FileName) is { } saved)
             ReviewFile.Write(memory, FileName, saved with { Entries = [.. (saved.Entries ?? []).Where(e => e?.Key != null && keys.Contains(e.Key))] });
 #if !MAC && !LINUX
         // A running background copy does this itself as soon as it sees the changed memory.
         if (WatchRecord.Read(memory) is { } watch && !watch.Alive(memory)) WatchRecord.Empty(memory);
 #endif
+    }
+}
+
+/// <summary>
+/// The offers that wait for an answer. The copy beside the clock finds them while no window is open, so they are kept beside
+/// the memory for the window to show. They are never a permission: before anything is written the folders are read again.
+/// </summary>
+internal sealed record WaitingOffers(string Protection, DateTime? LaterUtc, IdleOffer[] Offers)
+{
+    const string FileName = "offers.json";
+    static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
+
+    static WaitingOffers? Load(Memory memory) =>
+        ReviewFile.Read<WaitingOffers>(memory, FileName) is { Offers: not null } kept &&
+        kept.Protection != null && kept.Protection == memory.ProtectionStamp
+            ? kept with { Offers = [.. kept.Offers.Where(o => o is { Path.Length: > 0, Baseline: not null, Stamp: not null })] } : null;
+
+    /// <summary>What still stands: the folder is listed, its last compression is the same one and nobody put the offer off.</summary>
+    internal static IReadOnlyList<IdleOffer> Read(Memory memory)
+    {
+        if (!memory.CanProcess || Load(memory) is not { Offers.Length: > 0 } kept) return [];
+        DateTime now = DateTime.UtcNow;
+        if (kept.LaterUtc is { } later && now < later && later - now <= IdleSavings.Interval) return [];
+        var listed = IdleOffer.Baselines(memory);
+        return [.. kept.Offers.Where(o => listed.TryGetValue(o.Path, out var h) && h == o.Baseline &&
+            o.Stamp.MeasuredUtc <= now && now - o.Stamp.MeasuredUtc <= TimeSpan.FromDays(7))];
+    }
+
+    /// <summary>Takes in the result of a check.</summary>
+    /// <param name="looked">The folders that were looked at; null when it was the whole list.</param>
+    /// <param name="unknown">Those among them that could not be read: what was known about them stays.</param>
+    internal static void Keep(Memory memory, IReadOnlyList<IdleOffer> offers, IReadOnlyCollection<string>? looked, IReadOnlyCollection<string> unknown)
+    {
+        if (memory.ProtectionStamp is not { } protection) return;
+        var old = Load(memory);
+        if (old == null && offers.Count == 0) return;
+        var before = old?.Offers ?? [];
+        var stay = before.Where(o => !offers.Any(n => Paths.Equals(n.Path, o.Path)) &&
+            (unknown.Contains(o.Path, Paths) || looked != null && !looked.Contains(o.Path, Paths)));
+        // Put off were the folders known at the time, not one that came after.
+        bool added = offers.Any(n => !before.Any(o => Paths.Equals(n.Path, o.Path)));
+        ReviewFile.Write(memory, FileName, new WaitingOffers(protection, added ? null : old?.LaterUtc, [.. offers, .. stay]));
+    }
+
+    internal static void Postpone(Memory memory)
+    {
+        if (Load(memory) is { } kept) ReviewFile.Write(memory, FileName, kept with { LaterUtc = DateTime.UtcNow + IdleSavings.Interval });
+    }
+
+    internal static void Prune(Memory memory, HashSet<string> keys)
+    {
+        if (ReviewFile.Read<WaitingOffers>(memory, FileName) is { } kept)
+            ReviewFile.Write(memory, FileName, kept with { Offers = [.. (kept.Offers ?? []).Where(o => o?.Baseline?.Key != null && keys.Contains(o.Baseline.Key))] });
     }
 }
 

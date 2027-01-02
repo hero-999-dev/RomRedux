@@ -204,8 +204,13 @@ public sealed partial class MainForm : Form
             OpenFolder(folder);
             return;
         }
-        _ = Background.Reviewing ? RecompressLoose() : MeasureAtStartup();
-        if (!Background.Reviewing) BeginInvoke(ShowFirstGuide);
+        if (Background.Reviewing)
+        {
+            BeginInvoke(ShowFound);
+            return;
+        }
+        _ = MeasureAtStartup();
+        BeginInvoke(ShowFirstGuide);
     }
 
     /// <summary>What the memory file does not hold: marks, figures, notes and the open tab of the window being replaced.</summary>
@@ -1294,7 +1299,8 @@ public sealed partial class MainForm : Form
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == (int)Tray.Call) Tray.Raise(Handle);
+        if (m.Msg == (int)Tray.Call || m.Msg == (int)Tray.Review) Tray.Raise(Handle);
+        if (m.Msg == (int)Tray.Review) BeginInvoke(ShowFound);
         if (m.Msg == (int)Tray.Handed && Tray.ReadFolder(m.LParam, memory.ProfileFile) is { } folder)
         {
             m.Result = 1;
@@ -1914,7 +1920,7 @@ public sealed partial class MainForm : Form
                 // A compressed folder is no longer a candidate; its estimate would only mislead.
                 if (action == "compress" && !eng.Cancelled)
                     memory.Suggestions.RemoveAll(s => paths.Contains(s.Path, StringComparer.OrdinalIgnoreCase));
-                if (approved != null) idle.Reset(postpone: true);
+                if (approved != null) PostponeIdle();
                 SaveProfile();
                 FillHistory();
                 FillSuggestions();
@@ -2170,7 +2176,7 @@ public sealed partial class MainForm : Form
             looks.Controls.Add(some);
             looks.Controls.Add(Btn(LastReview.ScanAll, () => box.DialogResult = DialogResult.Retry, idleOnly: false));
         }
-        var grown = Reading(review.Grown, SpaceReview.Growing);
+        var grown = Reading(review.WithOffers(Waiting), SpaceReview.Growing);
         var note = new Words { Text = review.Note, Dock = DockStyle.Fill, ForeColor = Theme.Muted, Margin = new Padding(0, 10, 0, 10), Visible = review.Note.Length > 0 };
         var details = Grid(Auto, Fill);
         details.Visible = false;
@@ -2217,9 +2223,32 @@ public sealed partial class MainForm : Form
         return box;
     }
 
-    // Reviewing is always read-only. Recompression is a separate action, with a
-    // fresh, protected scan both before the question and after confirmation.
-    Task RecompressLoose(bool inspect = false) => ReviewLoose(inspect, null);
+    /// <summary>What the notification was about, from what is known already. It starts no scan.</summary>
+    async void ShowFound()
+    {
+        // A question that is open is answered first; the offer stays on its line meanwhile.
+        if (IsDisposed || !idleReady || busy || !Tray.Enabled(Handle)) return;
+        tabs.SelectedIndex = 2;
+        if (!memory.CanProcess) return;
+        var last = new LastReview(memory, Recompress.Candidates(memory));
+        if (last.Ready) await ShowReview(last.Review(), last);
+    }
+
+    /// <summary>Recompresses only the folders picked from the answer.</summary>
+    async Task RecompressSome(SpaceReview review)
+    {
+        var offers = Waiting.ToDictionary(o => o.Path, StringComparer.FromComparison(Native.PathComparison));
+        var choices = review.Rows.Where(r => r.Current.LooseFiles > 0)
+            .Select(r => (Item: r.Current.Path, Path: SpaceReview.Name(r.Current.Path), Offer: offers.GetValueOrDefault(r.Current.Path), r.Current))
+            .OrderByDescending(c => c.Offer != null).ThenByDescending(c => c.Offer?.Gain ?? c.Offer?.Loss).ThenByDescending(c => c.Current.Loose)
+            .Select(c => (c.Item, c.Path, c.Offer?.Reason ?? L.F("Yeniden sıkıştırma adayı  {0:N0} dosya · {1}", c.Current.LooseFiles, Fmt.Bytes(c.Current.Loose)),
+                c.Offer != null)).ToList();
+        if (choices.Count == 1) { await ReviewLoose(inspect: false, [choices[0].Item]); return; }
+        var picked = new List<string>();
+        using (Form box = ChooseDialog(SpaceReview.Again, choices, picked, all: true))
+            if (box.ShowDialog(this) != DialogResult.OK) return;
+        if (picked.Count > 0) await ReviewLoose(inspect: false, picked);
+    }
 
     /// <summary>The last answer at once when there is one; only the first time everything has to be read.</summary>
     async Task OpenReview()
@@ -2230,6 +2259,8 @@ public sealed partial class MainForm : Form
         else await ReviewLoose(inspect: true, null);
     }
 
+    // Reviewing is always read-only. Recompression is a separate action, with a
+    // fresh, protected scan both before the question and after confirmation.
     /// <summary>With <paramref name="only"/> just those folders are read and the kept figures of the others stand.</summary>
     async Task ReviewLoose(bool inspect, IReadOnlyList<string>? only)
     {
@@ -2284,10 +2315,10 @@ public sealed partial class MainForm : Form
                 else
                 {
                     Algorithm chosen = preview.Method;
-                    loose = await Task.Run(() => Recompress.Prepare(memory, eng, token, chosen));
+                    loose = await Task.Run(() => Recompress.Prepare(memory, eng, token, chosen, only));
                     token.ThrowIfCancellationRequested();
                     if (loose.Count == 0)
-                        Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", candidates.Count) + "\n\n" + Recompress.Hint);
+                        Tell(L.F("{0} hedef kontrol edildi. Yeniden sıkıştırma adayı bulunamadı.", only?.Count ?? candidates.Count) + "\n\n" + Recompress.Hint);
                 }
             }
             catch (OperationCanceledException)
@@ -2339,7 +2370,7 @@ public sealed partial class MainForm : Form
         DialogResult answer;
         using (Form box = ReviewDialog(review, last)) answer = box.ShowDialog(this);
         UpdateWatchLine();
-        if (answer == DialogResult.OK) await RecompressLoose();
+        if (answer == DialogResult.OK) await RecompressSome(review);
         else if (answer == DialogResult.Retry) await ReviewLoose(inspect: true, null);
         else if (answer == DialogResult.Yes) await ReviewLoose(inspect: true, last!.Changed);
     }

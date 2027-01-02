@@ -191,7 +191,7 @@ foreach ($lang in [RomRedux.L]::Languages) {
         try {
             [Threading.SynchronizationContext]::SetSynchronizationContext([Windows.Forms.WindowsFormsSynchronizationContext]::new())
             $timer.Start()
-            $task=$form.GetMethod('RecompressLoose',$flags).Invoke($window,@($true))
+            $task=$form.GetMethod('ReviewLoose',$flags).Invoke($window,[object[]]@($true,$null))
             Confirm-Space ($pages.SelectedIndex -eq 2 -and $halt.Visible -and $halt.Enabled -and !$open.Visible -and
                 $line.Text -eq [RomRedux.L]::T('Taranıyor')) 'review progress in the history tab'
             $limit=[DateTime]::UtcNow.AddSeconds(30)
@@ -280,6 +280,54 @@ foreach ($lang in [RomRedux.L]::Languages) {
             Confirm-Space (!$seen.Early -and $seen.One -eq 1 -and $seen.Fits) 'a changed folder can be checked alone'
             Confirm-Space ($seen.Opened -eq 2 -and $seen.Again -and $seen.Left -eq 0 -and $seen.Page -eq 2) 'once checked it no longer counts as changed'
         } finally { $inner.WatchFolders=$false; $held.Dispose(); [IO.File]::Delete($notes) }
+        # An offer found while no window was open waits on its line. The icon only opens the window; the notification shows the kept answer.
+        $window.Dispose()
+        Open-SpaceFixture
+        $halt=$form.GetField('stopReview',$flags).GetValue($window)
+        $strip=$form.GetField('idleStrip',$flags).GetValue($window)
+        $inner=$form.GetField('memory',$flags).GetValue($window)
+        $tray=$assembly.GetType('RomRedux.Tray')
+        $waiting=$assembly.GetType('RomRedux.WaitingOffers')
+        $kind=$assembly.GetType('RomRedux.IdleOffer')
+        $base=$kind.GetMethod('Baselines',$static).Invoke($null,[object[]]@($inner,$true))[$target]
+        $node=[Activator]::CreateInstance($assembly.GetType('RomRedux.NodeId'))
+        $stamp=[Activator]::CreateInstance($assembly.GetType('RomRedux.Measurement'),$flags,$null,[object[]]@($target,$node,[long]1,[DateTime]::UtcNow,1,[long]1,[long]1,[long]1,'x',$null),$null)
+        $offers=[Array]::CreateInstance($kind,1)
+        $offers[0]=[Activator]::CreateInstance($kind,$flags,$null,[object[]]@($target,$base,$stamp,1,0,[long]1MB,[long]2MB),$null)
+        $waiting.GetMethod('Keep',$static).Invoke($null,[object[]]@($inner,$offers,$null,[string[]]@()))
+        $inner.SuggestWhenIdle=$true
+        $form.GetField('idleReady',$flags).SetValue($window,$true)
+        $form.GetMethod('UpdateIdleStrip',$flags).Invoke($window,@())
+        Confirm-Space ($strip.Visible) 'the waiting offer has its line'
+        function Send-Tray([string]$name) {
+            $message=[Windows.Forms.Message]::Create($window.Handle,[int]$tray.GetField($name,$static).GetValue($null),[IntPtr]::Zero,[IntPtr]::Zero)
+            $null=$form.GetMethod('WndProc',$flags).Invoke($window,[object[]]@($message))
+        }
+        $seen=@{}
+        $timer=[Windows.Forms.Timer]@{Interval=50}
+        $timer.add_Tick({
+            if ($halt.Visible) { $seen.Scanned=$true }
+            $box=@($window.OwnedForms)[0]
+            if (!$box) { return }
+            $timer.Stop()
+            $seen.Text=@(Get-Fields $box|Where-Object AccessibleName -eq (Get-SpaceStatic Growing))[0].Text
+            $box.Close()
+        })
+        try {
+            $timer.Start()
+            foreach ($name in 'Call','Review') {
+                Send-Tray $name
+                $limit=[DateTime]::UtcNow.AddSeconds($(if ($name -eq 'Call') { 1 } else { 10 }))
+                while (!$seen.Text -and [DateTime]::UtcNow -lt $limit) { [Windows.Forms.Application]::DoEvents(); [Threading.Thread]::Sleep(5) }
+                if ($name -eq 'Call') { Confirm-Space (!$seen.Text -and !$seen.Scanned -and $strip.Visible) 'the icon only opens the window' }
+            }
+        } finally { $timer.Dispose() }
+        Confirm-Space (!$seen.Scanned -and $seen.Text -and $seen.Text.IndexOf($target) -ge 0 -and $seen.Text.Contains([string][char]0x2248)) 'the notification shows its folders without a scan'
+        $form.GetMethod('PostponeIdle',$flags).Invoke($window,@())
+        $form.GetMethod('UpdateIdleStrip',$flags).Invoke($window,@())
+        Confirm-Space (!$strip.Visible) 'later hides the line'
+        [IO.File]::Delete((Join-Path (Split-Path $profile) 'offers.json')) # the next size starts anew
+        $inner.SuggestWhenIdle=$false
         $window.Close()
     } finally { $window.Dispose() }
 }

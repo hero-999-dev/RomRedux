@@ -453,6 +453,20 @@ static class IdleChecks
         quiet = IdleSavings.ShortQuiet;
         await Look();
         Require(check.Offers.Single().Path == b && found == 1 && !Packed(two), "and reported once the user is away");
+        IReadOnlyList<IdleOffer> Waits() => WaitingOffers.Read(Memory.Load(profile));
+        Require(Waits().Single() == check.Offers.Single(), "the offer waits for the window");
+        WaitingOffers.Postpone(Memory.Load(profile));
+        Require(Waits().Count == 0, "put off, it is not shown");
+        WaitingOffers.Keep(Memory.Load(profile), check.Offers, [b], []);
+        Require(Waits().Count == 0, "the same offer stays put off");
+        WaitingOffers.Keep(Memory.Load(profile), [], [b], [b]);
+        WaitingOffers.Keep(Memory.Load(profile), [check.Offers.Single() with { Path = a, Baseline = IdleOffer.Baselines(Memory.Load(profile))[a] }], [a], []);
+        Require(Waits().Select(o => o.Path).SequenceEqual([a, b]), "a new one brings them back; an unread folder keeps its offer");
+        WaitingOffers.Keep(Memory.Load(profile), [], [a], []);
+        Require(Waits().Single().Path == b, "a folder without a gain loses its offer");
+        WaitingOffers.Keep(Memory.Load(profile), [check.Offers.Single() with { Baseline = check.Offers.Single().Baseline with { Key = new string('0', 64) } }], null, []);
+        Require(Waits().Count == 0, "an offer for an older compression does not count");
+        WaitingOffers.Keep(Memory.Load(profile), check.Offers, null, []);
         quiet = IdleSavings.ShortQuiet - TimeSpan.FromSeconds(1);
         string harmless = Path.Combine(a, "harmless.txt");
         File.WriteAllText(harmless, "1");
@@ -475,6 +489,7 @@ static class IdleChecks
         check.Stop();
         held.Dispose();
         Require(folders.Count == 0, "the end lets go of the folders");
+        Require(Waits().Single().Path == b, "the offer outlives the copy that found it");
         Require(Seen() is { Process: 0, Folders.Length: 0, Readings.Length: > 0 } && new LastReview(Memory.Load(profile), memory.Targets).State == RomRedux.Watching.Stopped,
             "afterwards nobody is said to watch");
         // The next start: what changed meanwhile is looked at again, later and without repeating the notice.

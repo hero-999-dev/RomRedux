@@ -511,6 +511,7 @@ internal sealed class BackgroundCheck
             foreach (TargetResult r in idle.Measured.Folders)
                 if (baselines.TryGetValue(r.Path, out var compared)) readings[r.Path] = ReviewEntry.From(r, compared.Key, idle.Measured.StartedUtc);
             Record(Environment.ProcessId);
+            WaitingOffers.Keep(memory, idle.Offers, due, idle.Unknown);
             bool news = false;
             foreach (IdleOffer offer in idle.Offers.Where(o => due.Contains(o.Path, StringComparer.OrdinalIgnoreCase)))
                 news |= told.Add(offer.Baseline.Key);
@@ -577,6 +578,7 @@ internal sealed class BackgroundCheck
     {
         if (!await idle.CheckAsync(memory, () => !others(), _ => { })) return;
         read = Stamp(profile); // a first reading may just have been written by this check itself
+        WaitingOffers.Keep(memory, idle.Offers, null, idle.Unknown);
         if (idle.Offers.Count > 0) Found?.Invoke();
     }
 }

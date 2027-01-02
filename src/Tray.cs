@@ -19,14 +19,18 @@ sealed class Tray : ApplicationContext
     /// <summary>Asks a window to come to the front by itself.</summary>
     internal static readonly uint Call = RegisterWindowMessage("RomRedux.Open");
 
+    /// <summary>Asks it to show what the notification was about as well.</summary>
+    internal static readonly uint Review = RegisterWindowMessage("RomRedux.Review");
+
     /// <summary>
     /// Windows keeps this copy, which has no administrator rights, from restoring a window that has them.
-    /// The window lets this one message through and does the rest itself.
+    /// The window lets these messages through and does the rest itself.
     /// </summary>
     internal static void Hear(Form window) =>
         window.HandleCreated += (_, _) =>
         {
             ChangeWindowMessageFilterEx(window.Handle, Call, 1, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(window.Handle, Review, 1, IntPtr.Zero);
             ChangeWindowMessageFilterEx(window.Handle, Handed, 1, IntPtr.Zero);
         };
 
@@ -85,7 +89,7 @@ sealed class Tray : ApplicationContext
         menu.Opening += (_, _) => (menu.Items[0].Text, menu.Items[1].Text) = (Background.OpenText, Background.QuitText);
         icon = new NotifyIcon { Icon = RomRedux.MainForm.LoadIcon(), Text = "RomRedux", ContextMenuStrip = menu, Visible = true };
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Open(); };
-        icon.BalloonTipClicked += (_, _) => Open();
+        icon.BalloonTipClicked += (_, _) => Open(review: true);
         check.Found += () => icon.ShowBalloonTip(10000, IdleSavings.Title, check.Notice, ToolTipIcon.None);
         // The start and a check leave memory behind that is not needed for waiting.
         // The waiting itself collects a little as well, so what it gathered goes every five minutes.
@@ -101,18 +105,19 @@ sealed class Tray : ApplicationContext
         clock.Start();
     }
 
-    void Open()
+    /// <param name="review">The notification was clicked: show what it was about. The icon itself only opens the window.</param>
+    void Open(bool review = false)
     {
         foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath!)))
             using (p)
             {
                 if (p.Id == Environment.ProcessId || p.MainWindowHandle is var window && window == IntPtr.Zero) continue;
                 AllowSetForegroundWindow(p.Id);
-                PostMessage(window, Call, IntPtr.Zero, IntPtr.Zero);
+                PostMessage(window, review ? Review : Call, IntPtr.Zero, IntPtr.Zero);
                 Raise(window); // for a window of an earlier version, which does not know the message
                 return;
             }
-        Background.OpenWindow(check.Offers.Count > 0 ? Background.ReviewArgument : null);
+        Background.OpenWindow(review ? Background.ReviewArgument : null);
     }
 
     void End()
