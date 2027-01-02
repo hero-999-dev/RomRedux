@@ -14,7 +14,7 @@ internal sealed class FolderWatch : IDisposable
     internal static readonly TimeSpan Rest = TimeSpan.FromHours(1);
 
     internal static string Option => L.T("Klasörleri izle");
-    internal static string Hint => L.F("Sıkıştırdığın bir klasör değişip kazancını kaybedince, örneğin bir oyun güncellenince, haber verir. Kendiliğinden sıkıştırmaz, harici diskleri izlemez. “{0}” ayarını da açar.", Background.Option);
+    internal static string Hint => L.F("Sıkıştırdığın bir klasör değişip kazancını kaybedince, örneğin bir oyun güncellenince, haber verir. Açınca ve her oturum açılışında klasörlere arka planda bir kez bakar; “Ne geri doldu?” böylece hazır olur. Kendiliğinden sıkıştırmaz, harici diskleri izlemez. “{0}” ayarını da açar.", Background.Option);
 
     internal static string Ended => L.F("“{0}” ayarı da kapandı. RomRedux klasörleri yalnızca arka planda çalışırken izleyebilir.", Option);
 
@@ -22,7 +22,8 @@ internal sealed class FolderWatch : IDisposable
     {
         internal string Key = key;
         internal readonly IntPtr Handle = handle;
-        internal TimeSpan? First, Last, Checked;
+        internal TimeSpan? First, Last, Checked, Tried;
+        internal bool Unreadable;
         internal readonly DateTime Since = DateTime.UtcNow;
         internal DateTime? Noticed;
     }
@@ -40,7 +41,7 @@ internal sealed class FolderWatch : IDisposable
     internal int Count => items.Count;
 
     /// <summary>Since when each folder is watched without a break, and when a change was last seen in it.</summary>
-    internal WatchedFolder[] State => [.. items.Select(i => new WatchedFolder(i.Key, i.Value.Since, i.Value.Noticed))];
+    internal WatchedFolder[] State => [.. items.Select(i => new WatchedFolder(i.Key, i.Value.Since, i.Value.Noticed, i.Value.Unreadable))];
 
     /// <summary>
     /// Watches exactly these folders, each with the key of its last compression. A folder with a new key was just worked on
@@ -55,7 +56,7 @@ internal sealed class FolderWatch : IDisposable
         {
             if (items.TryGetValue(path, out Item? known))
             {
-                if (known.Key != key) (known.Key, known.First, known.Last, known.Checked) = (key, null, null, null);
+                if (known.Key != key) (known.Key, known.First, known.Last, known.Checked, known.Tried, known.Unreadable) = (key, null, null, null, null, false);
                 continue;
             }
             if (!Watchable(path)) continue;
@@ -122,6 +123,48 @@ internal sealed class FolderWatch : IDisposable
         }
     }
 
+    /// <summary>
+    /// The folder nobody has looked at yet, or else the one with the oldest figures from before its watching began or its
+    /// last change. Null when all figures are up to date. A folder that could not be read comes up again after <see cref="Rest"/>.
+    /// </summary>
+    internal string? Behind(Func<string, DateTime?> looked, Func<string, bool> wanted)
+    {
+        string? found = null;
+        DateTime oldest = DateTime.MaxValue;
+        TimeSpan now = clock();
+        foreach (var (path, item) in items)
+        {
+            if (!wanted(path) || (item.Tried is { } tried && now - tried < Rest)) continue;
+            DateTime when = looked(path) ?? DateTime.MinValue;
+            // A change that has not come to rest yet is for Due.
+            if (when >= item.Since && (item.First != null || !(item.Noticed > when))) continue;
+            if (found == null || when < oldest) (found, oldest) = (path, when);
+        }
+        return found;
+    }
+
+    /// <summary>Ends a look at a folder that was <see cref="Behind"/>.</summary>
+    internal void Looked(string path, bool read)
+    {
+        if (!items.TryGetValue(path, out Item? item)) return;
+        item.Unreadable = !read;
+        item.Tried = read ? null : clock();
+    }
+
+    /// <summary>Has a folder looked at by <see cref="Due"/> although no change was seen: it lost something while nobody watched.</summary>
+    internal void Mark(string path)
+    {
+        if (items.TryGetValue(path, out Item? item)) (item.First, item.Last, item.Checked) = (clock() - Rest, clock() - Rest, null);
+    }
+
+    /// <summary>Runs this on the current thread with the lowest priority for processor, disk and memory.</summary>
+    internal static T Unhurried<T>(Func<T> work)
+    {
+        bool low = SetThreadPriority(GetCurrentThread(), 0x10000);
+        try { return work(); }
+        finally { if (low) SetThreadPriority(GetCurrentThread(), 0x20000); }
+    }
+
     void Drop(string path)
     {
         if (items.Remove(path, out Item? item)) FindCloseChangeNotification(item.Handle);
@@ -140,4 +183,6 @@ internal sealed class FolderWatch : IDisposable
     [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool FindNextChangeNotification(IntPtr handle);
     [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool FindCloseChangeNotification(IntPtr handle);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] static extern bool SetThreadPriority(IntPtr thread, int priority);
 }

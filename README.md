@@ -332,8 +332,10 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
   **Run in the background**, and turning that off turns watching off too. It never compresses by itself and does not watch external drives, so that they can be ejected. In a local
   measurement the background copy used about 4 MB of private memory while watching 20 folders.
-  The History tab shows whether watching works, when the last scan was and how many folders changed since. What changed
-  while RomRedux was not running cannot be known; the same line then says that a full scan is needed.
+  After you turn it on, the background copy looks at every compressed folder once, one at a time and with low priority, so
+  **What filled up again?** has an answer without a scan by hand. After every sign-in it looks at them again, because changes made
+  while RomRedux was not running go unnoticed. It waits while a RomRedux window is open and goes on where it stopped. The History
+  tab shows how far it is and how many folders changed since.
 - Recompression is offered by the idle suggestion and done by the automatic repeat. To start it yourself, use **Compress**.
   The candidate total includes new files and previous skips. Use **Measure** for an estimate of potential savings.
   **Settings** holds the automatic repeat: off (the default), once a week on Sunday at noon, or

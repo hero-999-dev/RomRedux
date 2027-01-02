@@ -92,11 +92,26 @@ internal sealed class SpaceReview
         return (last, listed);
     }
 
+    /// <summary>The folders this review compares, each with the key of its last compression. Small ones first, so that a look at all
+    /// of them soon has something to show.</summary>
+    internal static Dictionary<string, string> Keys(Memory memory)
+    {
+        var (last, listed) = Listed(memory);
+        return SelectionPreview.Roots(listed.Where(Path.IsPathFullyQualified)).OrderBy(p => last[p].Files).ToDictionary(p => p, p => IdleReference.KeyOf(last[p]), Paths);
+    }
+
     /// <summary>Whether the folder is still the same one with the same protected parts.</summary>
     internal static bool Same(TargetResult current, HistoryEntry old) =>
         current.Scope != null && (old.Scope is null || old.Scope == current.Scope);
 
     internal static SpaceReview Measure(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
+    {
+        var (rows, listed) = Look(memory, engine, candidates, ct);
+        return new SpaceReview(memory, rows, listed - rows.Count);
+    }
+
+    /// <summary>Reads the folders and compares each with its last compression. Writes nothing.</summary>
+    internal static (List<Row> Rows, int Listed) Look(Memory memory, Engine engine, List<string> candidates, CancellationToken ct)
     {
         var (last, listed) = Listed(memory);
         var since = new Dictionary<string, DateTime>(Paths);
@@ -116,7 +131,7 @@ internal sealed class SpaceReview
             var old = last[current.Path];
             rows.Add(new Row(current, old, Same(current, old)));
         }
-        return new SpaceReview(memory, rows, listed.Count - rows.Count);
+        return (rows, listed.Count);
     }
 
     /// <summary>How much of the growth is compression that went, for example with a game update, and how much is more data.

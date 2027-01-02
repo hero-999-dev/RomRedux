@@ -203,9 +203,11 @@ static class SpaceChecks
             return (SpaceReview.Measure(memory, memory.CreateEngine(), [.. paths], default), started);
         }
         LastReview Last() => new(memory, memory.Targets);
-        require(Last() is { FullUtc: null, Changed.Count: 0 }, "nothing kept at first");
+        require(Last() is { FullUtc: null, Changed.Count: 0, Ready: false }, "nothing kept at first");
         var (one, when) = Look(a);
-        require(SavedReview.Keep(memory, one, when, [a]) == null && !File.Exists(store), "single folders are no first scan");
+        require(SavedReview.Keep(memory, one, when, [a]) is { FullUtc: null } && Last() is { FullUtc: null, Ready: true, Never: 1 } some && some.LaterUtc == when &&
+            some.Review().Rows.Single().Current.Path == a && some.Status.Contains(L.F("{0:N0} klasör henüz kontrol edilmedi.", 1)),
+            "single folders are shown, and not called a full scan");
         var (full, began) = Look(a, b);
         require(SavedReview.Keep(memory, full, began) != null && File.Exists(store), "a full scan is kept");
         string text = File.ReadAllText(store);

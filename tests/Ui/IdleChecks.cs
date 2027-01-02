@@ -358,6 +358,27 @@ static class IdleChecks
                 Require(watch.Due().Count == (i == 6 ? 1 : 0), "a folder that never rests is looked at after an hour");
                 t += TimeSpan.FromMinutes(i == 5 ? 11 : 9.9);
             }
+            DateTime? looked = null;
+            string? Behind() => watch.Behind(_ => looked, _ => true);
+            watch.Done([folder]);
+            Require(Behind() == folder && watch.Behind(_ => null, _ => false) == null, "a folder nobody has looked at comes up");
+            watch.Looked(folder, read: false);
+            Require(Behind() == null && watch.State.Single().Unreadable, "one that cannot be read is left alone for an hour");
+            t += FolderWatch.Rest;
+            Require(Behind() == folder, "then it is tried again");
+            looked = DateTime.UtcNow;
+            watch.Looked(folder, read: true);
+            Require(Behind() == null && !watch.State.Single().Unreadable, "up to date");
+            looked = watch.State.Single().SinceUtc - TimeSpan.FromSeconds(1);
+            Require(Behind() == folder, "figures from before the watching began");
+            looked = DateTime.UtcNow;
+            File.AppendAllText(file, "5");
+            Settled();
+            Require(Behind() == null, "a fresh change waits until it rests");
+            watch.Done([folder]);
+            watch.Mark(folder);
+            Require(watch.Due().SequenceEqual([folder]), "a marked folder is due at once");
+            watch.Done([folder]);
             using (var plugged = new FolderWatch(() => t, _ => true))
             {
                 plugged.Use([new(folder, "key")]);
@@ -375,9 +396,10 @@ static class IdleChecks
         Require(memory.Save() && !Memory.Load(profile).WatchFolders, "watching is off until asked for");
         TimeSpan quiet = IdleSavings.ShortQuiet - TimeSpan.FromSeconds(1);
         int probes = 0, found = 0;
+        bool window = false;
         using var folders = new FolderWatch(() => t);
         var check = new BackgroundCheck(Memory.Load(profile),
-            new IdleSavings(clock, () => { probes++; return Task.FromResult<TimeSpan?>(quiet); }), () => true, () => false, folders);
+            new IdleSavings(clock, () => { probes++; return Task.FromResult<TimeSpan?>(quiet); }), () => true, () => window, folders);
         check.Found += () => found++;
         async Task Look()
         {
@@ -394,17 +416,53 @@ static class IdleChecks
         Require(folders.Count == 0 && found == 0, "switched off, nothing is watched");
         memory.WatchFolders = true;
         Require(memory.Save(), "switch watching on");
-        Require(check.Beat() && folders.Count == 3 && probes == 0, "a new setting is followed without a restart");
+        WatchRecord Seen() => WatchRecord.Read(Memory.Load(profile)) ?? throw new Exception("nothing written down");
+        LastReview Answer() => new(Memory.Load(profile), memory.Targets);
+        // One beat starts at most one look at a folder; this waits for its end.
+        async Task Beat(BackgroundCheck copy)
+        {
+            Require(copy.Beat(), "the copy goes on");
+            var took = System.Diagnostics.Stopwatch.StartNew(); // the look gets little time on a busy computer
+            while (copy.Looking && took.Elapsed.TotalSeconds < 90) await Task.Delay(20);
+            Require(!copy.Looking, "a small folder is read");
+        }
+        // The copy beside the clock holds this file; here the test plays that copy.
+        var held = Background.Claim(profile) ?? throw new Exception("no claim");
+        window = true;
+        await Beat(check);
+        Require(folders.Count == 3 && probes == 0 && Seen().Readings.Length == 0, "a new setting is followed without a restart; an open window goes first");
+        Require(Answer() is { Ready: false, Never: 3, Waiting: 3 } none && none.WatchLine.Contains(L.F("İlk tarama: {0:N0} / {1:N0} klasör.", 0, 3)), "the line tells how far the first scan is");
+        window = false;
+        await Beat(check);
+        Require(Seen().Readings.Length == 1 && Answer() is { Ready: true, FullUtc: null, Waiting: 2 } part && part.Review().Rows.Count == 1, "one folder at a time, shown at once");
+        Require(check.Beat() && check.Looking, "the next one");
+        window = true;
+        await Beat(check);
+        int done = Seen().Readings.Length;
+        await Beat(check);
+        Require(done <= 2 && Seen().Readings.Length == done, "a window that opens stops it");
+        var before = Seen();
+        (before with { Folders = [.. before.Folders.Select(f => f with { SinceUtc = DateTime.UtcNow })] }).Write(Memory.Load(profile));
+        Require(Answer() is { Waiting: 3 } half && half.WatchLine.Contains(L.F("İlk tarama: {0:N0} / {1:N0} klasör.", done, 3)) &&
+            half.Status.Contains(L.F("{0:N0} klasör henüz kontrol edilmedi.", 3 - done)) && half.Status.Contains(L.F("İzlenmediği süre için {0:N0} klasöre yeniden bakılacak.", done)), "a restart halfway keeps what the first scan has done");
+        before.Write(Memory.Load(profile));
+        window = false;
+        for (int i = 0; i < 4; i++) await Beat(check);
+        Require(Seen().Readings.Length == 3 && Answer() is { Waiting: 0, Never: 0, Gaps: 0 } all && all.Review().Rows.Count == 3, "it goes on where it stopped, without a scan by hand");
+        Require(folders.Due().SequenceEqual([b]) && found == 0, "what was lost before is due for a check");
+        quiet = IdleSavings.ShortQuiet;
+        await Look();
+        Require(check.Offers.Single().Path == b && found == 1 && !Packed(two), "and reported once the user is away");
+        quiet = IdleSavings.ShortQuiet - TimeSpan.FromSeconds(1);
         string harmless = Path.Combine(a, "harmless.txt");
         File.WriteAllText(harmless, "1");
         await Look();
-        Require(folders.Due().Count == 1 && found == 0, "the user is still there");
-        WatchRecord Seen() => WatchRecord.Read(Memory.Load(profile)) ?? throw new Exception("nothing written down");
+        Require(folders.Due().Count == 1 && found == 1, "the user is still there");
         Require(Seen().Process == Environment.ProcessId && Seen().Folders.Length == 3 &&
-            Seen().Folders.Single(f => f.Path == a).NoticedUtc != null && Seen().Readings.Length == 0, "a change is written down at once");
+            Seen().Folders.Single(f => f.Path == a).NoticedUtc != null, "a change is written down at once");
         quiet = IdleSavings.ShortQuiet;
         await Look();
-        Require(folders.Due().Count == 0 && check.Offers.Count == 0 && found == 0, "only the changed folder is checked");
+        Require(folders.Due().Count == 0 && check.Offers.Single().Path == b && found == 1, "a harmless change is no offer");
         replacePlain(two);
         await Look();
         Require(check.Offers.Single().Path == b && found == 1 && !Packed(two), "a changed folder is reported, not compressed");
@@ -415,9 +473,26 @@ static class IdleChecks
         await Look();
         Require(check.Offers.Count == 1 && found == 1, "the same loss is reported once");
         check.Stop();
+        held.Dispose();
         Require(folders.Count == 0, "the end lets go of the folders");
         Require(Seen() is { Process: 0, Folders.Length: 0, Readings.Length: > 0 } && new LastReview(Memory.Load(profile), memory.Targets).State == RomRedux.Watching.Stopped,
             "afterwards nobody is said to watch");
+        // The next start: what changed meanwhile is looked at again, later and without repeating the notice.
+        using (Background.Claim(profile))
+        using (var again = new FolderWatch(() => t))
+        {
+            var next = new BackgroundCheck(Memory.Load(profile), new IdleSavings(clock, () => Task.FromResult<TimeSpan?>(quiet)), () => true, () => window, again);
+            next.Found += () => found++;
+            await Beat(next);
+            await Beat(next);
+            Require(Answer() is { Waiting: 3, Never: 0, Ready: true } gap && gap.Status.Contains(L.F("İzlenmediği süre için {0:N0} klasöre yeniden bakılacak.", 3)), "not right after the start, and it says so");
+            TimeSpan wait = BackgroundCheck.AfterStart;
+            BackgroundCheck.AfterStart = TimeSpan.Zero;
+            try { for (int i = 0; i < 4; i++) await Beat(next); }
+            finally { BackgroundCheck.AfterStart = wait; }
+            Require(Answer().Waiting == 0 && again.Due().Count == 0 && found == 1, "the gap closes by itself; an old loss is not reported again");
+            next.Stop();
+        }
         File.Delete(harmless);
         memory = Memory.Load(profile);
         (memory.SuggestWhenIdle, memory.WatchFolders) = (true, false);

@@ -1772,7 +1772,7 @@ sealed partial class MainWindow : Window
     {
         if (busy) return;
         LastReview? last = memory.CanProcess ? new LastReview(memory, Recompress.Candidates(memory)) : null;
-        if (last?.FullUtc != null) await ShowReview(last.Review(), last);
+        if (last is { Ready: true }) await ShowReview(last.Review(), last);
         else await ReviewLoose(inspect: true, null);
     }
 

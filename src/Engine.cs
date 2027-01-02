@@ -180,6 +180,9 @@ public sealed class Engine
     public readonly ConcurrentQueue<string> Errors = new();
     public readonly Stopwatch Work = new();
 
+    /// <summary>For a look that nobody waits for: one thread only.</summary>
+    internal bool Quiet { get; set; }
+
     // Pause: the threads finish the file in hand and wait before the next one; Stop still works while paused.
     readonly ManualResetEventSlim go = new(true);
     readonly Stopwatch pausedFor = new();
@@ -789,7 +792,7 @@ public sealed class Engine
         bool strict = watching != null || repeating != null;
         var enumeration = strict ? CheckedFlat : Flat;
         // The checks nobody waits for stay on one thread.
-        var side = new ParallelOptions { MaxDegreeOfParallelism = strict ? 1 : threads, CancellationToken = ct };
+        var side = new ParallelOptions { MaxDegreeOfParallelism = strict || Quiet ? 1 : threads, CancellationToken = ct };
         StartReading(targets.Count, preview);
         if (previous != null && targets.All(t => previous.TryGetValue(t, out var item) && item.Valid(DateTime.UtcNow)))
             PriorFiles = targets.Sum(t => (long)previous[t].Files);

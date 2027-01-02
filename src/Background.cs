@@ -328,6 +328,14 @@ internal sealed class BackgroundCheck
     readonly Dictionary<string, ReviewEntry> readings = new(StringComparer.OrdinalIgnoreCase);
     WatchedFolder[] written = [];
     long writtenAt, retryAt;
+    /// <summary>Signing in is busy enough: a look at what changed meanwhile waits until this copy has run this long.</summary>
+    internal static TimeSpan AfterStart { get; set; } = TimeSpan.FromMinutes(5);
+    // The folders "what filled up again" compares, each with the key of its last compression.
+    Dictionary<string, string> listed = new(StringComparer.OrdinalIgnoreCase);
+    string? protection;
+    CancellationTokenSource? survey;
+    readonly long startedAt = Environment.TickCount64;
+    bool reviewed = true; // a window may have looked at folders itself
 #endif
     readonly (DateTime, long) image = Stamp(Environment.ProcessPath!);
     (DateTime, long) read;
@@ -346,6 +354,7 @@ internal sealed class BackgroundCheck
         profile = memory.ProfileFile;
         read = Stamp(profile);
 #if !MAC && !LINUX
+        protection = memory.ProtectionStamp;
         foreach (ReviewEntry e in WatchRecord.Read(memory)?.Measured(memory) ?? []) readings[e.Path] = e;
 #endif
         this.idle = idle ?? new IdleSavings();
@@ -370,6 +379,7 @@ internal sealed class BackgroundCheck
     {
         idle.Reset();
 #if !MAC && !LINUX
+        survey?.Cancel();
         watch.Dispose();
         // Nobody watches from here on. What was measured stays true for its time.
         if (written.Length > 0 && !Uninstall.Leaving(profile)) Record(0);
@@ -382,6 +392,9 @@ internal sealed class BackgroundCheck
         if (!wanted() || Stamp(Environment.ProcessPath!) != image || Uninstall.Leaving(profile))
         {
             idle.Reset();
+#if !MAC && !LINUX
+            survey?.Cancel();
+#endif
             return false;
         }
         // A window or a scheduled run goes first; the memory file is theirs meanwhile.
@@ -389,12 +402,21 @@ internal sealed class BackgroundCheck
         {
             idle.Cancel();
 #if !MAC && !LINUX
+            survey?.Cancel();
+            reviewed = true;
             // Noticing changes costs nothing and goes on. Its list follows what the window has saved.
-            if (!idle.Checking) Follow();
+            if (!idle.Checking && survey == null) Follow();
 #endif
             return true;
         }
         if (idle.Checking) return true;
+#if !MAC && !LINUX
+        if (survey != null)
+        {
+            watch.Notice();
+            return true;
+        }
+#endif
         var now = Stamp(profile);
         if (now != read)
         {
@@ -413,7 +435,10 @@ internal sealed class BackgroundCheck
             _ = CheckChanged(due); // the check below then waits for this one, or goes on while this one may not start
         }
 #endif
-        _ = Check();
+        Task check = Check();
+#if !MAC && !LINUX
+        if (looking == 0 && check.IsCompleted) _ = Survey();
+#endif
         return true;
     }
 
@@ -446,15 +471,21 @@ internal sealed class BackgroundCheck
         if (!watched && (memory.CanProcess || !memory.WatchFolders))
         {
             watched = news = true;
-            var folders = memory.WatchFolders ? IdleOffer.Baselines(memory, includeUnmeasured: true) : [];
-            watch.Use(folders.Select(b => KeyValuePair.Create(b.Key, b.Value.Key)));
-            foreach (string path in readings.Keys.Where(p => !folders.TryGetValue(p, out var b) || b.Key != readings[p].Key).ToArray())
+            listed = memory.WatchFolders ? SpaceReview.Keys(memory) : [];
+            var folders = new Dictionary<string, string>(listed, StringComparer.OrdinalIgnoreCase);
+            if (memory.WatchFolders)
+                foreach (var (path, b) in IdleOffer.Baselines(memory, includeUnmeasured: true)) folders[path] = b.Key;
+            watch.Use(folders);
+            // Figures from before a folder was protected or released count other files.
+            if (memory.ProtectionStamp != protection) readings.Clear();
+            protection = memory.ProtectionStamp;
+            foreach (string path in readings.Keys.Where(p => !folders.TryGetValue(p, out var key) || key != readings[p].Key).ToArray())
                 readings.Remove(path);
         }
         watch.Notice();
         WatchedFolder[] state = watch.State;
         // The first change in a folder is told at once; later ones only move its time.
-        news |= state.Length != written.Length || state.Count(f => f.NoticedUtc != null) != written.Count(f => f.NoticedUtc != null);
+        news |= state.Length != written.Length || state.Count(f => f.Unreadable) != written.Count(f => f.Unreadable) || state.Count(f => f.NoticedUtc != null) != written.Count(f => f.NoticedUtc != null);
         if (!news && Environment.TickCount64 - writtenAt < WriteInterval.TotalMilliseconds) return;
         if (!news && state.SequenceEqual(written)) return;
         if (watch.Count > 0 || written.Length > 0 || WatchRecord.Read(memory) is { Process: not 0 } or { Readings.Length: > 0 })
@@ -486,6 +517,59 @@ internal sealed class BackgroundCheck
             if (news) Found?.Invoke();
         }
         finally { looking--; }
+    }
+
+    /// <summary>
+    /// Looks at one folder that has no figures yet, or whose figures are older than its watching: the first time, and after
+    /// every start for what changed while nobody watched. Each folder is written down at once, so the next start goes on there.
+    /// </summary>
+    async Task Survey()
+    {
+        if (watch.Count == 0 || !memory.CanProcess) return;
+        if (reviewed)
+        {
+            reviewed = false;
+            foreach (ReviewEntry e in SavedReview.Read(memory)?.Entries ?? [])
+                if (listed.TryGetValue(e.Path, out string? key) && key == e.Key &&
+                    !(readings.TryGetValue(e.Path, out var known) && known.WhenUtc >= e.WhenUtc)) readings[e.Path] = e;
+        }
+        if (watch.Behind(p => readings.TryGetValue(p, out var r) ? r.WhenUtc : null, listed.ContainsKey) is not { } folder) return;
+        if (readings.ContainsKey(folder) && Environment.TickCount64 - startedAt < AfterStart.TotalMilliseconds) return;
+        using var source = new CancellationTokenSource();
+        survey = source;
+        looking++;
+        try
+        {
+            SpaceReview.Row? row = null;
+            try
+            {
+                Engine engine = memory.CreateEngine();
+                engine.Quiet = true;
+                if (!memory.CanProcess) return;
+                DateTime started = DateTime.UtcNow;
+                row = (await Task.Run(() => FolderWatch.Unhurried(() => SpaceReview.Look(memory, engine, [folder], source.Token).Rows))).SingleOrDefault();
+                // Only now: with little time from the processor the look can take long, and a window that opens must not wait for it.
+                using var lease = memory.BeginIdleCheck();
+                if (source.IsCancellationRequested || lease == null || !memory.CheckCurrentProfile()) return;
+                if (row != null)
+                {
+                    var old = readings.GetValueOrDefault(folder);
+                    readings[folder] = ReviewEntry.From(row.Current, listed[folder], started);
+                    // Lost since the last look: the check for offers finds out whether there is a gain and tells it, once.
+                    long? saved = old != null ? old.Logical - old.Disk : row.Previous.LogicalBytes - row.Previous.After;
+                    if (row.Comparable && row.Current.LooseFiles > 0 && row.Current.Logical - row.Current.DiskBefore < saved &&
+                        IdleOffer.Baselines(memory).ContainsKey(folder)) watch.Mark(folder);
+                }
+            }
+            catch (Exception e) when (e is OperationCanceledException or IOException or UnauthorizedAccessException or
+                ArgumentException or InvalidOperationException or NotSupportedException or System.Security.SecurityException)
+            {
+                if (source.IsCancellationRequested) return;
+            }
+            watch.Looked(folder, read: row != null);
+            Record(Environment.ProcessId);
+        }
+        finally { looking--; survey = null; }
     }
 #endif
 

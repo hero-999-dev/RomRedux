@@ -334,8 +334,9 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
   **Arka planda çalış** da açılır; onu kapatırsan izleme de kapanır. Kendiliğinden sıkıştırmaz, güvenle çıkarılabilsinler diye harici diskleri izlemez. Yerel ölçümde
   arka plandaki kopya 20 klasörü izlerken yaklaşık 4 MB özel bellek kullandı.
-  Hafıza sekmesindeki satır izlemenin çalışıp çalışmadığını, son taramanın zamanını ve o zamandan beri kaç klasörün
-  değiştiğini yazar. RomRedux kapalıyken olan değişiklikler bilinemez; aynı satır o zaman baştan taramak gerektiğini söyler.
+  Açınca arka plandaki kopya sıkıştırdığın klasörlere bir kez, tek tek ve düşük öncelikle bakar; **Ne geri doldu?** elle
+  taramadan hazır olur. RomRedux kapalıyken olan değişiklikler görülmediği için her oturum açılışından sonra yeniden bakar.
+  RomRedux penceresi açıkken bekler, sonra kaldığı yerden sürer. Hafıza sekmesi ne kadarının bittiğini ve kaç klasörün değiştiğini yazar.
 - Yeniden sıkıştırmayı boştayken çıkan öneri ve otomatik tekrar yapar; kendin başlatmak için **Sıkıştır** düğmesini kullan. Adayların toplamı yeni dosyaları
   ve daha önce atlananları da içerir. Tahmini kazancı görmek için **Ölç** düğmesini kullan.
   Otomatik tekrar **Ayarlar** sekmesindedir: kapalı (başlangıçta), pazar öğlen haftada bir ya da her

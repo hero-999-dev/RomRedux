@@ -25,8 +25,9 @@ internal sealed record ReviewEntry(string Path, string Key, DateTime WhenUtc, st
     };
 }
 
-/// <summary>The last answer to "what filled up again", kept beside the memory so that it can be opened again at once.</summary>
-internal sealed record SavedReview(string Protection, DateTime FullUtc, ReviewEntry[] Entries)
+/// <summary>The last answer to "what filled up again", kept beside the memory so that it can be opened again at once.
+/// Without a full scan it holds the single folders that were looked at.</summary>
+internal sealed record SavedReview(string Protection, DateTime? FullUtc, ReviewEntry[] Entries)
 {
     const string FileName = "review.json";
     static readonly StringComparer Paths = StringComparer.FromComparison(Native.PathComparison);
@@ -37,7 +38,7 @@ internal sealed record SavedReview(string Protection, DateTime FullUtc, ReviewEn
         DateTime now = DateTime.UtcNow;
         return ReviewFile.Read<SavedReview>(memory, FileName) is { Entries: not null } saved && memory.CanProcess &&
             saved.Protection != null && saved.Protection == memory.ProtectionStamp &&
-            saved.FullUtc.Kind == DateTimeKind.Utc && saved.FullUtc <= now
+            (saved.FullUtc is not { } full || full.Kind == DateTimeKind.Utc && full <= now)
             ? saved with { Entries = [.. saved.Entries.Where(e => e != null && e.Valid(now))] } : null;
     }
 
@@ -47,8 +48,7 @@ internal sealed record SavedReview(string Protection, DateTime FullUtc, ReviewEn
         if (memory.ProtectionStamp is not { } protection) return null;
         var fresh = measured.Rows.Select(r => ReviewEntry.From(r.Current, IdleReference.KeyOf(r.Previous), startedUtc));
         SavedReview? old = only == null ? null : Read(memory);
-        if (only != null && old == null) return null;
-        var saved = old == null ? new SavedReview(protection, startedUtc, [.. fresh])
+        var saved = old == null ? new SavedReview(protection, only == null ? startedUtc : null, [.. fresh])
             : old with { Entries = [.. old.Entries.Where(e => !only!.Contains(e.Path, Paths)), .. fresh] };
         ReviewFile.Write(memory, FileName, saved);
         return saved;
@@ -80,7 +80,7 @@ static class ReviewFile
 }
 
 #if !MAC && !LINUX
-internal sealed record WatchedFolder(string Path, DateTime SinceUtc, DateTime? NoticedUtc);
+internal sealed record WatchedFolder(string Path, DateTime SinceUtc, DateTime? NoticedUtc, bool Unreadable = false);
 
 /// <summary>What the copy beside the clock has seen. Only that copy writes it; a window reads it.</summary>
 internal sealed record WatchRecord(string? Protection, int Process, WatchedFolder[] Folders, ReviewEntry[] Readings)
@@ -125,23 +125,29 @@ internal sealed class LastReview
 
     readonly Memory memory;
     readonly List<SpaceReview.Row> rows = [];
-    readonly int listed;
+    readonly int listed, missing;
     internal DateTime? FullUtc { get; }
-    /// <summary>When single folders were looked at again after the full scan.</summary>
+    /// <summary>When single folders were looked at after the full scan, or without one.</summary>
     internal DateTime? LaterUtc { get; }
     /// <summary>Folders that changed after they were looked at, or that have no figures yet.</summary>
     internal IReadOnlyList<string> Changed { get; } = [];
-    /// <summary>Folders that were not watched all the time since they were looked at.</summary>
+    /// <summary>Folders that nobody watches, for example on an external drive.</summary>
     internal int Gaps { get; }
+    /// <summary>Folders nobody has looked at yet.</summary>
+    internal int Never { get; }
+    /// <summary>Folders the copy beside the clock still has to look at: these and the ones it did not watch for a while.</summary>
+    internal int Waiting { get; }
+    /// <summary>Whether there is anything to show without a scan.</summary>
+    internal bool Ready => FullUtc != null || rows.Count > 0;
     internal int Watched { get; }
     internal Watching State { get; }
 
-    internal SpaceReview Review() => new(memory, rows, listed - rows.Count);
+    internal SpaceReview Review() => new(memory, rows, listed - rows.Count - missing);
 
     internal LastReview(Memory memory, IReadOnlyCollection<string> paths, SavedReview? kept = null)
     {
         this.memory = memory;
-        var seen = new Dictionary<string, (DateTime Since, DateTime? Noticed)>(Paths);
+        var seen = new Dictionary<string, (DateTime Since, DateTime? Noticed, bool Unreadable)>(Paths);
         IEnumerable<ReviewEntry> measured = [];
 #if MAC || LINUX
         State = Watching.Unsupported;
@@ -154,7 +160,7 @@ internal sealed class LastReview
             {
                 State = Watching.On;
                 foreach (var f in record.Folders)
-                    if (f?.Path != null) seen[f.Path] = (f.SinceUtc, f.NoticedUtc);
+                    if (f?.Path != null) seen[f.Path] = (f.SinceUtc, f.NoticedUtc, f.Unreadable);
                 Watched = seen.Count;
             }
         }
@@ -162,25 +168,33 @@ internal sealed class LastReview
 #endif
         var (last, compressed) = SpaceReview.Listed(memory);
         listed = compressed.Count;
-        if ((kept ?? SavedReview.Read(memory)) is not { } saved) return;
-        FullUtc = saved.FullUtc;
+        var saved = kept ?? SavedReview.Read(memory);
+        FullUtc = saved?.FullUtc;
         var newest = new Dictionary<string, ReviewEntry>(Paths);
-        foreach (var e in saved.Entries.Concat(measured))
+        foreach (var e in (saved?.Entries ?? []).Concat(measured))
             if (!newest.TryGetValue(e.Path, out var other) || e.WhenUtc > other.WhenUtc) newest[e.Path] = e;
         var changed = new List<string>();
-        foreach (string path in paths.Where(compressed.Contains).Distinct(Paths))
+        foreach (string path in SelectionPreview.Roots(paths.Where(compressed.Contains).Distinct(Paths)))
         {
             var h = last[path];
             DateTime ended = h.When.ToUniversalTime();
             TargetResult current;
             DateTime looked;
+            bool covered = seen.TryGetValue(path, out var watch);
             if (newest.TryGetValue(path, out var entry) && entry.Key == IdleReference.KeyOf(h))
             {
                 current = entry.Result();
                 looked = entry.WhenUtc;
-                if (looked > saved.FullUtc && !(LaterUtc > looked)) LaterUtc = looked;
+                if (!(looked <= FullUtc) && !(LaterUtc > looked)) LaterUtc = looked;
             }
-            else if (ended <= saved.FullUtc) continue; // the full scan could not read it
+            else if (FullUtc is not { } full || ended <= full)
+            {
+                // Nobody has looked, or the full scan could not read it.
+                if (FullUtc == null && !watch.Unreadable) missing++;
+                if (covered ? !watch.Unreadable : FullUtc == null && State != Watching.On) { Never++; Waiting++; }
+                else if (!covered && FullUtc == null) Gaps++;
+                continue;
+            }
             else if (h is { Failed: 0, LogicalBytes: >= 0 and long logical, PackedFiles: >= 0 and int packed, Scope: not null, After: >= 0 } && packed <= h.Files)
             {
                 // Compressed after the scan: nothing has filled up again when the run ended.
@@ -189,9 +203,9 @@ internal sealed class LastReview
             }
             else { changed.Add(path); continue; }
             rows.Add(new(current, h, SpaceReview.Same(current, h)));
-            bool covered = seen.TryGetValue(path, out var watch);
-            if (covered && watch.Noticed > looked) changed.Add(path);
-            else if (!covered || watch.Since > looked) Gaps++;
+            if (!covered) Gaps++;
+            else if (watch.Noticed > looked) changed.Add(path);
+            else if (watch.Since > looked && !watch.Unreadable) Waiting++;
         }
         Changed = changed;
     }
@@ -201,17 +215,22 @@ internal sealed class LastReview
     internal bool CanFollow => State == Watching.On || Changed.Count > 0;
 
     string Seen => Changed.Count > 0 ? L.F("O zamandan beri {0:N0} klasör değişti.", Changed.Count)
-        : Gaps == 0 ? L.T("O zamandan beri değişen klasör yok.") : "";
-    string Unseen => Gaps > 0 ? L.F("{0:N0} klasör o zamandan beri kesintisiz izlenmedi. Onları da görmek için baştan tara.", Gaps) : "";
-    string Scanned => FullUtc is not { } full ? "" : LaterUtc is { } later
+        : Gaps + Waiting == 0 ? L.T("O zamandan beri değişen klasör yok.") : "";
+    string Unseen => Gaps > 0 ? L.F("{0:N0} klasör izlenemiyor, örneğin harici diskte. Onları da görmek için baştan tara.", Gaps) : "";
+    string Unchecked(int count) => count > 0 ? L.F("{0:N0} klasör henüz kontrol edilmedi.", count) : "";
+    string Again => Waiting > Never ? L.F("İzlenmediği süre için {0:N0} klasöre yeniden bakılacak.", Waiting - Never) : "";
+    static string GoesOn => L.T("RomRedux penceresi kapalıyken arka planda sürer.");
+    string Progress => Waiting == 0 ? "" : Line(Never > 0 ? L.F("İlk tarama: {0:N0} / {1:N0} klasör.", Math.Max(0, Watched - Never), Watched)
+        : L.F("İzlenmediği süre için kontrol: {0:N0} / {1:N0} klasör.", Math.Max(0, Watched - Waiting), Watched), GoesOn);
+    string Scanned => FullUtc is not { } full ? LaterUtc is { } only ? L.F("Son kontrol: {0}", Fmt.When(only.ToLocalTime())) : "" : LaterUtc is { } later
         ? L.F("Son tarama: {0} · tek tek kontrol: {1}", Fmt.When(full.ToLocalTime()), Fmt.When(later.ToLocalTime()))
         : L.F("Son tarama: {0}", Fmt.When(full.ToLocalTime()));
 
     static string Line(params string[] parts) => string.Join(" ", parts.Where(p => p.Length > 0));
 
     /// <summary>Under the answer itself: how old it is and what it cannot know.</summary>
-    internal string Status => Scanned + Environment.NewLine + (State == Watching.On ? Line(Seen, Unseen)
-        : Line(Changed.Count > 0 ? Seen : "", L.T("Klasörler izlenmiyor. Sonraki değişiklikleri görmek için baştan tara.")));
+    internal string Status => Scanned + Environment.NewLine + (State == Watching.On ? Line(Seen, Unchecked(Never), Again, Waiting > 0 ? GoesOn : "", Unseen)
+        : Line(Changed.Count > 0 ? Seen : "", Unchecked(Never), L.T("Klasörler izlenmiyor. Sonraki değişiklikleri görmek için baştan tara.")));
 
     /// <summary>On the Memory page: whether the folders are being watched and, if not, why.</summary>
     internal string WatchLine => State switch
@@ -221,8 +240,7 @@ internal sealed class LastReview
 #endif
         Watching.Stopped => L.T("İzleme çalışmıyor: RomRedux arka planda açık değil. Bu pencereyi kapatınca yeniden başlar."),
         Watching.Starting => L.T("İzleme başlıyor…"),
-        Watching.On => Line(L.F("İzleniyor: {0:N0} klasör.", Watched), FullUtc == null
-            ? L.F("Değişenleri görmek için önce “{0}” ile bir kez tara.", SpaceReview.Title) : Line(Scanned + ".", Seen, Unseen)),
+        Watching.On => Line(L.F("İzleniyor: {0:N0} klasör.", Watched), Progress, Scanned.Length > 0 ? Scanned + "." : "", Seen, Unseen),
         _ => "",
     };
 }
