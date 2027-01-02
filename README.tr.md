@@ -328,7 +328,7 @@ ve dosya sisteminin kullandığı ek alan sonucu etkiler. İki yöntem aynı tah
   Eski bir kayıt eksikse ilk tam ölçüm sonraki karşılaştırmalar için yerel bir özet oluşturur.
   **İncele** ile listeyi yenile, istediğin klasörleri işaretle ve **Yeniden sıkıştır** ile onayla.
   Seçtiğin klasörlerde yeni dosyalar da işleme girebilir. Açılacak yer tahminden
-  farklı olabilir. **Ertele** aynı oturumda 6 saat bekletir. Seçeneği kapatarak kontrolleri durdurabilirsin.
+  farklı olabilir. **Ertele** 6 saat bekletir; RomRedux’u kapatıp açsan da sürer. Saatin yanındaki simge yalnızca pencereyi açar, öneri orada bir satır olarak bekler. Windows’ta bildirime basınca **Ne geri doldu?** yeniden taramadan, kayıtlı sonuçla açılır. Oradaki **Yeniden sıkıştır** hangi klasörleri istediğini sorar ve yalnızca onlara bakar. Seçeneği kapatarak kontrolleri durdurabilirsin.
 - **Ayarlar → Klasörleri izle** (Windows) başlangıçta kapalıdır. Açarsan sıkıştırdığın bir klasör değişince,
   örneğin bir oyun güncellenince, Windows bunu RomRedux’a haber verir. Klasör on dakika değişmez ve bilgisayar beş dakika
   boş kalırsa yalnızca o klasör kontrol edilir; yeniden sıkıştırmaya değerse bildirim gelir. Açınca
@@ -501,7 +501,7 @@ yazıyordu; o dosya raporlarıyla birlikte onu ilk açan bilgisayarın klasörü
 | `SuggestWhenIdle`, `Measurements.Idle` | Boşta kontrol tercihi ve eski kayıtlara ait ilk başarılı ölçüm özetleri. Alt dosya adları veya içerikleri kaydedilmez. |
 
 `memory.json.protection.json` korunan yolların ve klasör kimliklerinin ayrı kopyasıdır.
-`review.json` son **Ne geri doldu?** sonucunu, `watching.json` izlemenin gördüklerini tutar; ikisi de silinebilir,
+`review.json` son **Ne geri doldu?** sonucunu, `watching.json` izlemenin gördüklerini, `offers.json` bekleyen önerileri tutar; üçü de silinebilir,
 yeni bir tarama onları yeniden yazar.
 `memory.json.lock` oturumları sıraya alır ve yarım kalmış koruma değişikliklerini işaretler.
 Yedek alırken uygulamayı kapatıp profil klasörünün tamamını birlikte kopyala.

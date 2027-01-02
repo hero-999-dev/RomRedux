@@ -326,7 +326,9 @@ overhead can all affect actual savings. Two methods can give the same estimate.
   records, the first complete reading can provide a local baseline for future comparisons.
   Choose **Review**, check the folders you want and confirm with **Recompress**.
   Newly added files in those folders may also qualify. The amount recovered can differ from
-  the estimate. **Remind me later** pauses suggestions for six hours in this session.
+  the estimate. **Remind me later** pauses suggestions for six hours, also after RomRedux was closed.
+  The icon beside the clock only opens the window; the offer waits there as a line. On Windows a click on the notice opens
+  **What filled up again?** with the kept answer, without a new scan. **Recompress** there asks which folders you want and reads only those.
 - **Settings → Watch folders** (Windows) is off by default. Windows then tells RomRedux when a folder you compressed
   changes, for example after a game update. Once the folder has been quiet for ten minutes and the computer idle for
   five, only that folder is checked, and you get a notice if compressing it again is worthwhile. Turning it on also turns on
@@ -501,8 +503,9 @@ folder of the first computer that opens it:
 | `Language` | The window's language (`tr`, `en`, …); empty follows the system. |
 
 `memory.json.protection.json` keeps a separate copy of the protected paths and folder identities.
-`review.json` keeps the last answer of **What filled up again?** and `watching.json` what watching noticed; both can be
-deleted, a new scan writes them again.
+`review.json` keeps the last answer of **What filled up again?** `watching.json` what watching noticed
+and `offers.json` the waiting suggestions; all three can be
+deleted, the next check writes them again.
 `memory.json.lock` coordinates sessions and flags unfinished changes. To make a backup, close
 RomRedux and copy the entire profile folder together.
 
